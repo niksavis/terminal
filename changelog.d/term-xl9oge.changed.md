@@ -1,0 +1,1 @@
+- **For contributors: `basicly.toml` declares the lane, gate and runner settings.** The `[worktree]`, `[policy]` and `[runner]` sections now match the other basicly repositories, so lanes fork from `main` and the engine prints no `type_sections` fallback warning (term-xl9oge).

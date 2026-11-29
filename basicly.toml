@@ -60,3 +60,27 @@ fold_on_merge = true
 
 [landing]
 workflows = ["quality-gates.yml", "basicly-gates.yml", "quality-gates-macos.yml"]
+
+[worktree]
+base_branch = "main"
+concurrency = 5
+append_only_paths = []
+
+[worktree.regenerate_commands]
+".basicly/generated-manifest.json" = ["basicly", "build"]
+".basicly/lefthook.yml" = ["basicly", "hooks-build", "--no-install"]
+
+[policy]
+required_gates = ["verify"]
+max_rework = 2
+max_downstream_wip = 5
+
+[policy.type_sections]
+bug = ["## Steps to Reproduce"]
+epic = ["## Success Criteria"]
+
+[runner]
+default = "auto"
+quiet_after = 1800
+lane_log_sessions = 20
+default_tier = "high"
