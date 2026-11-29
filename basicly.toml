@@ -84,3 +84,6 @@ default = "auto"
 quiet_after = 1800
 lane_log_sessions = 20
 default_tier = "high"
+
+[runner.context_windows]
+claude = 1_000_000
