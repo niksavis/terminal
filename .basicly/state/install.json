@@ -1,5 +1,5 @@
 {
-  "basicly_version": "0.55.0",
+  "basicly_version": "0.56.0",
   "core": {
     "agents/architect/agent.yaml": "sha256:a46f63a842d1992485ab7f6538f19a7a703a16ea9e5e8e90f6986a8636fe8489",
     "agents/auditor/agent.yaml": "sha256:3c70fb8c4c4827796249ca5bbd4b497e99e9cf283320878328050abb05305023",
@@ -68,7 +68,7 @@
     "hooks/lefthook-guard.py": "sha256:35c8e47d9a76d7c6eb57d9f0fbbca62227958be3110e9d8264876666ff78cf53",
     "hooks/lefthook-runtime.py": "sha256:59a2a48da0b691a07f92752151bc696f3a5145875cecf5b047302e635d609beb",
     "hooks/local-test-guard.py": "sha256:947c90ea22585e349d34bf7bfbb415dc80cbf278cf4b3677f6b2fc16ae9d2b2d",
-    "hooks/local_runs.py": "sha256:c502aaafa12d61afbd3586385a0cc05678bdfccb6be05407021ba09520fe228d",
+    "hooks/local_runs.py": "sha256:3667f34e84b46d897d1856ac4a1f7352e59fb39377f0ef95812eacfaec325d92",
     "hooks/markdownlint.py": "sha256:cc5dbfac848d06554f4beeffca71e18508ae209eb389ee519c570bd90c219570",
     "hooks/no-comments.py": "sha256:2ee67b8a14d539718b854371054eeecf06721223cc8b8bbebc4dc4e0f96a693d",
     "hooks/orch-commit-note.py": "sha256:38daca7858fcfc8585a8d9dab69cf93d1c84f9b811b8276eff2bbff69b2ff618",
@@ -216,7 +216,7 @@
     "kit/tracker/migrate.py": "sha256:8362e46826a13d5bd57e659cd9857dc4e13132bc2faf26229681901b95c0b5d0",
     "kit/tracker/mirror.py": "sha256:b1907afcba7494b7fd5cb95230ab487304e0706cf1830b4616ffac989ba2ffd6",
     "kit/tracker/parent_progress.py": "sha256:0c27c5862cd6acc39c61306860296085a60de362c2307e609e399e55fc767396",
-    "kit/tracker/pin.py": "sha256:f9552df1a84e8dd2d60824e1d8541f36bbc1bc9163377b52ba8344156c29b5b1",
+    "kit/tracker/pin.py": "sha256:2870ec52b80bdd6d3d68cd849c7502ea084e3c9885c22707779a5201dd81496d",
     "kit/tracker/process_evidence.py": "sha256:0d360495f065883ad170d938a5c92ef8d64c76e9c27f7bb29d9ee529ccdc896e",
     "kit/tracker/process_write.py": "sha256:7fabfb12c13e4ac2a9d8bfd69f48677881b2618b9742de3b5642cf4bc0c9aec0",
     "kit/tracker/provenance.py": "sha256:5800d8eda460d3e7179e7e920738ef50e04fad0ee15ada48db49e3243e99fc59",
@@ -474,6 +474,6 @@
     "templates/common/baseline.j2": "sha256:9cf48abf7d79710eca8d929127e5e9bcfc3fa70248e892c44c94edc234bf09ef",
     "templates/copilot/copilot_instructions_md.j2": "sha256:1646ed61a35551fcdf17c6335cbdac3a7991a8dd736fa57275bf04dd66c83a89"
   },
-  "installed_at": "2026-11-30T08:49:44.235711+00:00",
+  "installed_at": "2026-11-30T09:42:10.806229+00:00",
   "schema_version": 1
 }
