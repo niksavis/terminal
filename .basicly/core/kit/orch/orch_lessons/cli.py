@@ -17,14 +17,16 @@ from orch_relay import (
     delegate,
     git_state,
     install,
+    landing,
     messages,
     owner_delete,
     record,
+    relay_file,
     start,
     uses,
     void,
 )
-from orch_state import commands, goals, relay_guard, start_steps, store
+from orch_state import commands, goal_gate, goals, relay_guard, start_steps, store
 
 from orch_lessons import doctor, log, retro
 
@@ -107,10 +109,15 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
         decide.add_argument(flag, required=True)
     decide.add_argument("--council", default="")
     decide.add_argument("--pr-head", default="", help="gh pr view N --json headRefName")
+    decide.add_argument("--pr-base", default="", help="gh pr view N --json baseRefName")
     decide.add_argument("--fact", action="append", default=[], help="a fact it rests on")
     git_state.add_parser(groups)
     owner_delete.add_parser(groups)
     void.add_parser(groups)
+    sending = groups.add_parser("relay").add_subparsers(dest="action", required=True)
+    out = sending.add_parser("send", help="send a relay file unchanged to a session")
+    out.add_argument("--file", type=Path, required=True, help="a file that orch decide wrote")
+    out.add_argument("--to", required=True, help="the session name")
     groups.choices["approve"].add_argument("--words", required=True)
     groups.choices["approve"].add_argument("--diff", action="store_true")
     send = groups.add_parser("send")
@@ -119,6 +126,7 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
     send.add_argument("--record", required=True)
     for flag in ("--goal", "--limits", "--proof"):
         send.add_argument(flag, default="")
+    goal_gate.add_flags(send, required=True)
     report = groups.add_parser("report")
     report.add_argument("--record", required=True)
     report.add_argument("--state", required=True)
@@ -136,6 +144,7 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
         "--dir", type=Path, help="the folder a worker works in; required for worker"
     )
     launch.add_argument("--prompt", help="the start prompt file the session adapter sends")
+    goal_gate.add_flags(launch, required=False)
 
 
 def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
@@ -159,6 +168,7 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
         args.council,
         args.pr_head,
         tuple(args.fact),
+        args.pr_base,
     )
     return writer.decide(act, why)
 
@@ -176,9 +186,12 @@ def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str |
         tracker = record.Tracker(log.repo_root(cwd))
         found = record.find(tracker)
         held = tracker.notes(found)
-        today = goals.brief_lines(held, log.utc_now().date().isoformat())
+        day = log.utc_now().date().isoformat()
         rendered = brief.render(
-            found, brief.notes(held), commands.session_lines(cwd, environ), goals=today
+            found,
+            brief.notes(held),
+            commands.session_lines(cwd, environ),
+            today=brief.Today(goals.brief_lines(held, day), goal_gate.brief_lines(held, day)),
         )
         start_steps.mark(cwd, environ)
         return rendered
@@ -194,8 +207,10 @@ def run_install(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) ->
     return 0
 
 
-def run_send(args: argparse.Namespace, _cwd: Path, _environ: dict[str, str]) -> int:
+def run_send(args: argparse.Namespace, cwd: Path, _environ: dict[str, str]) -> int:
     text = messages.order(args.to, args.record, args.goal, args.limits, args.proof)
+    if exempt := goal_gate.check("orch send --order", args, cwd):
+        print(exempt, file=sys.stderr)
     print(messages.order_step(args.to))
     print(text)
     return 0
@@ -211,6 +226,8 @@ def run_start(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
         print(found.note)
         print(shlex.join(found.argv))
         return 0
+    if exempt := goal_gate.check("orch start --role worker", args, cwd):
+        print(exempt, file=sys.stderr)
     done = runner.bounded(found.argv, START_TIMEOUT)
     if done.code == runner.TIMED_OUT and not done.out:
         raise log.RefusedError(
@@ -239,6 +256,11 @@ def run_delegate(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -
     return 0
 
 
+def run_relay_send(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
+    print(relay_file.send(store.find(cwd, environ), args.file, args.to))
+    return 0
+
+
 def run_void(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
     relay_guard.check("void", cwd, environ)
     tracker = record.Tracker(log.repo_root(cwd))
@@ -255,6 +277,7 @@ DIRECT = {
     "approval": approvals.run,
     "start": run_start,
     "void": run_void,
+    "relay": run_relay_send,
     "retro": retro.run,
     "goal": goals.run,
     "cleanup-check": lambda args, _cwd, _environ: git_state.run(args),
@@ -284,9 +307,17 @@ def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
     if args.group == "report":
         print(writer.report(args.record, args.state, args.summary, args.recommend))
         print(messages.send_step(args.record))
-    else:
-        print(relay(args, writer))
+        commands.after_relay(args, cwd, environ)
+        return 0
+    found = store.find(cwd, environ)
+    if args.group == "decide" and (
+        warned := landing.warning(found, args.item, args.repo, args.action)
+    ):
+        print(warned, file=sys.stderr)
+    text = relay(args, writer)
     commands.after_relay(args, cwd, environ)
+    named = args.project_record.strip() or args.record or args.item
+    print(relay_file.publish(found, text, named))
     return 0
 
 

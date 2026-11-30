@@ -43,28 +43,30 @@ _REDIRECT = re.compile(r"^(?:\d+|&)?(?:>>?|<|>&|<&)(?P<target>.*)$")
 
 
 def _taskset(tokens: list[str]) -> list[str]:
-    rest, listed = tokens[1:], False
+    rest, given = tokens[1:], False
     while rest and rest[0].startswith("-"):
-        flag = rest.pop(0)
-        if flag in {"-c", "--cpu-list"}:
-            listed, rest = True, rest[1:]
-        elif flag.startswith("--cpu-list="):
-            listed = True
-    return rest if listed else rest[1:]
+        given = rest.pop(0).startswith("--cpu-list=") or given
+    return rest if given else rest[1:]
+
+
+def _runner(tokens: list[str]) -> list[str]:
+    tokens = tokens[1:]
+    while tokens and (tokens[0] in {"run", "-m", "--"} or tokens[0].startswith("-")):
+        skip = 2 if tokens[0] in {"--with", "--from", "--python", "-k", "-s"} else 1
+        tokens = tokens[skip:]
+    return tokens[1:] if tokens and tokens[0].isdigit() else tokens
 
 
 def _strip(tokens: list[str]) -> list[str]:
-    while tokens and _ASSIGN.match(tokens[0]):
-        tokens = tokens[1:]
-    while tokens and Path(tokens[0]).name == "taskset":
-        tokens = _strip(_taskset(tokens))
-    while tokens and Path(tokens[0]).name in _RUNNERS:
-        tokens = tokens[1:]
-        while tokens and (tokens[0] in {"run", "-m", "--"} or tokens[0].startswith("-")):
-            skip = 2 if tokens[0] in {"--with", "--from", "--python", "-k", "-s"} else 1
-            tokens = tokens[skip:]
-        if tokens and tokens[0].isdigit():
+    while tokens:
+        if _ASSIGN.match(tokens[0]):
             tokens = tokens[1:]
+        elif Path(tokens[0]).name == "taskset":
+            tokens = _taskset(tokens)
+        elif Path(tokens[0]).name in _RUNNERS:
+            tokens = _runner(tokens)
+        else:
+            break
     return tokens
 
 

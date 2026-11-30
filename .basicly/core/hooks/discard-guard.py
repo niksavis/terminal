@@ -41,6 +41,34 @@ _RULES = {
 }
 
 
+_FORCE = frozenset({"--force", "--force-with-lease", "--force-if-includes"})
+
+
+def _forces(words: list[str]) -> bool:
+    return (
+        bool(words)
+        and words[0] == "push"
+        and any(
+            arg in _FORCE
+            or arg.startswith("--force-with-lease=")
+            or (arg.startswith("-") and not arg.startswith("--") and "f" in arg[1:])
+            or (arg.startswith("+") and len(arg) > 1)
+            for arg in words[1:]
+        )
+    )
+
+
+def force_pushing(command: str) -> list[str]:
+    found = []
+    for segment in split_pipeline_segments(strip_heredocs(command)):
+        tokens = segment_tokens(segment)
+        while tokens and re.match(r"^[A-Za-z_]\w*=", tokens[0]):
+            tokens = tokens[1:]
+        if tokens and Path(tokens[0]).name == "git" and _forces(_git_words(tokens)):
+            found.append(segment.strip())
+    return found
+
+
 def _discards(words: list[str]) -> bool:
     rule = _RULES.get(words[0]) if words else None
     return bool(rule and rule(words[1:]))
@@ -94,6 +122,15 @@ _ADVICE = (
 )
 
 
+_FORCE_ADVICE = (
+    "a force-push rewrites a pushed branch and stays with the owner; no approval prefix "
+    "passes it. After a rebase, push the new head to a new branch instead: basicly worktree "
+    "merge NAME --bead ID --delivery pr pushes it to a pr/ branch, proves CI there and merges. "
+    "The owner runs a force-push himself, outside an agent session, in his own terminal "
+    "or with ! <command> in his window."
+)
+
+
 def main() -> int:
     try:
         payload = json.loads(sys.stdin.read())
@@ -105,10 +142,12 @@ def main() -> int:
     command = args.get("command") if isinstance(args, dict) else None
     if not isinstance(command, str):
         return 0
+    forced = force_pushing(command)
     found = discarding(command)
     refused = [segment for segment, approval in found if approval is None]
-    if refused:
-        print(f"discard-guard: refusing {refused[0]!r}: {_ADVICE}", file=sys.stderr)
+    if forced or refused:
+        shown, advice = (forced[0], _FORCE_ADVICE) if forced else (refused[0], _ADVICE)
+        print(f"discard-guard: refusing {shown!r}: {advice}", file=sys.stderr)
         return BLOCK_EXIT_CODE
     cwd = str(payload.get("cwd") or ".")
     for segment, approval in found:

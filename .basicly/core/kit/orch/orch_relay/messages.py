@@ -63,6 +63,7 @@ class Decision:
     council: str = ""
     pr_head: str = ""
     facts: tuple[str, ...] = ()
+    pr_base: str = ""
 
 
 @dataclass(frozen=True)
@@ -113,7 +114,7 @@ class Writer:
         given.update({f"fact {n}": fact for n, fact in enumerate(why.facts, 1)})
         fields.no_placeholder(given, "orch decide")
         parsed = fields.risks(act.risks, act.action, "orch decide")
-        pr_head.check(act.action, why.pr_head)
+        pr_head.check(act.action, why.pr_head, why.pr_base)
         now = stamp(self.clock)
         text = "\n".join([
             f"[decision {now}] Orchestrator decision on an ask-first item.",
@@ -124,6 +125,7 @@ class Writer:
             f"Reason: {reason}",
             *([FACTS, *(f"- {fact}" for fact in why.facts)] if why.facts else []),
             *([f"Pull request head: {why.pr_head.strip()}"] if why.pr_head.strip() else []),
+            *([f"Pull request base: {why.pr_base.strip()}"] if why.pr_base.strip() else []),
             f"Condition: {condition}",
             f"Proof command: {proof}",
             f"If the proof fails: {if_proof_fails}",

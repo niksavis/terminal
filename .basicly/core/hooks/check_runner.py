@@ -113,8 +113,9 @@ def _mode_entries(repo_root: Path, mode: str | None) -> list[dict]:
             )
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
-        if not isinstance(entry.get("exclusive", False), bool):
-            raise SystemExit(f"{source}: check {name!r} 'exclusive' must be true or false")
+        for flag in ("exclusive", "fix_paths"):
+            if not isinstance(entry.get(flag, False), bool):
+                raise SystemExit(f"{source}: check {name!r} '{flag}' must be true or false")
         if mode is None or mode in modes:
             entries.append(entry)
     return entries
@@ -149,9 +150,12 @@ def load_exclusive(repo_root: Path, mode: str) -> frozenset[str]:
     )
 
 
-def load_fixes(repo_root: Path, mode: str) -> list[tuple[str, list[str], str | None]]:
+Fix = tuple[str, list[str], str | None, bool]
 
-    fixes: list[tuple[str, list[str], str | None]] = []
+
+def load_fixes(repo_root: Path, mode: str) -> list[Fix]:
+
+    fixes: list[Fix] = []
     for entry in _mode_entries(repo_root, mode):
         fix_command = entry.get("fix_command")
         if not fix_command:
@@ -161,6 +165,7 @@ def load_fixes(repo_root: Path, mode: str) -> list[tuple[str, list[str], str | N
             str(entry["name"]).strip(),
             list(fix_command),
             suffix if isinstance(suffix, str) and suffix else None,
+            entry.get("fix_paths", False) is True,
         ))
     return fixes
 
@@ -255,36 +260,42 @@ def scoped_skips(repo_root: Path, mode: str, changed: list[str] | None = None) -
     return skips
 
 
-def apply_fixes(repo_root: Path, mode: str) -> None:
+def apply_fixes(repo_root: Path, mode: str) -> int:
 
     fixes = load_fixes(repo_root, mode)
     if not fixes:
-        return
+        return 0
 
     staged = _git_lines(repo_root, "diff", "--cached", "--name-only", "--diff-filter=ACM")
     dirty_before = _git_lines(repo_root, "diff", "--name-only")
     if staged is None or dirty_before is None:
         print("skipping auto-fix: cannot read the git index", file=sys.stderr)
-        return
+        return 0
     if not staged:
-        return
+        return 0
 
-    applied = _run_fixers(repo_root, fixes, staged, load_inputs(repo_root, mode))
+    applied, failed = _run_fixers(repo_root, fixes, staged, load_inputs(repo_root, mode))
     if applied:
         _restage_fixed(repo_root, dirty_before, applied)
+    for failure in failed:
+        print(f"{failure}; the commit stops: repair it, then commit again", file=sys.stderr)
+    return 1 if failed else 0
 
 
 def _run_fixers(
     repo_root: Path,
-    fixes: list[tuple[str, list[str], str | None]],
+    fixes: list[Fix],
     staged: list[str],
     inputs: dict[str, list[str]] | None = None,
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     applied: list[str] = []
-    for name, command, suffix in fixes:
+    failed: list[str] = []
+    for name, command, suffix, paths in fixes:
         targets = _hook_module("fix_scope").targets(
             name, suffix, staged, inputs or {}, _hook_module("check_reuse").matcher
         )
+        if targets and suffix is None and not paths:
+            targets = []
         if targets is None:
             continue
         print(f"auto-fix {name}: {len(targets) or 'its own'} staged file(s)")
@@ -293,13 +304,13 @@ def _run_fixers(
                 resolve_command(command, repo_root) + targets, cwd=repo_root, check=False
             )  # nosec B603
         except OSError as exc:
-            print(f"auto-fix {name} could not run: {exc.strerror or exc}", file=sys.stderr)
+            failed.append(f"auto-fix {name} could not run: {exc.strerror or exc}")
             continue
         if result.returncode != 0:
-            print(f"auto-fix {name} exited {result.returncode}", file=sys.stderr)
+            failed.append(f"auto-fix {name} exited {result.returncode}")
             continue
         applied.append(name)
-    return applied
+    return applied, failed
 
 
 def _restage_fixed(repo_root: Path, dirty_before: list[str], applied: list[str]) -> None:

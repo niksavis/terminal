@@ -19,6 +19,8 @@ WINDOWS = ("five_hour", "seven_day")
 READINGS_MAX = 360
 STEP_S = 60
 CYCLE_APART_S = 600
+PREVIOUS = "previous"
+PREVIOUS_S = 3 * 3600
 
 Window = dict[str, object]
 
@@ -90,6 +92,12 @@ def windows(document: object) -> dict[str, Window]:
     return {name: found[name] for name in WINDOWS if valid_window(found.get(name))}
 
 
+def carried(readings: object, now: int) -> list[list[float]]:
+    if not isinstance(readings, list):
+        return []
+    return [list(r) for r in readings if _reading(r) and now - r[0] <= PREVIOUS_S]
+
+
 def merge_window(old: Window | None, used: float, resets: int, now: int) -> Window | None:
     if resets <= now:
         return None
@@ -99,11 +107,14 @@ def merge_window(old: Window | None, used: float, resets: int, now: int) -> Wind
         "read_at": now,
         "readings": [[now, used]],
     }
-    if old is None or not valid_window(old) or float(old["resets_at"]) <= now:  # type: ignore[arg-type]
+    if old is None or not valid_window(old):
         return fresh
+    ended = {**fresh, PREVIOUS: carried(old["readings"], now)}
+    if float(old["resets_at"]) <= now:  # type: ignore[arg-type]
+        return ended
     moved = resets - float(old["resets_at"])  # type: ignore[arg-type]
     if moved > CYCLE_APART_S:
-        return fresh
+        return ended
     readings = [list(r) for r in old["readings"]]  # type: ignore[union-attr]
     if moved < -CYCLE_APART_S or used < float(old["used_percentage"]) or now < readings[-1][0]:  # type: ignore[arg-type]
         return None
@@ -115,6 +126,7 @@ def merge_window(old: Window | None, used: float, resets: int, now: int) -> Wind
         "resets_at": resets,
         "read_at": now,
         "readings": readings[-READINGS_MAX:],
+        PREVIOUS: carried(old.get(PREVIOUS), now),
     }
 
 

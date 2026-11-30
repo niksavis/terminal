@@ -64,7 +64,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `lefthook-guard` | `pretooluse` | `claude` | [`lefthook-guard.py`](lefthook-guard.py) | Refuse a bare lefthook run or install that rewrites the shared git hooks (PreToolUse, qpr2xmr.3.32). |
 | `bare-var-guard` | `pretooluse` | `claude` | [`bare-var-guard.py`](bare-var-guard.py) | Refuse a command whose head is a bare `$VAR` that same command assigned a phrase. |
 | `rg-replace-guard` | `pretooluse` | `claude` | [`rg-replace-guard.py`](rg-replace-guard.py) | Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value. |
-| `discard-guard` | `pretooluse` | `claude` | [`discard-guard.py`](discard-guard.py) | Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24). |
+| `discard-guard` | `pretooluse` | `claude` | [`discard-guard.py`](discard-guard.py) | Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb). |
 | `local-test-guard` | `pretooluse` | `claude` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2). |
 | `local-test-guard-codex` | `pretooluse` | `codex` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la). |
 | `local-test-guard-copilot` | `pretooluse` | `copilot` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la). |

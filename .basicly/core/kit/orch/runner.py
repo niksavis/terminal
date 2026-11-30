@@ -54,6 +54,19 @@ def attempt_env(argv: list[str], timeout: float, env: dict[str, str]) -> Done:
     return Done(done.returncode, done.stdout, done.stderr)
 
 
+def feed(argv: list[str], data: bytes, timeout: float) -> Done:
+    try:
+        done = subprocess.run(  # nosec B603 - list argv from the caller, no shell
+            argv, input=data, capture_output=True, check=False, timeout=timeout
+        )
+    except OSError as missing:
+        return Done(127, "", f"{argv[0]} cannot start: {missing.strerror or missing}")
+    except subprocess.TimeoutExpired:
+        return Done(124, "", f"{argv[0]} ran past {timeout:.0f} s and was stopped")
+    out = done.stdout.decode("utf-8", "replace")
+    return Done(done.returncode, out, done.stderr.decode("utf-8", "replace"))
+
+
 def relay(argv: list[str], data: bytes, during: Callable[[], None]) -> tuple[int, bytes]:
     child = subprocess.Popen(  # nosec B603 - list argv from the caller, no shell
         argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE

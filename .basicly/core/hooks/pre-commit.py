@@ -9,7 +9,8 @@ from check_runner import apply_fixes, project_root, run_checks
 
 def main() -> int:
     repo_root = project_root()
-    apply_fixes(repo_root, "fast")
+    if apply_fixes(repo_root, "fast") != 0:
+        return 1
     return run_checks(repo_root, "fast", scope_to_diff=True)
 
 

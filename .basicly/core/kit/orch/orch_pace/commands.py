@@ -13,7 +13,7 @@ from orch_lessons.log import RefusedError
 from orch_relay import record
 from orch_state import store
 
-from orch_pace import costs, plan, snapshot
+from orch_pace import budget, costs, plan, snapshot
 
 Clock = Callable[[], int]
 MOMENTS = ("start", "done")
@@ -93,27 +93,52 @@ def show(
     environ: dict[str, str], now: int, cwd: Path, tracker: record.Tracker | None = None
 ) -> str:
     where, writers, windows = fresh(environ, now)
-    paces = [plan.pace(name, windows[name], now) for name in snapshot.WINDOWS if name in windows]
+    root = store.find(cwd, environ)
+    five, seven = windows.get("five_hour"), windows.get("seven_day")
+    advices: list[str] = []
     lines = [f"usage snapshots in {where}, fresh from: {', '.join(writers)}"]
-    lines += [plan.line(p, now) for p in paces]
-    lines.append(f"advice: {plan.overall(paces)}")
-    if "five_hour" in windows:
+    if five is not None:
+        found = plan.pace("five_hour", five, now)
+        advices.append(found.advice)
+        lines.append(plan.line(found, now, budget.short_burn(five, now)))
+    hold = None
+    if seven is not None:
+        used = plan.number(seven, "used_percentage")
+        today = budget.today(seven, now, stored_stop(root, now))
+        advice = budget.advise(used, today)
+        advices.append(advice)
+        lines.append(budget.seven_line(seven, five, now, advice))
+        lines.append(budget.today_line(today))
+        hold = budget.sessions_hold(used, today, advice)
+    lines.append(f"advice: {max(advices, key=plan.ADVICE.index, default='hold')}")
+    if five is not None:
         count = working_count(cwd, environ)
-        lines.append(plan.fit_line(windows["five_hour"], now, count))
-        assumed = session_rate(store.find(cwd, environ))
-        lines.append(plan.sessions_line(windows["five_hour"], now, count, assumed))
+        lines.append(plan.fit_line(five, now, count))
+        assumed = session_rate(root)
+        lines.append(hold or plan.sessions_line(five, now, count, assumed))
     lines += costs.lines(cwd, tracker)
     return "\n".join(lines)
 
 
-def session_rate(root: Path | None) -> float:
+def pace_config(root: Path | None) -> tuple[object, str]:
     path = root / PACE_CONFIG if root else None
     if path is None or not path.is_file():
-        return SESSION_RATE_DEFAULT
+        return None, ""
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8")), str(path)
     except (OSError, ValueError) as error:
         raise RefusedError(f"the pace config {path} is not readable JSON; fix it") from error
+
+
+def stored_stop(root: Path | None, now: int) -> budget.Stop | None:
+    value, path = pace_config(root)
+    return budget.stored_stop(value, budget.day(now), path)
+
+
+def session_rate(root: Path | None) -> float:
+    value, path = pace_config(root)
+    if not path:
+        return SESSION_RATE_DEFAULT
     found = value.get(SESSION_RATE, SESSION_RATE_DEFAULT) if isinstance(value, dict) else None
     if isinstance(found, bool) or not isinstance(found, int | float) or found <= 0:
         raise RefusedError(

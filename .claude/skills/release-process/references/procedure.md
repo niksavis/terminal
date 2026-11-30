@@ -57,3 +57,13 @@ git push origin vX.Y.Z
 When a workflow publishes from the tag push, it reads `CHANGELOG.md` from the tagged commit. Confirm that the workflow run is green and that the release page matches the summary. Never edit the release page after publication. A page that disagrees with its changelog section is a defect.
 
 When a tag push is blocked by the Claude auto-mode classifier, read [auto-mode](references/auto-mode.md).
+
+### 7. Report what the release took
+
+After the release workflow is green, report each record of the release:
+
+```sh
+basicly usage release vX.Y.Z
+```
+
+It prints each record's landing stages and tokens, and the release window from the first landing to the tag. `unknown` means that no source recorded the value. Report it as unknown, never as zero.

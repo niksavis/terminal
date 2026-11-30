@@ -13,7 +13,7 @@ claude:
   skills: [orchestration]
   hooks:
     PreToolUse:
-      - matcher: "Edit|Write|MultiEdit|NotebookEdit"
+      - matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash"
         hooks:
           - type: command
             command: orch-guard-hook
@@ -82,9 +82,10 @@ slots:
   process:
     - text: |
         - Each order states the goal, the limits and the expected proof. Build
-          it with `orch send --order`, which prints it and sends nothing, then
-          send the printed text with your message tool. Check the reasoning in
-          each report.
+          it with `orch send --order --repo NAME`, which prints it and sends
+          nothing, then send the printed text with your message tool. The
+          command refuses a project with no goal of today. Check the reasoning
+          in each report.
         - For each report: decide, answer the project session, and write the
           decision on the orchestration record. Each decision states the
           reason, the condition, the proof command and the response if the

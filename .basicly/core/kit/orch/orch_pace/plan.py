@@ -37,20 +37,26 @@ class Pace:
     over: bool
 
 
-def _num(window: Window, key: str) -> float:
+def number(window: Window, key: str) -> float:
     value = window[key]
     return float(value) if isinstance(value, int | float) else 0.0
 
 
-def _readings(window: Window) -> list[tuple[float, float]]:
-    found = window.get("readings")
-    return [(float(r[0]), float(r[1])) for r in found] if isinstance(found, list) else []
+def readings(window: Window, key: str = "readings") -> list[tuple[float, float]]:
+    found = window.get(key)
+    if not isinstance(found, list):
+        return []
+    return [
+        (float(r[0]), float(r[1]))
+        for r in found
+        if isinstance(r, list) and len(r) == 2 and all(isinstance(v, int | float) for v in r)
+    ]
 
 
 def rate(name: str, window: Window, now: int) -> tuple[float | None, str]:
-    used, resets = _num(window, "used_percentage"), _num(window, "resets_at")
+    used, resets = number(window, "used_percentage"), number(window, "resets_at")
     if name == "five_hour":
-        recent = [r for r in _readings(window) if now - r[0] <= RECENT_S]
+        recent = [r for r in readings(window) if now - r[0] <= RECENT_S]
         if len(recent) >= 2 and recent[-1][0] - recent[0][0] >= MIN_SPAN_S:
             span = recent[-1][0] - recent[0][0]
             return (recent[-1][1] - recent[0][1]) * HOUR_S / span, RECENT
@@ -69,7 +75,7 @@ def advise(used: float, projected: float) -> str:
 
 
 def pace(name: str, window: Window, now: int) -> Pace:
-    used, resets, read = (_num(window, k) for k in ("used_percentage", "resets_at", "read_at"))
+    used, resets, read = (number(window, k) for k in ("used_percentage", "resets_at", "read_at"))
     if resets <= now:
         return Pace(name, 0.0, int(resets), int(read), None, UNKNOWN, 0.0, "start", True)
     found, basis = rate(name, window, now)
@@ -88,12 +94,12 @@ class Fit:
 
 
 def measure(window: Window, now: int, working: int) -> tuple[Fit | None, str]:
-    used, resets = _num(window, "used_percentage"), _num(window, "resets_at")
+    used, resets = number(window, "used_percentage"), number(window, "resets_at")
     if resets <= now:
         return None, "the window reset and has no reading yet"
     if working < 1:
         return None, "no session is working"
-    recent = [r for r in _readings(window) if now - r[0] <= FIT_TO_S]
+    recent = [r for r in readings(window) if now - r[0] <= FIT_TO_S]
     if len(recent) < 2 or recent[-1][0] - recent[0][0] < FIT_FROM_S:
         return None, f"readings of the last {FIT_TO_S // 60} min span under {FIT_FROM_S // 60} min"
     taken = recent[-1][0] - recent[0][0]
@@ -111,7 +117,7 @@ def fit(window: Window, now: int, working: int) -> tuple[int | None, str]:
 
 
 def needed_rate(window: Window, now: int) -> float:
-    used, resets = _num(window, "used_percentage"), _num(window, "resets_at")
+    used, resets = number(window, "used_percentage"), number(window, "resets_at")
     if resets <= now:
         return CLOSE_AT * HOUR_S / LENGTH_S["five_hour"]
     return (CLOSE_AT - used) * HOUR_S / (resets - now)
@@ -159,6 +165,10 @@ def when(epoch: int) -> str:
     return datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def clock(epoch: int) -> str:
+    return datetime.fromtimestamp(epoch, UTC).strftime("%H:%M UTC")
+
+
 def span(seconds: float) -> str:
     minutes = max(0, int(seconds // 60))
     days, rest = divmod(minutes, 24 * 60)
@@ -166,11 +176,15 @@ def span(seconds: float) -> str:
     return f"{days}d{hours}h" if days else f"{hours}h{mins:02d}m"
 
 
-def line(p: Pace, now: int) -> str:
+def line(p: Pace, now: int, short: float | None = None) -> str:
     if p.over:
         reset = when(p.resets_at)
         return f"{p.name}: window reset at {reset}; no reading of the new window yet; start"
     shown = f"{p.rate:.1f}%/h ({p.basis})" if p.rate is not None else "unknown (window too young)"
+    if p.basis == RECENT:
+        shown += (
+            f", {short:.1f}%/h (last 30 min)" if short is not None else ", unknown (last 30 min)"
+        )
     return (
         f"{p.name}: used {p.used:.1f}%, resets {when(p.resets_at)} (in {span(p.resets_at - now)}), "
         f"burn {shown}, at reset {p.projected:.1f}%, read {span(now - p.read_at)} ago; {p.advice}"

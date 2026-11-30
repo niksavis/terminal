@@ -33,6 +33,7 @@ ITEMS: dict[str, str] = {
     "irreversible-destruction": PERSON_WINDOW,
     "private-data-exposure": PERSON_WINDOW,
     "rule-change": PERSON_APPROVES,
+    "settings-file-edit": PERSON_APPROVES,
 }
 
 ROUTE = {

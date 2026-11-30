@@ -3,12 +3,23 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from orch_state.goal_gate import DAILY as EXEMPT_DAILY
+
 LIMIT = 20_000
 NOTE_MAX = 1_500
 HANDOVER_MAX = 8_000
 HANDOVER = "[handover"
 OWNER = "[owner"
 NO_SESSIONS = "no session has written its state yet"
+
+
+@dataclass(frozen=True)
+class Today:
+    goals: Sequence[str] = ()
+    exempt: Sequence[str] = ()
+
+
+NOTHING_TODAY = Today()
 
 
 @dataclass(frozen=True)
@@ -39,7 +50,7 @@ def render(
     found: Sequence[Note],
     sessions: Sequence[str],
     limit: int = LIMIT,
-    goals: Sequence[str] = (),
+    today: Today = NOTHING_TODAY,
 ) -> str:
     marks = [n for n, note in enumerate(found) if note.text.startswith(HANDOVER)]
     start = marks[-1] if marks else None
@@ -51,8 +62,11 @@ def render(
         "handover:",
         _cut(found[start].text, HANDOVER_MAX) if start is not None else "none found",
         "",
-        f"goals of today ({len(goals)}):",
-        *goals,
+        f"goals of today ({len(today.goals)}):",
+        *today.goals,
+        "",
+        f"exempt uses of today ({len(today.exempt)} of {EXEMPT_DAILY}):",
+        *today.exempt,
         "",
         f"owner items ({len(owner)}):",
         *(_row(note) for note in owner),

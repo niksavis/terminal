@@ -225,7 +225,7 @@ hooks:
     manager: claude
     matcher: Bash
   - id: discard-guard
-    description: "Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24)."
+    description: "Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb)."
     script: discard-guard.py
     stage: pretooluse
     manager: claude

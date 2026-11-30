@@ -68,6 +68,14 @@ class Entry:
     replaces: str
 
 
+@dataclass(frozen=True)
+class Prepared:
+    adapter: Path
+    tracker: record.Tracker
+    target: str
+    entry: Entry
+
+
 def add_parser(groups: argparse._SubParsersAction) -> None:
     goal = groups.add_parser("goal").add_subparsers(dest="action", required=True)
     put = goal.add_parser("set")
@@ -75,6 +83,11 @@ def add_parser(groups: argparse._SubParsersAction) -> None:
     put.add_argument("--goal", required=True, help="the goal of today, one line")
     put.add_argument("--proof", required=True, help="a gh, git or basicly command on the repo")
     put.add_argument("--replace", action="store_true", help="replace today's goal of the repo")
+    check = goal.add_parser("check")
+    check.add_argument("--repo", required=True, help="the workspace project the goal is for")
+    check.add_argument("--goal", required=True, help="the goal of today, one line")
+    check.add_argument("--proof", required=True, help="a gh, git or basicly command on the repo")
+    check.add_argument("--replace", action="store_true", help="check a replacement of today's goal")
 
 
 def _line(flag: str, text: str) -> str:
@@ -232,11 +245,14 @@ def text(entry: Entry, reply: tuple[str, str, str]) -> str:
     ])
 
 
-def _repo(workspace: Path, name: str) -> str:
+def project_root(workspace: Path, name: str) -> Path:
+    return workspace if name == workspace.name else workspace / name
+
+
+def check_repo(workspace: Path, name: str, usage: str = USAGE) -> str:
     if not NAME.fullmatch(name):
-        raise RefusedError(f"--repo {name!r} is not a project name; run: {USAGE}")
-    root = workspace if name == workspace.name else workspace / name
-    if not (root / ".git").exists():
+        raise RefusedError(f"--repo {name!r} is not a project name; run: {usage}")
+    if not (project_root(workspace, name) / ".git").exists():
         raise RefusedError(f"--repo {name}: it is not a git repository of the workspace")
     return name
 
@@ -254,14 +270,14 @@ def _replaced(found: list[Goal], repo: str, replace: bool) -> str:
     return held.event if held is not None else ""
 
 
-def set_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str], call: Call) -> str:
+def prepare(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> Prepared:
     relay_guard.check("goal", cwd, environ)
     root = store.find(cwd, environ)
     adapter = (root if root is not None else Path(".orchestrator")) / ADAPTER
     if root is None or not adapter.is_file():
         raise RefusedError(NO_SOURCE.format(adapter=adapter, usage=USAGE))
     workspace = log.repo_root(cwd)
-    repo = _repo(workspace, args.repo)
+    repo = check_repo(workspace, args.repo)
     goal = _line("--goal", args.goal)
     proof = check_proof(args.proof, repo)
     day = log.utc_now().date().isoformat()
@@ -269,18 +285,38 @@ def set_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str], call:
     target = record.find(tracker)
     replaces = _replaced(of_day(tracker.notes(target), day), repo, args.replace)
     sign = digest(repo, day, goal, proof, replaces)
-    argv = [str(adapter), "goal", "--repo", repo, "--day", day, "--goal", goal, "--proof", proof]
-    argv += ["--replaces", replaces] if replaces else []
-    reply = read_reply(call([*argv, "--digest", sign], TIMEOUT), sign)
-    comment = text(Entry(day, repo, goal, proof, sign, replaces), reply)
+    return Prepared(adapter, tracker, target, Entry(day, repo, goal, proof, sign, replaces))
+
+
+def check_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str:
+    entry = prepare(args, cwd, environ).entry
+    tail = f" replaces {entry.replaces}" if entry.replaces else ""
+    return "\n".join([
+        f"goal check passed for {entry.repo} on {entry.day}{tail}; no goal was written",
+        f"Digest: {entry.sign}",
+        f"next: {USAGE}",
+    ])
+
+
+def set_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str], call: Call) -> str:
+    ready = prepare(args, cwd, environ)
+    entry = ready.entry
+    argv = [str(ready.adapter), "goal", "--repo", entry.repo, "--day", entry.day]
+    argv += ["--goal", entry.goal, "--proof", entry.proof]
+    argv += ["--replaces", entry.replaces] if entry.replaces else []
+    reply = read_reply(call([*argv, "--digest", entry.sign], TIMEOUT), entry.sign)
+    comment = text(entry, reply)
     if len(comment.encode("utf-8")) > LIMIT:
         raise RefusedError(f"the goal event is over the tracker limit of {LIMIT} bytes")
-    log.check_text(log.scanner(workspace), [comment])
-    tracker.comment(target, comment)
+    log.check_text(log.scanner(log.repo_root(cwd)), [comment])
+    ready.tracker.comment(ready.target, comment)
     return comment
 
 
 def run(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
+    if args.action == "check":
+        print(check_goal(args, cwd, environ))
+        return 0
     try:
         print(set_goal(args, cwd, environ, runner.bounded))
     except PendingError as pending:
