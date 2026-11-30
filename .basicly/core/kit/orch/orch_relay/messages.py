@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from orch_lessons.log import Clock, RefusedError, check_text, utc_now
 
-from orch_relay import classes, fields, local_sets
+from orch_relay import classes, fields, local_sets, pr_head
 
 if TYPE_CHECKING:
     from orch_relay.record import Tracker
@@ -17,6 +17,7 @@ UNTIL_LANDED = "Good for this exact diff until it lands; any change to the diff 
 REPORT_STATES = ("working", "done", "blocked", "needs-decision")
 RULE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 PROJECT_RECORD = "Project record:"
+FACTS = "Facts it rests on:"
 
 Scan = Callable[[str], str | None]
 
@@ -60,6 +61,8 @@ class Decision:
     proof: str
     if_proof_fails: str
     council: str = ""
+    pr_head: str = ""
+    facts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -107,8 +110,10 @@ class Writer:
             given["council"] = council
         if act.project_record:
             given["project-record"] = act.project_record
+        given.update({f"fact {n}": fact for n, fact in enumerate(why.facts, 1)})
         fields.no_placeholder(given, "orch decide")
         parsed = fields.risks(act.risks, act.action, "orch decide")
+        pr_head.check(act.action, why.pr_head)
         now = stamp(self.clock)
         text = "\n".join([
             f"[decision {now}] Orchestrator decision on an ask-first item.",
@@ -117,6 +122,8 @@ class Writer:
             f"Entry stamp: {now}",
             *_action_lines(act, parsed),
             f"Reason: {reason}",
+            *([FACTS, *(f"- {fact}" for fact in why.facts)] if why.facts else []),
+            *([f"Pull request head: {why.pr_head.strip()}"] if why.pr_head.strip() else []),
             f"Condition: {condition}",
             f"Proof command: {proof}",
             f"If the proof fails: {if_proof_fails}",

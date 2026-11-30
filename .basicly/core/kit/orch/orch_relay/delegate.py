@@ -13,7 +13,7 @@ import runner
 from orch_lessons.log import RefusedError
 from orch_state import store
 
-from orch_relay import adapters, console, failures, install, record, tiers
+from orch_relay import adapters, approvals, console, failures, install, record, tiers
 
 FOLDER = "delegations"
 TIMEOUT = 1800
@@ -23,7 +23,8 @@ KEYS = ("vendor", "record", "repo", "lane", "session")
 READ_ONLY = "read-only"
 USAGE = (
     "orch delegate --vendor claude|codex|copilot --record RECORD --prompt TEXT "
-    "[--read-only] [--model M | --tier T] [--billing subscription|console], "
+    "[--read-only] [--model M | --tier T] [--billing subscription|console] "
+    "[--approvals orchestrator], "
     "or orch delegate --resume SESSION --prompt TEXT, or orch delegate --list"
 )
 
@@ -46,6 +47,7 @@ def add_parser(groups: argparse._SubParsersAction) -> None:
     given.add_argument("--tier")
     given.add_argument("--read-only", action="store_true")
     given.add_argument("--billing", choices=console.BILLINGS)
+    given.add_argument("--approvals", choices=("orchestrator",))
     given.add_argument("--prompt")
     given.add_argument("--list", action="store_true")
 
@@ -60,6 +62,7 @@ class Delegation:
     read_only: bool = False
     billing: str = "subscription"
     tier: str = ""
+    approvals: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,7 @@ def _save(base: Path, found: Delegation) -> None:
     value = {key: str(getattr(found, key)) for key in KEYS}
     value["mode"] = READ_ONLY if found.read_only else "lane"
     value["billing"], value["tier"] = found.billing, found.tier
+    value["approvals"] = "orchestrator" if found.approvals else ""
     handle, name = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".tmp")
     with os.fdopen(handle, "w", encoding="utf-8") as out:
         json.dump(value, out, sort_keys=True)
@@ -94,8 +98,8 @@ def _load(base: Path, session: str) -> Delegation:
         )
     vendor, record_id, repo, lane, found = (str(value[key]) for key in KEYS)
     billing, tier = str(value.get("billing", "subscription")), str(value.get("tier", ""))
-    read_only = value.get("mode") == READ_ONLY
-    return Delegation(vendor, record_id, Path(repo), lane, found, read_only, billing, tier)
+    read_only, asks = value.get("mode") == READ_ONLY, value.get("approvals") == "orchestrator"
+    return Delegation(vendor, record_id, Path(repo), lane, found, read_only, billing, tier, asks)
 
 
 def lane_name(record_id: str, vendor: str) -> str:
@@ -113,9 +117,17 @@ def _new(args: argparse.Namespace, repo: Path) -> Delegation:
         raise RefusedError(
             f"orch delegate --billing console runs only claude, not {args.vendor!r}; run: {USAGE}"
         )
+    asks = getattr(args, "approvals", None) == "orchestrator"
+    if asks and (args.read_only or billing == "console"):
+        raise RefusedError(
+            f"orch delegate takes --approvals without --read-only and --billing console; "
+            f"run: {USAGE}"
+        )
     session = str(uuid.uuid4()) if vendor.capabilities.names_session else ""
     lane = "" if args.read_only else lane_name(args.record, args.vendor)
-    return Delegation(args.vendor, args.record, repo, lane, session, args.read_only, billing)
+    return Delegation(
+        args.vendor, args.record, repo, lane, session, args.read_only, billing, "", asks
+    )
 
 
 def _lane(found: Delegation, execute: Exec) -> Path:
@@ -150,7 +162,14 @@ def listing(args: argparse.Namespace) -> list[str]:
 def _turn(args: argparse.Namespace, base: Path, repo: Path) -> tuple[Delegation, bool]:
     if not args.prompt:
         raise RefusedError(f"orch delegate needs --prompt TEXT; run: {USAGE}")
-    if args.resume and (args.vendor or args.record or args.read_only or args.billing):
+    given = (
+        args.vendor,
+        args.record,
+        args.read_only,
+        args.billing,
+        getattr(args, "approvals", None),
+    )
+    if args.resume and any(given):
         raise RefusedError(
             f"orch delegate --resume takes the coding agent, record and mode it recorded; "
             f"run: {USAGE}"
@@ -175,6 +194,13 @@ def _plan(args: argparse.Namespace, base: Path, found: Delegation) -> console.Pl
     return chosen
 
 
+def _env(plan: console.Plan | None, asker: approvals.Asker | None) -> dict[str, str] | None:
+    given = console.env(plan) if plan else None
+    if asker is None:
+        return given
+    return {**(given or os.environ), "MCP_TOOL_TIMEOUT": approvals.tool_timeout_ms(asker.wait)}
+
+
 def _needed(found: Delegation, resume: bool) -> str:
     if found.read_only:
         return "resumes_read_only" if resume else "read_only"
@@ -191,6 +217,8 @@ def run(args: argparse.Namespace, repo: Path, base: Path, ports: Ports) -> list[
     found, resume = _turn(args, base, repo)
     vendor = adapters.adapter(found.vendor)
     adapters.require(found.vendor, vendor, _needed(found, resume))
+    if found.approvals:
+        adapters.require(found.vendor, vendor, "asks_approvals")
     plan = _plan(args, base, found)
     model = plan.model if plan else _model(args, base, found.vendor)
     found = replace(found, tier=plan.tier) if plan else found
@@ -198,6 +226,11 @@ def run(args: argparse.Namespace, repo: Path, base: Path, ports: Ports) -> list[
     lane = found.repo if found.read_only else _lane(found, ports.execute)
     if plan:
         console.refuse_place(plan, lane)
+    asker = (
+        approvals.Asker(base, found.session, found.record, lane, repo=found.repo)
+        if found.approvals
+        else None
+    )
     turn = adapters.Turn(
         args.prompt,
         found.session or None,
@@ -205,11 +238,12 @@ def run(args: argparse.Namespace, repo: Path, base: Path, ports: Ports) -> list[
         model,
         found.read_only,
         None if found.read_only else str(lane),
+        approvals.config(asker) if asker else None,
     )
     argv = console.argv(plan, vendor.argv(turn)) if plan else vendor.argv(turn)
     adapters.refuse_bypass(found.vendor, argv)
     held = console.reserve(base, plan, found.record, found.session) if plan else None
-    done = ports.execute(argv, lane, console.env(plan) if plan else None)
+    done = ports.execute(argv, lane, _env(plan, asker))
     spend = console.settle(base, held, done) if held else None
     limited = adapters.usage_limit(found.vendor, done)
     saved = failures.save(base, found.vendor, argv, args.prompt, done) if done.code else None
@@ -226,7 +260,8 @@ def run(args: argparse.Namespace, repo: Path, base: Path, ports: Ports) -> list[
     reply = vendor.reply(done, turn)
     found = replace(found, session=reply.session)
     _save(base, found)
-    tracker.comment(found.record, _comment(found, reply.text, scan, resume))
+    asked = [approvals.summary(base, found.session)] if asker else []
+    tracker.comment(found.record, " ".join([_comment(found, reply.text, scan, resume), *asked]))
     where = f"read-only in {lane}" if found.read_only else f"in lane {found.lane} ({lane})"
     return [
         f"delegate: {found.vendor} session {found.session} {where}",
@@ -236,4 +271,5 @@ def run(args: argparse.Namespace, repo: Path, base: Path, ports: Ports) -> list[
         f"agent resume: cd {lane} && {vendor.resume_command(found.session)}",
         f"rules: {' '.join(adapters.rules(argv)) or 'none'}",
         *([spend] if spend else []),
+        *asked,
     ]

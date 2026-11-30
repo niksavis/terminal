@@ -9,10 +9,24 @@ from pathlib import Path
 import runner
 from orch_automode import commands as automode
 from orch_pace import commands as pace
-from orch_relay import accept, brief, classes, delegate, install, messages, record, start
-from orch_state import commands, relay_guard, start_steps, store
+from orch_relay import (
+    accept,
+    approvals,
+    brief,
+    classes,
+    delegate,
+    git_state,
+    install,
+    messages,
+    owner_delete,
+    record,
+    start,
+    uses,
+    void,
+)
+from orch_state import commands, goals, relay_guard, start_steps, store
 
-from orch_lessons import doctor, log
+from orch_lessons import doctor, log, retro
 
 START_TIMEOUT = 180
 
@@ -36,6 +50,7 @@ def parser() -> argparse.ArgumentParser:
     _lesson_parsers(groups)
     install.add_parser(groups)
     delegate.add_parser(groups)
+    approvals.add_parser(groups)
     groups.add_parser("doctor")
     _relay_parsers(groups)
     commands.add_parsers(groups)
@@ -64,7 +79,10 @@ def _lesson_parsers(groups: argparse._SubParsersAction) -> None:
     export = many.add_parser("export")
     export.add_argument("--target", type=Path, required=True)
     export.add_argument("--out", required=True)
-    many.add_parser("end-session")
+    end = many.add_parser("end-session")
+    end.add_argument("--record", help="default: the orchestration record")
+    retro.add_parser(groups)
+    goals.add_parser(groups)
 
 
 def _relay_parsers(groups: argparse._SubParsersAction) -> None:
@@ -88,6 +106,11 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
     for flag in ("--rule", "--rule-date", "--reason", "--condition", "--proof", "--if-proof-fails"):
         decide.add_argument(flag, required=True)
     decide.add_argument("--council", default="")
+    decide.add_argument("--pr-head", default="", help="gh pr view N --json headRefName")
+    decide.add_argument("--fact", action="append", default=[], help="a fact it rests on")
+    git_state.add_parser(groups)
+    owner_delete.add_parser(groups)
+    void.add_parser(groups)
     groups.choices["approve"].add_argument("--words", required=True)
     groups.choices["approve"].add_argument("--diff", action="store_true")
     send = groups.add_parser("send")
@@ -134,6 +157,8 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
         args.proof,
         args.if_proof_fails,
         args.council,
+        args.pr_head,
+        tuple(args.fact),
     )
     return writer.decide(act, why)
 
@@ -141,12 +166,20 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
 def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str | None:
     if args.group == "accept":
         text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
-        return accept.check(text, args.record, args.repo, args.action)
+        root = store.find(cwd, environ)
+        seen = accept.Seen(
+            voided=lambda stamp: void.reason(root, stamp),
+            claimed=lambda stamp: uses.claim(root, stamp),
+        )
+        return accept.check(text, args.record, args.repo, args.action, seen)
     if args.group == "brief":
         tracker = record.Tracker(log.repo_root(cwd))
         found = record.find(tracker)
-        shown = brief.notes(tracker.notes(found))
-        rendered = brief.render(found, shown, commands.session_lines(cwd, environ))
+        held = tracker.notes(found)
+        today = goals.brief_lines(held, log.utc_now().date().isoformat())
+        rendered = brief.render(
+            found, brief.notes(held), commands.session_lines(cwd, environ), goals=today
+        )
         start_steps.mark(cwd, environ)
         return rendered
     return None
@@ -206,16 +239,32 @@ def run_delegate(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -
     return 0
 
 
+def run_void(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
+    relay_guard.check("void", cwd, environ)
+    tracker = record.Tracker(log.repo_root(cwd))
+    text = void.mark(commands.base(cwd, environ), args.stamp, args.reason)
+    tracker.comment(args.record or record.find(tracker), text)
+    print(text)
+    return 0
+
+
 DIRECT = {
     "install": run_install,
     "send": run_send,
     "delegate": run_delegate,
+    "approval": approvals.run,
     "start": run_start,
+    "void": run_void,
+    "retro": retro.run,
+    "goal": goals.run,
+    "cleanup-check": lambda args, _cwd, _environ: git_state.run(args),
+    "owner-delete": lambda args, _cwd, _environ: print(owner_delete.run(args)) or 0,
 }
 
 
 def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int | None:
     start_steps.gate(args.group, cwd, environ)
+    retro.lock(args.group, cwd, environ)
     if (direct := DIRECT.get(args.group)) is not None:
         return direct(args, cwd, environ)
     if (shown := _read(args, cwd, environ)) is not None:
@@ -290,6 +339,8 @@ def run(argv: list[str], cwd: Path, environ: dict[str, str]) -> int:
         return 1 if report.failed else 0
     root = log.find_root(cwd, environ)
     scan = log.scanner(log.repo_root(cwd))
+    if (args.group, args.action) == ("lessons", "end-session"):
+        retro.require(cwd, environ, args.record)
     if (args.group, args.action) in WRITES:
         print(
             WRITES[args.group, args.action](

@@ -34,7 +34,13 @@ def _size(lines: Sequence[str]) -> int:
     return len("\n".join(lines).encode("utf-8"))
 
 
-def render(record: str, found: Sequence[Note], sessions: Sequence[str], limit: int = LIMIT) -> str:
+def render(
+    record: str,
+    found: Sequence[Note],
+    sessions: Sequence[str],
+    limit: int = LIMIT,
+    goals: Sequence[str] = (),
+) -> str:
     marks = [n for n, note in enumerate(found) if note.text.startswith(HANDOVER)]
     start = marks[-1] if marks else None
     later = list(found[start + 1 :]) if start is not None else list(found)
@@ -44,6 +50,9 @@ def render(record: str, found: Sequence[Note], sessions: Sequence[str], limit: i
         "",
         "handover:",
         _cut(found[start].text, HANDOVER_MAX) if start is not None else "none found",
+        "",
+        f"goals of today ({len(goals)}):",
+        *goals,
         "",
         f"owner items ({len(owner)}):",
         *(_row(note) for note in owner),

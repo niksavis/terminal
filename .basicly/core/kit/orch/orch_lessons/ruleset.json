@@ -246,6 +246,38 @@
       "anchor": "Name a commit by its full 40-character hash in every proof command"
     },
     {
+      "id": "owner-delete-script",
+      "rule": "A delete of data git does not hold goes to one verify-first owner script.",
+      "source": "Orchestrator finding 18, 2026-11-28 (basicly-mws2d57)",
+      "place": "skill",
+      "file": ".basicly/core/skills/orchestration/skill.yaml",
+      "anchor": "A delete of data that git does not hold goes straight to one verify-first owner script"
+    },
+    {
+      "id": "check-branch-facts",
+      "rule": "Check branch and pull request facts by command before a decision.",
+      "source": "Orchestrator finding 20, 2026-11-28 (basicly-oi6d2zq)",
+      "place": "skill",
+      "file": ".basicly/core/skills/orchestration/skill.yaml",
+      "anchor": "Check branch and pull request facts by command before a decision"
+    },
+    {
+      "id": "void-on-changed-facts",
+      "rule": "Void and resend every open relay whose facts change.",
+      "source": "Orchestrator finding 21, 2026-11-28 (basicly-i290mll)",
+      "place": "skill",
+      "file": ".basicly/core/skills/orchestration/skill.yaml",
+      "anchor": "void every open relay that rests on it"
+    },
+    {
+      "id": "cleanup-check-command",
+      "rule": "orch cleanup-check prints the git state of a path before a delete.",
+      "source": "Orchestrator finding 15, 2026-11-28 (basicly-vw03z6i)",
+      "place": "skill",
+      "file": ".basicly/core/skills/orchestration/skill.yaml",
+      "anchor": "prints those three facts and exits 1 when it finds any"
+    },
+    {
       "id": "start-through-adapter",
       "rule": "Start a worker session only through the session adapter.",
       "source": "Orchestrator finding 11, 2026-11-28 (basicly-aq3oty2)",

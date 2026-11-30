@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Protocol
 
 from orch_lessons.log import RefusedError
 
+from orch_relay import approvals
+
 if TYPE_CHECKING:
     import runner
 
@@ -36,7 +38,7 @@ FORBIDDEN = (
     "--dangerously-bypass-approvals-and-sandbox",
 )
 RULE_FLAGS = ("--allow-tool=", "--deny-tool=", "--disallow-temp-dir")
-CAPABILITIES = ("names_session", "resumes_read_only", "read_only", "lane_edits")
+CAPABILITIES = ("names_session", "resumes_read_only", "read_only", "lane_edits", "asks_approvals")
 METHODS = ("argv", "reply", "resume_command")
 NEEDS = {
     "read_only": ("run a read-only turn", "run it without --read-only"),
@@ -44,6 +46,10 @@ NEEDS = {
     "resumes_read_only": (
         "resume a read-only session read-only",
         "start a new one with --read-only",
+    ),
+    "asks_approvals": (
+        "route write approvals to the Orchestrator",
+        "run it without --approvals",
     ),
 }
 LOAD_ERRORS = (ImportError, AttributeError, TypeError, ValueError, OSError, RuntimeError)
@@ -61,6 +67,7 @@ class Turn:
     model: str | None = None
     read_only: bool = False
     lane: str | None = None
+    approvals: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,6 +82,7 @@ class Capabilities:
     resumes_read_only: bool
     read_only: bool
     lane_edits: bool
+    asks_approvals: bool = False
 
     def shown(self) -> str:
         return " ".join(name for name in CAPABILITIES if getattr(self, name)) or "none"
@@ -97,11 +105,15 @@ def _model(turn: Turn, flag: str) -> list[str]:
 
 class Claude:
     name = "claude"
-    capabilities = Capabilities(True, True, True, True)
+    capabilities = Capabilities(True, True, True, True, True)
 
     def argv(self, turn: Turn) -> list[str]:
         session = ["--resume" if turn.resume else "--session-id", str(turn.session)]
         mode = ["--permission-mode", "plan" if turn.read_only else "acceptEdits"]
+        if turn.approvals and not turn.read_only:
+            mode = ["--permission-mode", "default", "--mcp-config", turn.approvals]
+            mode += ["--permission-prompt-tool", approvals.PROMPT_TOOL]
+            mode += ["--settings", approvals.ASK_SETTINGS]
         head = ["claude", "-p", turn.prompt, "--output-format", "json"]
         return [*head, *mode, *_model(turn, "--model"), *session]
 

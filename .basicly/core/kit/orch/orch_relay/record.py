@@ -48,9 +48,13 @@ class Tracker:
         records = json.loads(self.runner(argv)).get("records", [])
         return [str(item.get("record")) for item in records if isinstance(item, dict)]
 
-    def comments(self, record: str) -> list[str]:
+    def show(self, record: str) -> dict[str, object]:
         shown = json.loads(self.runner([*self.base, "show", self.ledger, record]))
-        found = shown.get("comments", []) if isinstance(shown, dict) else []
+        return shown if isinstance(shown, dict) else {}
+
+    def comments(self, record: str) -> list[str]:
+        found = self.show(record).get("comments", [])
+        found = found if isinstance(found, list) else []
         return [text for text in found if isinstance(text, str)]
 
     def notes(self, record: str) -> list[dict[str, object]]:

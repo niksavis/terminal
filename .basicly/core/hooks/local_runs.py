@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
+import os
 import re
 import subprocess  # nosec B404
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -65,17 +68,34 @@ def _paths(args: list[str]) -> list[str]:
     return found
 
 
-def _pytest(args: list[str], changed: frozenset[str]) -> str | None:
-    paths = _paths(args)
+Planned = Callable[[], frozenset[str]]
+
+
+def _unplanned(paths: list[str], planned: Planned | None) -> list[str]:
+    if not paths or planned is None:
+        return paths
+    held = planned()
+    return [path for path in paths if path not in held]
+
+
+def _pytest(
+    args: list[str], changed: frozenset[str] | None, planned: Planned | None = None
+) -> str | None:
+    paths = [path.removeprefix("./") for path in _paths(args)]
     if not paths:
         return "pytest with no test file runs the whole suite"
     folders = [path for path in paths if not path.endswith(".py")]
     if folders:
         return f"pytest over the folder {folders[0]} runs a test set"
-    unchanged = [path for path in dict.fromkeys(paths) if path not in changed]
+    unchanged = [path for path in dict.fromkeys(paths) if path not in (changed or frozenset())]
     if len(set(paths)) > 1 and unchanged:
         count = len(set(paths))
         return f"pytest over {count} test files, {len(unchanged)} of them unchanged, is a test set"
+    if changed is not None and (unchanged := _unplanned(unchanged, planned)):
+        return (
+            f"pytest over the unchanged test file {unchanged[0]}: a local run names a test "
+            "file this branch changed or staged, or one that a record you hold plans in review"
+        )
     return None
 
 
@@ -99,13 +119,15 @@ def _basicly(words: list[str]) -> str | None:
     return None
 
 
-def segment_refusal(tokens: list[str], changed: frozenset[str]) -> str | None:
+def segment_refusal(
+    tokens: list[str], changed: frozenset[str] | None, planned: Planned | None = None
+) -> str | None:
     tokens = _strip(tokens)
     if not tokens:
         return None
     head = Path(tokens[0]).name
     if head in {"pytest", "py.test"}:
-        return _pytest(tokens[1:], changed)
+        return _pytest(tokens[1:], changed, planned)
     if head in _NPM:
         return _npm(tokens)
     if head == "basicly":
@@ -113,27 +135,94 @@ def segment_refusal(tokens: list[str], changed: frozenset[str]) -> str | None:
     return None
 
 
-def refusal(command: str, changed: frozenset[str] = frozenset()) -> str | None:
+def refusal(
+    command: str, changed: frozenset[str] | None = None, planned: Planned | None = None
+) -> str | None:
     for segment in split_pipeline_segments(strip_heredocs(command)):
-        found = segment_refusal(segment_tokens(segment), changed)
+        found = segment_refusal(segment_tokens(segment), changed, planned)
         if found:
             return f"{found}: {segment.strip()!r}"
     return None
 
 
-def changed_files(cwd: Path) -> frozenset[str]:
+def _run(cwd: Path, argv: list[str], timeout: int = 5) -> str | None:
     try:
         shown = subprocess.run(  # nosec B603 B607
-            ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=all"],
+            argv,
             cwd=cwd,
             capture_output=True,
             text=True,
             encoding="utf-8",
             check=False,
-            timeout=5,
+            timeout=timeout,
         )
     except OSError, subprocess.TimeoutExpired:
+        return None
+    return shown.stdout if shown.returncode == 0 else None
+
+
+def _git(cwd: Path, *args: str) -> str | None:
+    return _run(cwd, ["git", "--no-optional-locks", *args])
+
+
+def _relative(top: str, cwd: Path, paths: list[str]) -> set[str]:
+    return {os.path.relpath(Path(top) / path, cwd).replace(os.sep, "/") for path in paths if path}
+
+
+def changed_files(cwd: Path) -> frozenset[str] | None:
+    status = _git(cwd, "status", "--porcelain", "--untracked-files=all")
+    top = (_git(cwd, "rev-parse", "--show-toplevel") or "").strip()
+    if status is None or not top:
+        return None
+    listed = [line[3:].split(" -> ")[-1] for line in status.splitlines() if line]
+    for base in ("origin/HEAD", "origin/main"):
+        fork = (_git(cwd, "merge-base", "HEAD", base) or "").strip()
+        if fork:
+            listed += (_git(cwd, "diff", "--name-only", fork) or "").splitlines()
+            break
+    return frozenset(_relative(top, cwd, listed))
+
+
+def _json(text: str | None) -> dict[str, object]:
+    try:
+        found = json.loads(text or "")
+    except ValueError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _planned_commands(review: object) -> list[str]:
+    held = _json(review) if isinstance(review, str) else review
+    checks = held.get("checks") if isinstance(held, dict) else None
+    listed = checks if isinstance(checks, list) else []
+    parts = [
+        str(part).split("::", 1)[0]
+        for check in listed
+        if isinstance(check, dict)
+        for part in check.get("command") or []
+    ]
+    return [part for part in parts if part.endswith(".py")]
+
+
+def planned_files(cwd: Path) -> frozenset[str]:
+    holder = (_git(cwd, "config", "basicly.holder") or "").strip()
+    top = (_git(cwd, "rev-parse", "--show-toplevel") or "").strip()
+    cli = Path(top) / ".basicly" / "core" / "kit" / "tracker" / "cli.py"
+    if not holder or not top or not cli.is_file():
         return frozenset()
-    if shown.returncode != 0:
-        return frozenset()
-    return frozenset(line[3:].split(" -> ")[-1] for line in shown.stdout.splitlines() if line)
+    ledger = str(Path(top) / ".basicly" / "ledger")
+    tracker = [sys.executable, str(cli)]
+    listed = _json(
+        _run(cwd, [*tracker, "list", ledger, "--status", "in_progress", "--summary"], 20)
+    )
+    found: list[str] = []
+    records = listed.get("records")
+    for record in records if isinstance(records, list) else []:
+        fields = record.get("fields") if isinstance(record, dict) else None
+        if not isinstance(fields, dict) or fields.get("assignee") != holder:
+            continue
+        shown = _json(_run(cwd, [*tracker, "show", ledger, str(record.get("record"))], 20))
+        held = shown.get("fields")
+        if isinstance(held, dict):
+            found += _planned_commands(held.get("process_review"))
+    return frozenset(_relative(top, cwd, found))

@@ -66,9 +66,12 @@ instructions: |
 
   1. An idle notice is no report. Run `orch status` before you act on one, and treat a notice older than your last order to that session as no report.
   2. Never disable or redirect hooks, not even in a read-only command: no `core.hooksPath` setting and no `--no-verify`. The orch guard hook refuses a command that sets `core.hooksPath`.
-  3. Before a proposal deletes a path or runs git gc on it, record for each path its git status, its commits on no remote branch and every repository whose objects/info/alternates file names it. Propose no delete or gc from folder sizes alone.
+  3. Before a proposal deletes a path or runs git gc on it, record for each path its git status, its commits on no remote branch and every repository whose objects/info/alternates file names it. Propose no delete or gc from folder sizes alone. `orch cleanup-check PATH --scan DIR` prints those three facts and exits 1 when it finds any.
   4. Run every workspace tracker write with an explicit working folder or an absolute ledger path. One call's working folder can become the default of later calls.
   5. Name a commit by its full 40-character hash in every proof command. `gh run list --commit` with a short hash prints an empty list.
+  6. A delete of data that git does not hold goes straight to one verify-first owner script. Write it with `orch owner-delete --pair TARGET=ARCHIVE --out FILE` and assign its run line to the owner on the board. Never run that delete from an agent window.
+  7. Check branch and pull request facts by command before a decision, for example `gh pr view NUMBER --json headRefName`, because a worker acts on a relay at once. `orch decide` takes that branch as `--pr-head`.
+  8. Name the facts a decision rests on with `orch decide --fact`. When one of them changes, void every open relay that rests on it with `orch void --stamp STAMP --reason TEXT`, and send a new one.
 
   ## Guiding a project session
 
@@ -85,4 +88,4 @@ instructions: |
 
   ## Lessons
 
-  When a worker or a job shows a missing rule, record it with `orch lesson add --scope local|basicly`. Name the rule that would have prevented it and its check: a test, a hook, a gate or a tool refusal. Give `--scope basicly` when the fix changes a file that basicly install writes, and `--scope local` otherwise; only basicly-scope lessons are exported. At the end of each session, run `orch lessons end-session`; it refuses a session that wrote no lesson, and `orch doctor` flags a session that ended with none.
+  Set each project's goal of the day with `orch goal set --repo NAME --goal TEXT --proof COMMAND`; the owner confirms it through the confirmation source `.orchestrator/bin/confirm`, and `orch brief` prints today's goals. When a worker or a job shows a missing rule, record it with `orch lesson add --scope local|basicly`. Name the rule that would have prevented it and its check: a test, a hook, a gate or a tool refusal. Give `--scope basicly` when the fix changes a file that basicly install writes, and `--scope local` otherwise; only basicly-scope lessons are exported. At the end of each session, run `orch retro add --repo NAME --improvements ID,ID --refusals N` with the improvement records of this session, then `orch lessons end-session`. In the session named Orchestrator, end-session refuses a session with no retro event on the orchestration record, and the next Orchestrator session keeps decide, approve, send, report, start and void refused until `orch retro add --for-session S` records the retro of a previous session that ended without one; it also refuses a session that wrote no lesson, and `orch doctor` flags a session that ended with none.

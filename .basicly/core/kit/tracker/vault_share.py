@@ -295,6 +295,17 @@ def _progress(clone: Any) -> None:
         stream.truncate()
 
 
+def _stamping(clone: Any, runner: Runner) -> Runner:
+    def stamped(args: list[str], cwd: Path, **options: Any) -> str:
+        _progress(clone)
+        try:
+            return runner(args, cwd, **options)
+        finally:
+            _progress(clone)
+
+    return stamped
+
+
 def share(
     clone: Any,
     state: Path,
@@ -302,6 +313,13 @@ def share(
     plan: Plan,
     runner: Runner = git_runner.run,
     clock: Callable[[], float] = time.monotonic,
+) -> dict[str, object]:
+
+    return _share(clone, state, plan, _stamping(clone, runner), clock)
+
+
+def _share(
+    clone: Any, state: Path, plan: Plan, runner: Runner, clock: Callable[[], float]
 ) -> dict[str, object]:
 
     started = clock()

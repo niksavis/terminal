@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from orch_lessons.log import RefusedError
@@ -8,7 +9,9 @@ from orch_state import relay_guard, store
 
 BRIEFED = "briefed_at"
 STARTED = "started_at"
-GATED = frozenset({"decide", "approve", "send", "report", "start"})
+RETRO_REQUIRED = "retro_required"
+RETRO_CHECKED = "retro_checked"
+GATED = frozenset({"decide", "approve", "send", "report", "start", "void"})
 OPEN = (
     "orch status",
     "orch state set",
@@ -66,7 +69,34 @@ def mark(cwd: Path, environ: dict[str, str], clock: store.Clock = store.utc_now)
         return
     root, session = found
     if relay_guard.reserved(store.read(store.session_path(root, session)).get("name")):
-        store.save(root, session, {BRIEFED: store.stamp(clock)}, clock)
+        store.save(root, session, {BRIEFED: store.stamp(clock), RETRO_REQUIRED: True}, clock)
+
+
+def when(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def previous(root: Path, session: str) -> tuple[str, dict[str, object]] | None:
+    own = when(store.read(store.session_path(root, session)).get(STARTED))
+    folder = root / store.SESSIONS
+    if own is None or not folder.is_dir():
+        return None
+    found: list[tuple[datetime, str, dict[str, object]]] = []
+    for path in folder.glob("*.json"):
+        found_record = store.read(path)
+        began = when(found_record.get(STARTED))
+        named = relay_guard.reserved(found_record.get("name"))
+        if path.stem != session and named and began is not None and began < own:
+            found.append((began, path.stem, found_record))
+    if not found:
+        return None
+    _, name, latest = max(found, key=lambda item: (item[0], item[1]))
+    return (name, latest) if latest.get(RETRO_REQUIRED) is True else None
 
 
 def prompt_line(root: Path, session: str) -> str | None:

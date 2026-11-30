@@ -85,3 +85,19 @@ def bounded(
         return attempt(argv, timeout, cwd, env)
     except subprocess.TimeoutExpired:
         return Done(TIMED_OUT, "", f"{argv[0]} did not finish within {timeout:g} s")
+
+
+GIT_READS = ("status", "rev-list")
+GIT_REFUSAL = (
+    "runner refuses git {name}: the owner approved only git status --porcelain and "
+    "git rev-list for the git-state check (2026-11-28)"
+)
+
+
+def git_read(args: list[str], cwd: str, timeout: float = 30.0) -> Done:
+    name = args[0] if args else "with no subcommand"
+    allowed = name in GIT_READS and (name != "status" or args == ["status", "--porcelain"])
+    if not allowed or any(part.startswith(("-c", "--exec", "--output")) for part in args):
+        raise PermissionError(GIT_REFUSAL.format(name=name))
+    clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    return attempt(["git", "-C", cwd, *args], timeout, env=clean)

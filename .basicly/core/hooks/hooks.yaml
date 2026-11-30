@@ -236,6 +236,17 @@ hooks:
     stage: pretooluse
     manager: claude
     matcher: Bash
+  - id: local-test-guard-codex
+    description: "Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la)."
+    script: local-test-guard.py
+    stage: pretooluse
+    manager: codex
+    matcher: Bash
+  - id: local-test-guard-copilot
+    description: "Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la)."
+    script: local-test-guard.py
+    stage: pretooluse
+    manager: copilot
   # `module-size` is a budget, not a rule: prose can say the gate
   # exists and cannot say a module has 456 tokens left. `.scripts/headroom.py` is the read
   # that answers it before the code is written, and the `python` skill gives the command -

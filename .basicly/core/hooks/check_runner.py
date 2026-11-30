@@ -269,19 +269,25 @@ def apply_fixes(repo_root: Path, mode: str) -> None:
     if not staged:
         return
 
-    applied = _run_fixers(repo_root, fixes, staged)
+    applied = _run_fixers(repo_root, fixes, staged, load_inputs(repo_root, mode))
     if applied:
         _restage_fixed(repo_root, dirty_before, applied)
 
 
 def _run_fixers(
-    repo_root: Path, fixes: list[tuple[str, list[str], str | None]], staged: list[str]
+    repo_root: Path,
+    fixes: list[tuple[str, list[str], str | None]],
+    staged: list[str],
+    inputs: dict[str, list[str]] | None = None,
 ) -> list[str]:
     applied: list[str] = []
     for name, command, suffix in fixes:
-        targets = [path for path in staged if path.endswith(suffix)] if suffix else []
-        if suffix and not targets:
+        targets = _hook_module("fix_scope").targets(
+            name, suffix, staged, inputs or {}, _hook_module("check_reuse").matcher
+        )
+        if targets is None:
             continue
+        print(f"auto-fix {name}: {len(targets) or 'its own'} staged file(s)")
         try:
             result = subprocess.run(
                 resolve_command(command, repo_root) + targets, cwd=repo_root, check=False
