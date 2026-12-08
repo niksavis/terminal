@@ -230,7 +230,7 @@ def _report_status(runner: Runner, label: str, ok: bool, detail: str = "") -> No
 
 WINDOWS_RUNTIMES = ("uv", "python", "node")
 VERSION_FLAGS = {"tmux": "-V"}
-NO_VERSION = frozenset({"img-zoom"})
+NO_VERSION = frozenset({"img-zoom", "trun"})
 CLI_TOOLS_SKILL_FILE = ".claude/skills/cli-tools/SKILL.md"
 SHELL_TOOLS = (
     "zsh",
@@ -255,8 +255,22 @@ SHELL_TOOLS = (
     "typos",
     "uv",
     "img-zoom",
+    "trun",
     "python3",
     "node",
+)
+WINDOWS_REPORT_COMMANDS = ("trun",)
+WSL_REPORT_FILES = (
+    "~/.local/bin/fd",
+    "~/.local/bin/bat",
+    "~/.tmux.conf",
+    "~/.zshrc",
+    "~/.config/starship.toml",
+    "~/.config/micro/settings.json",
+    "~/.claude/statusline.sh",
+    "~/.claude/skills/img-zoom/SKILL.md",
+    "~/.claude/skills/trun/SKILL.md",
+    f"~/{CLI_TOOLS_SKILL_FILE}",
 )
 TOOL_MISSING = 127
 RUNTIME_TARGETS = {
@@ -578,6 +592,7 @@ def _print_windows_report(
     _report_status(runner, "windows:~/.claude/skills/img-zoom/SKILL.md", skill.exists(), str(skill))
     cli_tools = platform_info.home / CLI_TOOLS_SKILL_FILE
     _report_status(runner, f"windows:~/{CLI_TOOLS_SKILL_FILE}", cli_tools.exists(), str(cli_tools))
+    _report_windows_commands(runner, platform_info)
 
     if platform_info.wezterm_config_dir is not None:
         wezterm_path = platform_info.wezterm_config_dir / "wezterm.lua"
@@ -586,6 +601,19 @@ def _print_windows_report(
             "windows:wezterm.lua",
             wezterm_path.exists(),
             str(wezterm_path),
+        )
+
+
+def _report_windows_commands(runner: Runner, platform_info: platform.PlatformInfo) -> None:
+    for command in WINDOWS_REPORT_COMMANDS:
+        found = runner.which(command)
+        local = platform_info.home / ".local" / "bin" / f"{command}.cmd"
+        if found is None and local.exists():
+            found = f"{local} (restart terminal for PATH)"
+        _report_status(runner, f"windows:{command}", found is not None, found or "")
+        skill = platform_info.home / ".claude" / "skills" / command / "SKILL.md"
+        _report_status(
+            runner, f"windows:~/.claude/skills/{command}/SKILL.md", skill.exists(), str(skill)
         )
 
 
@@ -627,17 +655,7 @@ def _print_wsl_report(
     if include_starship:
         path, version = _wsl_command_info(runner, platform_info, "starship")
         _report_tool(runner, "wsl:starship", "starship", path, version)
-    for path in [
-        "~/.local/bin/fd",
-        "~/.local/bin/bat",
-        "~/.tmux.conf",
-        "~/.zshrc",
-        "~/.config/starship.toml",
-        "~/.config/micro/settings.json",
-        "~/.claude/statusline.sh",
-        "~/.claude/skills/img-zoom/SKILL.md",
-        f"~/{CLI_TOOLS_SKILL_FILE}",
-    ]:
+    for path in WSL_REPORT_FILES:
         ok, detail = _wsl_file_exists(runner, platform_info, path)
         _report_status(runner, f"wsl:{path}", ok, detail)
     distro = None if is_running_in_wsl() else (platform_info.wsl_distribution or "Ubuntu")
@@ -1015,6 +1033,11 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
             runner,
             "install the terminal command",
             partial(terminal_command.deploy_terminal_command, runner, platform_info),
+        )
+        prerequisites.attempt(
+            runner,
+            "install the trun command",
+            partial(terminal_command.deploy_trun_command, runner, platform_info),
         )
 
         if windows_host:
