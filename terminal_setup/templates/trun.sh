@@ -15,7 +15,8 @@ PATH" or "[trun] background pid N | log PATH". Then come at most 400 lines and
 12000 bytes from the head and the same from the tail of the merged output,
 with one marker line for what is left out. The full output is saved under
 XDG_STATE_HOME/terminal/runs. The last line is "exit N" or "background pid N
-log PATH".
+log PATH". Stop a background run and every program it started with
+kill -- -N (N is its process group).
   TRUN_LINES      lines from the head and from the tail (default 400)
   TRUN_MAX_BYTES  bytes from the head and the tail together (default 24000)
 Inside Claude Code, set the Bash tool timeout above async_after and keep
@@ -82,17 +83,17 @@ runs="$state_home/terminal/runs"
 mkdir -p "$runs" || refuse "cannot create $runs"
 run_id="$(date -u +%Y%m%dT%H%M%SZ)-$$-$RANDOM"
 log="$runs/$run_id.log"
-{
-  printf 'description: %s\n' "$description"
-  printf 'folder: %s\n' "$PWD"
-  printf 'async_after: %s\n' "$async_after"
-  printf 'command: %s\n' "$command"
-} > "$runs/$run_id.cmd"
-
 set -m
 bash --noprofile --norc -c 'trap "" HUP; exec bash --noprofile --norc -c -- "$1"' trun "$command" < /dev/null > "$log" 2>&1 &
 pid=$!
 set +m
+{
+  printf 'description: %s\n' "$description"
+  printf 'folder: %s\n' "$PWD"
+  printf 'async_after: %s\n' "$async_after"
+  printf 'pid: %s\n' "$pid"
+  printf 'command: %s\n' "$command"
+} > "$runs/$run_id.cmd"
 
 ticks=$((async_after * 10))
 tick=0
