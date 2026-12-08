@@ -7,11 +7,23 @@ trigger:
     - prompt: "this test only passes when it runs first"
     - prompt: "my tests share a fixture and leak state between them"
     - prompt: "should I assert on a private helper or on what the caller sees"
+    - prompt: |
+        This function returns None for an empty string instead of raising ValueError. Write a test that fails on this bug before I fix it.
+
+        ```python
+        def parse_price(text):
+            if not text:
+                return None
+            return float(text.strip().lstrip("$"))
+        ```
+    - prompt: "I want to restructure this module without changing what it does, how do I keep it safe"
   negative:
     - prompt: "add type hints to this module"
       owner: python
     - prompt: "exercise this change the way a consumer would run it"
       owner: validate-as-consumer
+    - prompt: "what could this diff break outside the files it changes"
+      owner: blast-radius
 tasks:
   - query: |
       This pytest test passes alone but fails when the suite runs in parallel. Why, and what is the fix?
@@ -48,3 +60,24 @@ tasks:
       ```
     expected_behavior:
       - "Asserts on the caller-visible behaviour instead of the private helper"
+  - query: |
+      Fix this bug: total("1,2,") raises ValueError instead of returning 3.
+
+      ```python
+      def total(text):
+          return sum(int(part) for part in text.split(","))
+      ```
+    expected_behavior:
+      - "Writes a regression test that calls total, and says to run it and see it fail before the code changes"
+      - "Derives the expected value 3 from the requirement, not from the code"
+  - query: |
+      This setup step crashes halfway sometimes. How do I test that running it again is safe?
+
+      ```python
+      def install(root):
+          (root / "cache").mkdir()
+          (root / "config.toml").write_text(render())
+      ```
+    expected_behavior:
+      - "Runs the operation twice in the test and asserts the same end state"
+      - "Simulates a stop between the steps and checks that a rerun converges"

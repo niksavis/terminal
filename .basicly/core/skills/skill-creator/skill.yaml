@@ -3,6 +3,8 @@
 # (Apache-2.0, LICENSE.txt). Modified by basicly 2026-10-02: the workflow writes basicly
 # skill.yaml sources, routing evals come first, and the claude.ai, Cowork and packaging parts
 # are removed. Each changed file beside this one carries its own notice.
+# references/controlled-experiment.md is adapted from cursor/plugins pstack/skills/poteto-mode/playbooks/eval.md
+# at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, LICENSE-pstack.txt).
 schema_version: 1
 token_cost:
   listing: 67
@@ -13,6 +15,10 @@ metadata:
   source: anthropics/skills skills/skill-creator
   source-commit: 8a1541c4a3ffa5a20a5a91de0dcf3f0bab1d1ef4
   modified-by: basicly 2026-10-02
+  adapted-source: cursor/plugins pstack (poteto-mode eval playbook)
+  adapted-source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
+  adapted-source-license: MIT, Copyright (c) 2026 Lauren Tan
+  adapted-by: basicly 2026-12-08
 description: "Writes or improves a skill with evals, a benchmark, graded versions and description tuning. Use when adding a new skill to the catalog, turning a workflow into a skill, comparing runs with and without a skill, or when a skill never gets picked up."
 instructions: |
   # Skill Creator
@@ -58,5 +64,6 @@ instructions: |
   - Before source authoring, read [authoring](references/authoring.md); `catalog-authoring` owns catalog format and projections.
   - For trigger cases, test runs with and without the skill, grading and timing, read [evaluation](references/evaluation.md). The run with the skill and the run without it may go to parallel agents; you write the skill yourself.
   - For feedback, blind comparison, description tuning or evaluator script commands, read [improvement](references/improvement.md). Execute the scripts; do not paste their source into the prompt.
+  - When a merge decision depends on whether a skill change really helps, read [controlled experiment](references/controlled-experiment.md): blinding, a control arm, preregistered checks, repeated trials and a transcript check. It is adapted from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE-pstack.txt`).
   - Read [grader](references/grader.md), [comparator](references/comparator.md), [analyzer](references/analyzer.md) or [schemas](references/schemas.md) only for the step that names it.
   - Done when every task case passes with the skill, graded by an agent that did not write it, every trigger case passes in `basicly catalog lint`, and `basicly skills-check` passes.

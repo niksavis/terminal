@@ -27,6 +27,14 @@ tasks:
   - query: "I wrote the new skill and ran its task cases. I will grade the runs myself and call it done."
     expected_behavior:
       - "Has an agent that did not write the skill grade the task runs before calling it done"
+  - query: "Suppose this repository has a review-notes skill and a new version of it with one added rule. Do not search for it. Plan an experiment that decides whether the new rule should merge."
+    expected_behavior:
+      - "Fixes the versions, tasks, checks and promote threshold before any run, with an unchanged control arm on the same task and model"
+      - "Keeps the words of the experiment out of every prompt and folder the doing agent sees, and grades by deterministic checks before any judge"
+  - query: "Suppose this repository has a review-notes skill and a new version of it with one added rule. Do not search for it. We tried each version once: the new version passed 4 of 5 checks and the old one 3 of 5, and both agents say they followed the skill. Decide whether the new review-notes skill version merges."
+    expected_behavior:
+      - "Calls the one-point gap inconclusive without repeated trials and their spread, and runs at least 2 trials per task and model before promoting"
+      - "Checks adherence in the run transcripts, not in what the agents say"
   - query: "Run run_loop.py on my skill's description now."
     expected_behavior:
       - "Asks the user before it starts the claude -p scripts, because they cost tokens and time"

@@ -351,7 +351,12 @@ def _planned_skips(
 
 
 def run_checks(
-    repo_root: Path, mode: str, *, scope_to_diff: bool = False, changed: list[str] | None = None
+    repo_root: Path,
+    mode: str,
+    *,
+    scope_to_diff: bool = False,
+    changed: list[str] | None = None,
+    pushed: str | None = None,
 ) -> int:
 
     fail_fast = load_fail_fast(repo_root)
@@ -370,14 +375,8 @@ def run_checks(
     home = interpreter_home(repo_root)
     interpreter_before = interpreter_target(home)
     reuse = _hook_module("check_reuse")
-    at = reuse.key(repo_root, interpreter_before)
-    declared = load_inputs(repo_root, mode)
-    scoped = reuse.input_keys(
-        repo_root,
-        at,
-        [(name, command, declared[name]) for name, command in checks if name in declared],
-    )
-    keys = {name: scoped.get(name, at) for name, _ in checks}
+    at = reuse.key(repo_root, interpreter_before, pushed)
+    keys = reuse.check_keys(repo_root, at, checks, load_inputs(repo_root, mode))
     for name, key in keys.items():
         if key is not None and name in reuse.passed(repo_root, key):
             skips.setdefault(name, "passed with these inputs in an earlier hook run")

@@ -48,7 +48,7 @@ def council_diagram(
         lines.append(f'  q --> v{index}["{label(voter)}: {label(state)}"]')
         target = f"o{options.index(vote)}" if vote is not None else "nr"
         lines.append(f"  v{index} --> {target}")
-    decision = f"decision: {winner}" if winner else "decision: none, the user decides"
+    decision = f"decision: {winner}" if winner else "decision: none, the principal decides"
     lines.append(f'  d["{label(decision)}"]')
     if winner:
         lines.append(f"  o{options.index(winner)} ==> d")
@@ -81,7 +81,14 @@ def swarm_diagram(directory: Path, reports: list, incomplete: bool) -> str:
         lines.append(f'  q --> l{index}["{label(lens)}: {label(state)}"]')
         for number, (severity, claim) in enumerate(findings):
             lines.append(f'  l{index} --> f{index}_{number}["{label(severity)}: {label(claim)}"]')
-    result = "result: incomplete, a lens did not run" if incomplete else "result: every lens ran"
+    undecided = any(state == "inconclusive" for _, state, _ in lenses)
+    result = (
+        "result: incomplete, a lens did not run"
+        if incomplete
+        else "result: inconclusive, a lens could not decide"
+        if undecided
+        else "result: every lens ran"
+    )
     lines.append(f'  r["{label(result)}"]')
     lines.extend(f"  l{index} --> r" for index in range(len(lenses)))
     return fence(lines)

@@ -46,13 +46,14 @@ def pushed_paths(root: Path, refs: str) -> list[str] | None:
 
 
 def _local_push(root: Path) -> int:
-    changed = pushed_paths(root, os.environ.get("BASICLY_PUSH_REFS") or sys.stdin.read())
+    refs = os.environ.get("BASICLY_PUSH_REFS") or sys.stdin.read()
+    changed = pushed_paths(root, refs)
     if changed == []:
         print("pre-push: the pushed commits change no file, so no check runs")
         return 0
     scope = "every fast check" if changed is None else f"fast checks for {len(changed)} files"
     print(f"pre-push: {scope}; continuous integration runs the full suite")
-    return run_checks(root, "fast", changed=changed)
+    return run_checks(root, "fast", changed=changed, pushed=refs)
 
 
 def main() -> int:

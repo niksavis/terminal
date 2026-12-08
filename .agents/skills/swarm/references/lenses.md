@@ -10,7 +10,7 @@ A lens is one point of view with its own rubric. Pick lenses that do not overlap
 | simplicity | general-purpose | Nothing is built twice. Existing code is reused. No dead code. The smallest diff that meets the need. |
 | architecture | architect | Module boundaries hold. Dependencies point one way. The design survives the next likely change. |
 | tests | general-purpose | Tests fail when the behaviour breaks. Tests are isolated and order-independent. Each bug fix has a regression test. |
-| ux | designer | The person sees the result first. Each message names the next action. Every state of a screen is drawn. |
+| ux | designer | The end user sees the result first. Each message names the next action. Every state of a screen is drawn. |
 | wording | general-purpose | One term for one thing. Short sentences. No term defined two ways. |
 | facts | researcher | Every number, version and vendor claim has a source or a command. Absence claims ran a positive control. |
 | spec | general-purpose | The artifact does what its record or request asked, no more. Each acceptance criterion is met. |

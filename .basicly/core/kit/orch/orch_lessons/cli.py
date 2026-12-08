@@ -22,6 +22,7 @@ from orch_relay import (
     owner_delete,
     record,
     relay_file,
+    runnable,
     start,
     uses,
     void,
@@ -120,6 +121,10 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
     out.add_argument("--to", required=True, help="the session name")
     groups.choices["approve"].add_argument("--words", required=True)
     groups.choices["approve"].add_argument("--diff", action="store_true")
+    groups.choices["approve"].add_argument(
+        "--diff-file", type=Path, help="the exact diff, when its text holds angle brackets"
+    )
+    groups.choices["approve"].add_argument("--sha256", default="", help="the sha256 of --diff-file")
     groups.choices["approve"].add_argument("--board-task", default="", help="the board task id")
     send = groups.add_parser("send")
     send.add_argument("--order", action="store_true", required=True)
@@ -158,7 +163,10 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
         args.project_record.strip(),
     )
     if args.group == "approve":
-        return writer.approve(act, args.words, args.diff, args.board_task)
+        if args.sha256.strip() and args.diff_file is None:
+            raise log.RefusedError("orch approve refuses --sha256 without --diff-file FILE")
+        exact = messages.ExactDiff(args.diff_file, args.sha256) if args.diff_file else None
+        return writer.approve(act, args.words, args.diff, args.board_task, exact)
     why = messages.Decision(
         args.rule,
         args.rule_date,
@@ -331,6 +339,9 @@ def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
         return 0
     if args.group == "decide":
         landing.check(args.item, args.action)
+        folder = runnable.checkout(args.repo, repo)
+        runnable.check(args.action, folder)
+        runnable.check_revert(args.action, folder)
     text = relay(args, writer)
     commands.after_relay(args, cwd, environ)
     named = args.project_record.strip() or args.record or args.item

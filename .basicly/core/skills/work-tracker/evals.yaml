@@ -7,6 +7,7 @@ trigger:
     - prompt: "what work is ready to pick up"
     - prompt: "claim this issue before I start on it"
     - prompt: "file a new bug against this repo's tracker"
+    - prompt: "leave notes on the issue about each choice you make while I am away, so I can check them later"
   negative:
     - prompt: "what type and scope belong in this commit subject"
       owner: conventional-commits
@@ -28,3 +29,9 @@ tasks:
   - query: "File a task for the flaky clock test and claim it."
     expected_behavior:
       - "Takes this step or tells the user to take it: creates it with a ## Context description and at least one acceptance criterion, then claims it and reads that the claim reply has no refused key"
+  - query: "Work through basicly-x.7 while I am out; I want to see what you decided and why when I come back."
+    expected_behavior:
+      - "Writes one comment on the record for each decision, with what, why, an evidence pointer and the result, and checks those comments against what it did before it hands back"
+  - query: "Your earlier decision comment on basicly-x.7 named the wrong commit; fix it."
+    expected_behavior:
+      - "Does not edit the comment and adds a new comment that names the wrong one and gives the right commit"

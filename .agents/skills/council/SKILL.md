@@ -16,16 +16,16 @@ The script is `${CLAUDE_SKILL_DIR}/../swarm/scripts/swarm.py`, in the `swarm` sk
    For an open question, form sourced options directly unless independent option discovery is needed or requested.
    When needed, run `swarm` with the lenses feasibility, spec and simplicity, then use its decisions as labels.
    The preliminary swarm adds agent calls, tokens and elapsed time before voting.
-   For a closed question with no labels, ask the user for them.
-2. **Pick voters.** Choose 3 stances from [stances](assets/stances.md), one voter each. Choose 5 when the decision is hard to undo.
-3. **Vote.** Run the `swarm` steps Brief, Launch and Collect; the tally replaces the swarm Check. Each brief carries the question, the exact labels and the stance as its lens. No voter sees another vote. Rerun once each voter that is not run.
+   For a closed question with no labels, ask the principal for them.
+2. **Pick voters.** Choose 3 stances from [stances](assets/stances.md), one voter each. Choose 5 when the decision is hard to undo. Launch each voter as an agent type that can write files, such as `general-purpose`; a read-only type cannot write its vote.
+3. **Vote.** Run the `swarm` steps Brief, Launch and Collect; the tally replaces the swarm Check. Each brief carries the question, the exact labels, the stance as its lens and the folder DIR. Each voter writes its own reply to `DIR/STANCE.md`, the name the tally reads; a `.vote` file or a reply only in chat counts as not run. No voter sees another vote. Rerun once each voter that is not run.
 4. **Tally.** Run:
 
    ```sh
    python3 -B ${CLAUDE_SKILL_DIR}/../swarm/scripts/swarm.py tally --voters user,safety,skeptic --options per-event,shards --dir DIR
    ```
 
-   Replace the voters, options and folder with yours. Exit 0 prints the decision and each dissenting vote with its reason. Exit 2 means no option has a majority of all voters; the user decides.
+   Replace the voters, options and folder with yours. Exit 0 prints the decision and each dissenting vote with its reason. Exit 2 means no option has a majority of all voters; the principal decides.
 5. **Verify.** When the winning reason rests on a number or a root cause, run `falsify-first` on it with an agent that did not vote.
 6. **Report.** Before the tally, write the question as the first line of `DIR/question.txt`; the diagram shows it. Give the vote table, the script's mermaid block as printed when it prints one, the decision, the strongest dissent, each voter that is not run, and how the decision can fail. Put the mermaid block only in this final report, never in a voter brief. State that each voter voted blind, without seeing another vote.
 

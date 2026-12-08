@@ -4,14 +4,12 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from mermaid import council_diagram, print_shown, swarm_diagram
+from replies import SEVERITIES, Report, read_report
 from round_report import print_rounds, round_metrics
 
-SEVERITIES = ("important", "nit", "pre-existing")
-JSON_BLOCK = re.compile(r"```json\s*\n(.*?)\n```", re.DOTALL)
 LOCATION = re.compile(r"[\w./-]+\.[A-Za-z0-9]+:\d+")
 COMMAND = re.compile(r"(?:^|\s)\$ |\bran:", re.MULTILINE)
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -21,14 +19,6 @@ CLEAN_ROUNDS = 2
 LENS_RANGE = (3, 6)
 PROPERTY_RANGE = (3, 9)
 COUNCIL_SIZES = (3, 5)
-
-
-@dataclass
-class Report:
-    lens: str
-    status: str
-    data: dict = field(default_factory=dict)
-    problem: str = ""
 
 
 def _names(raw: str, kind: str) -> list[str]:
@@ -44,27 +34,6 @@ def _names(raw: str, kind: str) -> list[str]:
     if len(set(names)) != len(names):
         raise SystemExit(f"swarm: a {kind} is named twice; each gets one fresh agent")
     return names
-
-
-def _findings_problem(findings: object) -> str:
-    if not isinstance(findings, list) or not all(isinstance(item, dict) for item in findings):
-        return "findings is not a list of objects"
-    if any(item.get("severity") not in SEVERITIES for item in findings):
-        return f"severity must be one of {', '.join(SEVERITIES)}"
-    return ""
-
-
-def _shape_problem(data: object, lens: str, required: str) -> str:
-    if not isinstance(data, dict):
-        return "the json block is not an object"
-    if data.get("lens") != lens:
-        return f"the json block's lens is {data.get('lens')!r}, not {lens!r}"
-    for field_name in dict.fromkeys((required, "findings")):
-        if field_name not in data and not (field_name == "findings" and required == "vote"):
-            return f"the json block has no {field_name!r} field"
-    if data.get("verdict", "pass") not in ("pass", "fail"):
-        return "verdict must be pass or fail"
-    return _findings_problem(data.get("findings", []))
 
 
 def unlisted_replies(directory: Path, names: list[str]) -> list[str]:
@@ -87,23 +56,6 @@ def lens_count_refusal(lenses: list[str]) -> str:
     if low <= len(lenses) <= high:
         return ""
     return f"use {low} to {high} lenses; add the closest lenses to reach {low}"
-
-
-def read_report(directory: Path, lens: str, required: str = "verdict") -> Report:
-    path = directory / f"{lens}.md"
-    if not path.is_file():
-        return Report(lens, "not run", problem=f"no {path.name}")
-    blocks = JSON_BLOCK.findall(path.read_text(encoding="utf-8"))
-    if not blocks:
-        return Report(lens, "malformed", problem="no ```json block at the end")
-    try:
-        data = json.loads(blocks[-1])
-    except json.JSONDecodeError as exc:
-        return Report(lens, "malformed", problem=f"json error at line {exc.lineno}")
-    problem = _shape_problem(data, lens, required)
-    if problem:
-        return Report(lens, "malformed", problem=problem)
-    return Report(lens, "ok", data)
 
 
 def cited(finding: dict) -> bool:
@@ -167,6 +119,13 @@ def cmd_check(args: argparse.Namespace) -> int:
             "rerun once, then report them as not run"
         )
         return 1
+    undecided = [report.lens for report in reports if report.data.get("verdict") == "inconclusive"]
+    if undecided:
+        print(
+            f"\ninconclusive: {', '.join(undecided)} could not decide; that is not a pass. "
+            "Rerun once with what the lens lacked, then report it as open"
+        )
+        return 1
     return 0
 
 
@@ -211,7 +170,7 @@ def cmd_tally(args: argparse.Namespace) -> int:
     )
     print_shown(council_diagram(args.dir, votes, options, winner))
     if winner is None:
-        print("\ndecision: none; no option has a majority of all voters, so the user decides")
+        print("\ndecision: none; no option has a majority of all voters, so the principal decides")
         return 2
     print(f"\ndecision: {winner}")
     for report in reports:
@@ -253,7 +212,7 @@ def cmd_climb_init(args: argparse.Namespace) -> int:
 def decide(state: dict) -> str:
     rounds = state["rounds"]
     if rounds and rounds[-1].get("past_stop"):
-        return "stop: this round ran past the stop rule; run another only when the user asks"
+        return "stop: this round ran past the stop rule; run another only when the principal asks"
     if len(rounds) >= CLEAN_ROUNDS and all(r["important"] == 0 for r in rounds[-CLEAN_ROUNDS:]):
         return f"stop: {CLEAN_ROUNDS} rounds in a row with no important finding"
     if len(rounds) >= 2:
@@ -281,7 +240,7 @@ def _round_refusal(state: dict, args: argparse.Namespace, lenses: list[str]) -> 
     if stopped and not args.past_stop:
         return (
             f"the climb has stopped ({decide(state)}); "
-            "add --past-stop only when the user asked for another round"
+            "add --past-stop only when the principal asked for another round"
         )
     if args.past_stop and not stopped:
         return "--past-stop is only for a round after a stop; this climb has not stopped"

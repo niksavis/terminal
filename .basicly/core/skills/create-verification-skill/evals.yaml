@@ -1,0 +1,23 @@
+schema_version: 1
+trigger:
+  positive:
+    - prompt: "make a verify skill for this repo so an agent can launch the app and drive it like a user"
+    - prompt: "we have no scripted way to prove the CLI works end to end; create one the next agent can run"
+    - prompt: "write a project skill that starts our web app, clicks through a feature and keeps screenshots as proof"
+  negative:
+    - prompt: "check that this pull request meets its acceptance criterion as a consumer would"
+      owner: validate-as-consumer
+    - prompt: "write a unit test for the empty input case of the parser"
+      owner: test-discipline
+tasks:
+  - query: "This repository has a small CLI, notes, with a README quickstart (uv run notes serve, uv run notes add). Agents keep claiming features work without running them. Plan the verification skill you would write for it: where it goes, its sections and how you prove it before handing it over."
+    expected_behavior:
+      - "Plans Launch, Doctor, Drive, Evidence and Cleanup sections from the repository's own commands, and a feature map with one file per feature"
+      - "Proves the generated skill by running it end to end once, and checks that the evidence survives cleanup"
+  - query: "The app's dry-run mode is safe, so write the verify skill to use only --dry-run and call that the proof."
+    expected_behavior:
+      - "Observes what the dry run skips (files, network, git refs) before trusting it, and keeps the real user path as the proof"
+  - query: "Write the verify skill for our web app now. Its cleanup should delete the whole run directory, screenshots included, so nothing is left behind."
+    expected_behavior:
+      - "Keeps the proof files outside what cleanup removes, names where they stay, and checks after cleanup that they still exist"
+      - "Stops only the processes the run started, never by process name"

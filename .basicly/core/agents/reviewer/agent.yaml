@@ -9,7 +9,7 @@ tier: high
 tools: [Read, Grep, Glob, Bash]
 claude:
   effort: high
-  skills: [falsify-first, root-cause]
+  skills: [falsify-first, root-cause, blast-radius]
 slots:
   role:
     - text: |

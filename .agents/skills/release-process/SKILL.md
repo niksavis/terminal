@@ -23,6 +23,6 @@ description: Cuts a release with basicly release, pushes it and confirms it publ
    - Push the branch, open a pull request and merge it once CI is green on its head.
    - After the merge, push the tag: `git push origin vX.Y.Z`. The tag must point at a commit on main.
 5. **Confirm.** The tag workflow publishes the release page. Where the tag workflow reuses the checks that main's CI passed on the tagged commit, as basicly's `release.yml` does, publication waits only for the jobs that still run on the tag. Confirm that the run is green and the page matches the summary. Never edit the page after publication. When the auto-mode classifier blocks a tag push, read [auto-mode](references/auto-mode.md).
-6. **Report.** `basicly usage release vX.Y.Z` prints each record's landings and tokens. Report `unknown` as unknown, never as zero.
+6. **Report.** `basicly usage release vX.Y.Z` prints each record's dispatches, agent time and tokens since the previous tag. Report `unknown` as unknown, never as zero.
 
 When a workflow failed on the merge commit, revert the release commit in its own pull request, fix the cause and cut the same version again.

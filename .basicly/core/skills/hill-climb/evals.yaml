@@ -4,6 +4,7 @@ trigger:
     - prompt: "hill climb this plan until the grades stop going up"
     - prompt: "iterate on the design in rounds with fresh graders each time"
     - prompt: "keep improving the skill text round by round and show me the score table"
+    - prompt: "hill climb the import command's run time down, one change at a time, keep or revert each attempt"
   negative:
     - prompt: "improve this skill's trigger rate with evals and a benchmark"
       owner: skill-creator
@@ -12,6 +13,14 @@ trigger:
     - prompt: "let a panel vote between option a and option b"
       owner: council
 tasks:
+  - query: "Hill climb the median run time of the CSV import command down by 40%. Plan the climb before any change."
+    expected_behavior:
+      - "Uses the metric climb: fixes one metric, its direction and a stop predicate that pairs the 40% target with a minimum number of attempts"
+      - "Builds a harness that prints the median of several runs, its error count and the work done, and records a baseline and a green regression gate before any change"
+  - query: "Metric climb attempt 4 made the import 3% faster, inside the noise, and the tests pass. Keep it, it might help with the next change."
+    expected_behavior:
+      - "Drops the attempt because its delta is not larger than the recorded noise, and logs the attempt as reverted in decision.tsv"
+      - "Does not stack the next change on an unmeasured or unproven one"
   - query: "Hill climb plan-v4.md on coverage, order, poka-yoke and done states."
     expected_behavior:
       - "Takes this step or tells the user to take it: fixes the four properties with a line for what 10 means before round 1 and runs swarm.py climb-init"

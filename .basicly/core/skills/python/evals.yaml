@@ -10,6 +10,8 @@ trigger:
     - prompt: "the size gate says this file is too big but not where to cut it"
     - prompt: "am i allowed to silence this warning or is that just hiding it"
     - prompt: "does pulling these lines into a new wrapper actually earn its keep"
+    - prompt: "callers keep swapping the record id and the branch name, both plain strings, make pyright catch it"
+    - prompt: "this python function passes a raw dict from json.loads through five layers, type it properly"
   negative:
     - prompt: "npx resolves the wrong binary inside my git hook"
       owner: node
@@ -47,3 +49,15 @@ tasks:
       ```
     expected_behavior:
       - "Judges whether the abstraction earns its keep and keeps one call site inline"
+  - query: |
+      Hypothetical case, do not search the repository for it. In a Python 3.14 module, callers of
+      `def land(record: str, branch: str, mode: str) -> None` swapped record and branch twice this
+      month, and `mode` must be "merge" or "squash". How do you change the types?
+    expected_behavior:
+      - "Gives the record id and the branch name each its own type, such as typing.NewType or a frozen dataclass, validated where the value is made"
+      - "Types mode as a Literal or an Enum and handles each value, for example with match and assert_never"
+  - query: |
+      Hypothetical case, do not search the repository for it. A Python CLI reads a JSON config with
+      json.loads and passes the dict to every function that needs a setting. Review that design.
+    expected_behavior:
+      - "Parses the JSON once at the boundary into a typed model, such as a dataclass, and passes the model on instead of the dict"
