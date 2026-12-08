@@ -1,0 +1,1 @@
+- **`terminal` and `agents` work in Git Bash on Windows.** Setup also writes a small bash script for each in `~/.local/bin` on Windows. It runs the same `terminal.ps1` and `agents.ps1` as pwsh and cmd, so the commands behave the same in every Windows shell (term-onn3aj).

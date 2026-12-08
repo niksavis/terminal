@@ -357,6 +357,10 @@ def install_wsl_command(runner: Runner, platform: PlatformInfo, name: str, conte
     )
 
 
+def render_git_bash_shim(name: str) -> str:
+    return render_template("git-bash-shim.sh", {"__NAME__": name})
+
+
 def write_executable(runner: Runner, path: Path, content: str) -> None:
     runner.write_text(path, content)
     if not runner.dry_run:
@@ -370,6 +374,7 @@ def deploy_agents_command(runner: Runner, platform: PlatformInfo) -> None:
         return
     for name in ("agents.ps1", "agents.cmd"):
         runner.write_text(bin_dir / name, render_agents_command(name))
+    write_executable(runner, bin_dir / "agents", render_git_bash_shim("agents"))
     _add_to_user_path(runner, bin_dir)
     install_wsl_command(runner, platform, "agents", render_agents_command("agents"))
 

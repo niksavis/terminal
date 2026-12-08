@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from . import __version__
-from .agents import install_wsl_command, render_template, write_executable
+from .agents import install_wsl_command, render_git_bash_shim, render_template, write_executable
 from .platform import (
     SETUP_ARCHIVES,
     OperatingSystem,
@@ -84,10 +84,11 @@ def deploy_terminal_command(runner: Runner, platform: PlatformInfo) -> None:
         return
     _refuse_other(
         runner.which("terminal") or "",
-        (bin_dir / "terminal.cmd", bin_dir / "terminal.ps1"),
+        (bin_dir / "terminal.cmd", bin_dir / "terminal.ps1", bin_dir / "terminal"),
     )
     for name in ("terminal.ps1", "terminal.cmd"):
         runner.write_text(bin_dir / name, render_terminal_command(name))
+    write_executable(runner, bin_dir / "terminal", render_git_bash_shim("terminal"))
     _add_to_user_path(runner, bin_dir)
     probe = _run_shell_read(runner, _WSL_REFUSE, wsl_distro=_wsl_distro(platform))
     if probe.returncode == _WSL_OTHER:
