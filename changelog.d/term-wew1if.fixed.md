@@ -1,1 +1,0 @@
-- **`terminal status` lists `trun` and `img-zoom` on Windows.** The Windows table now shows both, with state `ok` or `missing`, as the WSL table already did (term-wew1if).

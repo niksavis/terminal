@@ -2,6 +2,24 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.27.1 - 2026-12-08
+
+Delta: v0.27.0..v0.27.1
+
+### Highlights
+
+- **`trun` works in Git Bash on Windows.** Setup also installs `trun` without an extension in `~/.local/bin` on Windows, so Git Bash, such as the Claude Code Bash tool, finds it and runs the command with bash. Its logs go to `%LOCALAPPDATA%\terminal\runs`, the same folder as the pwsh runner. pwsh and cmd still run `trun.ps1` and `trun.cmd` (term-dzxg5d).
+- **`terminal status` lists `trun` and `img-zoom` on Windows.** The Windows table now shows both, with state `ok` or `missing`, as the WSL table already did (term-wew1if).
+- **For contributors: a macOS test no longer fails at random.** The trun test cleanup accepts a refused process-group stop only when the whole group has ended, so the macOS release check is stable (term-2ffwc7).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-02ldmf) (7a5bf6d)
+- fix(trun): install trun for git bash on windows with one runs folder (term-dzxg5d) (eab365c)
+- fix(status): list trun and img-zoom in the windows status table (term-wew1if) (8a3d475)
+- fix(trun): accept eperm in test cleanup only when no group member lives (term-2ffwc7) (5337101)
+- fix(trun): accept eperm in test cleanup only for a finished group (term-2ffwc7) (6951c63)
+
 ## v0.27.0 - 2026-12-08
 
 Delta: v0.26.6..v0.27.0

@@ -1,1 +1,0 @@
-- **`trun` works in Git Bash on Windows.** Setup also installs `trun` without an extension in `~/.local/bin` on Windows, so Git Bash, such as the Claude Code Bash tool, finds it and runs the command with bash. Its logs go to `%LOCALAPPDATA%\terminal\runs`, the same folder as the pwsh runner. pwsh and cmd still run `trun.ps1` and `trun.cmd` (term-dzxg5d).
