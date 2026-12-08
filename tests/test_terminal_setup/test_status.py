@@ -1277,7 +1277,10 @@ def test_the_git_bash_shim_runs_the_ps1_next_to_it(
     shim = bin_dir / "terminal"
     shim.write_text(agents.render_git_bash_shim("terminal"), encoding="utf-8")
     _git_bash_fakes(tmp_path / "fakes", *fakes)
-    environment = {"PATH": f"{tmp_path / 'fakes'}{os.pathsep}/usr/bin{os.pathsep}/bin"}
+    dirname = shutil.which("dirname")
+    assert dirname is not None
+    (tmp_path / "fakes" / "dirname").symlink_to(dirname)
+    environment = {"PATH": str(tmp_path / "fakes")}
 
     result = subprocess.run(
         [shutil.which("bash") or "bash", str(shim), "status", "--wsl"],
