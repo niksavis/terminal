@@ -1,1 +1,0 @@
-- **Setup installs `trun` and its Claude Code skill.** `trun` goes to `~/.local/bin` on each side (on Windows as `trun.cmd` and `trun.ps1`, which need pwsh 7), `terminal status` lists it, and `~/.claude/skills/trun/SKILL.md` tells Claude Code to set the Bash tool timeout above `async_after` (term-ok7dhr).

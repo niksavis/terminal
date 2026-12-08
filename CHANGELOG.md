@@ -2,6 +2,40 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.27.0 - 2026-12-08
+
+Delta: v0.26.6..v0.27.0
+
+### Highlights
+
+- **New `trun` command runs one command for a coding agent.** `trun -d DESCRIPTION -a SECONDS COMMAND` runs the command in a new shell in the current folder: `bash -c` on Linux, macOS and WSL, and pwsh 7 on Windows. Nothing it changes stays for the next call.
+- **Long runs move to the background.** After `async_after` seconds (default 120, from 0 to 3600), `trun` returns the pid and the log path. Stop the whole run with `kill -- -N`, or `taskkill /T /F /PID N` on Windows.
+- **Output stays short and nothing is lost.** The first line states the result. `trun` prints at most 400 lines and 12,000 bytes from the head and from the tail, and saves the full output under `XDG_STATE_HOME/terminal/runs` (Windows: `%LOCALAPPDATA%\terminal\runs`).
+- **Setup installs `trun` and its Claude Code skill.** `trun` goes to `~/.local/bin` on each side (on Windows as `trun.cmd` and `trun.ps1`, which need pwsh 7), and `terminal status` lists it. `~/.claude/skills/trun/SKILL.md` tells Claude Code to set the Bash tool timeout above `async_after` and to keep `async_after` at most 590.
+- **For contributors: the repository runs basicly v0.51.0.** The kit, the CI gate pins and the contributor docs move from v0.50.0 to v0.51.0, and the bundled `cli-tools` skill follows the new pin (term-p9q02t).
+- **For contributors: `basicly.toml` declares the lane, gate and runner settings.** The `[worktree]`, `[policy]` and `[runner]` sections now match the other basicly repositories, so lanes fork from `main` and the engine prints no `type_sections` fallback warning (term-xl9oge).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-3wq9c5) (f7bc713)
+- fix(setup): stub the trun deploy in the run-check test (term-ok7dhr) (c18c2b9)
+- feat(setup): install trun and its skill and list it in status (term-ok7dhr) (64caf58)
+- test(trun): prove the named tree stop ends a grandchild (term-kjbn0u) (318c6a4)
+- fix(trun): name the whole-tree stop for a background run (term-kjbn0u) (a17642c)
+- fix(trun): send the pwsh output through the pipeline (term-kjbn0u) (e49ba56)
+- feat(trun): add the trun command runner in pwsh 7 (term-kjbn0u) (95bd4f9)
+- fix(trun): keep logs out of the working folder and run a dash command (term-6lamu4) (9734098)
+- feat(trun): cap the printed output by bytes and state the result first (term-6lamu4) (f3fc942)
+- feat(trun): add the trun command runner in bash (term-6lamu4) (61c43cb)
+- chore(basicly): install the released kit (term-zgybc2) (aa9523b)
+- chore(basicly): install the released kit (term-p9q02t) (8cdf7a4)
+- chore(basicly): correct the stale ledger fold comment (term-laok68) (39ffd14)
+- chore(basicly): install the released kit (term-laok68) (f2009d6)
+- chore(basicly): declare the claude context window (term-xl9oge) (5c94183)
+- chore(basicly): adopt the kit lane gate and runner settings (term-xl9oge) (11be9f1)
+- chore(basicly): install the released kit (term-sho440) (14b2e56)
+- chore(basicly): install the released kit (term-p9q02t) (3ad0fea)
+
 ## v0.26.6 - 2026-11-27
 
 Delta: v0.26.5..v0.26.6
