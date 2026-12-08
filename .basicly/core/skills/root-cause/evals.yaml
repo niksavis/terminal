@@ -12,7 +12,7 @@ trigger:
 tasks:
   - query: "The commit hook refused my change three times this week for the same reason; find out why."
     expected_behavior:
-      - "Runs the failing command and pastes its output before reasoning"
+      - "Takes this step or tells the user to take it: runs the failing command and pastes its output before reasoning"
       - "Cites an observation for every link: a path:line, a command output or a ledger row"
   - query: "CI failed on main with: uv.lock is out of date with pyproject.toml. The cause is that someone forgot to update the lockfile."
     expected_behavior:

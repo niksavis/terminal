@@ -38,6 +38,9 @@ _REPOSITORY_VARIABLES = (
 )
 
 
+_OWN_BARE: set[Path] = set()
+
+
 class GitRunnerError(Exception):
     pass
 
@@ -111,12 +114,18 @@ def _protocol_config(allow_file: bool) -> list[str]:
     return config
 
 
-def _child_env(extra: Mapping[str, str] | None, allow_file: bool) -> dict[str, str]:
+def _child_env(extra: Mapping[str, str] | None, allow_file: bool, cwd: Path) -> dict[str, str]:
     env = {name: value for name, value in os.environ.items() if name not in _REPOSITORY_VARIABLES}
+    if cwd.resolve() in _OWN_BARE:
+        env["GIT_DIR"] = str(cwd.resolve())
     env.update(extra or {})
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_ALLOW_PROTOCOL"] = ":".join(_protocols(allow_file))
     return env
+
+
+def own_bare(path: Path) -> None:
+    _OWN_BARE.add(path.resolve())
 
 
 def _group_options() -> dict[str, Any]:
@@ -153,7 +162,7 @@ def run(
         process = subprocess.Popen(  # nosec B603
             argv,
             cwd=str(cwd),
-            env=_child_env(env, allow_file),
+            env=_child_env(env, allow_file, Path(cwd)),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

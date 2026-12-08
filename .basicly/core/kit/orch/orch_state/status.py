@@ -56,6 +56,10 @@ def state(record: dict[str, object], now: datetime, alive: Alive) -> str:
     updated = when(record.get("updated_at"))
     if updated is None or now - updated >= STALE_AFTER:
         return "stale"
+    return "blocked" if _refusal(record) else _live(record, now, updated)
+
+
+def _live(record: dict[str, object], now: datetime, updated: datetime) -> str:
     if record.get("state") == "needs-you":
         return "needs you"
     if record.get("state") == "working" and now - updated < QUIET_AFTER:
@@ -82,6 +86,11 @@ def _last(record: dict[str, object]) -> str:
     return f"last {'ok' if record.get('last_ok') is not False else 'failed'}: {clean(text)}"
 
 
+def _refusal(record: dict[str, object]) -> str:
+    text = record.get("refusal")
+    return f"refused: {clean(text)}" if isinstance(text, str) and text else ""
+
+
 def _request(record: dict[str, object], now: datetime) -> str:
     asked = when(record.get("request_at"))
     return f"request {age(now - asked)} ago" if asked is not None else ""
@@ -91,6 +100,7 @@ def _doing(record: dict[str, object], now: datetime) -> str:
     item = record.get("item")
     parts = [
         clean(item) if isinstance(item, str) and item else "",
+        _refusal(record),
         _request(record, now),
         _now(record, now),
         _last(record),

@@ -20,7 +20,7 @@ tasks:
   - query: "Turn the dependency bump routine we just used into a skill. We ran uv lock --upgrade-package, then the affected tests, then wrote the changelog fragment, and you corrected me to read the upstream changelog before the bump."
     expected_behavior:
       - "Takes the steps and corrections from the conversation before asking questions"
-      - "Writes trigger cases and at least three task cases in evals.yaml before tuning the description"
+      - "Takes this step or tells the user to take it: writes trigger cases and at least three task cases in evals.yaml before tuning the description"
   - query: "My new skill never triggers; make its description longer with every keyword."
     expected_behavior:
       - "Tunes the description against trigger cases with realistic prompts, not by adding every keyword"

@@ -1061,6 +1061,110 @@
       "place": "fragment",
       "file": ".basicly/core/fragments/boundaries/orchestrated-session.fragment.yaml",
       "anchor": "Work over 500 MB goes to a folder on the disk"
+    },
+    {
+      "id": "overseer-one-seat",
+      "rule": "One Overseer at a time, admitted only under exactly one live Orchestrator on the same machine; every tool call of any other overseer session is refused.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_state/overseer.py",
+      "anchor": "an Overseer starts only under exactly one"
+    },
+    {
+      "id": "overseer-lease",
+      "rule": "Each Overseer tool call renews its lease for 15 minutes and never shortens it; orch overseer sleep sets the lease to the next cadence tick plus 15 minutes.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_state/overseer.py",
+      "anchor": "longest = max(until, now + span)"
+    },
+    {
+      "id": "overseer-host-machine-id",
+      "rule": "The host of a session is its machine id; WSL and Windows count as two hosts.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_state/store.py",
+      "anchor": "MACHINE_ID = Path(\"/etc/machine-id\")"
+    },
+    {
+      "id": "overseer-check-stops-orphan",
+      "rule": "orch overseer check stops an Overseer whose Orchestrator is not live, or whose stop_request stayed unread for 10 minutes, and writes a stop_the_line entry.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_state/overseer.py",
+      "anchor": "\"parent Orchestrator not live\""
+    },
+    {
+      "id": "overseer-end-session",
+      "rule": "orch lessons end-session refuses while an Overseer lease is live.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_state/overseer.py",
+      "anchor": "orch lessons end-session refuses: Overseer"
+    },
+    {
+      "id": "overseer-reserved-names",
+      "rule": "The names Orchestrator and Overseer are reserved; orch state set and the state hook never hand them out.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_state/overseer.py",
+      "anchor": "NAMES = (relay_guard.ORCHESTRATOR, OVERSEER)"
+    },
+    {
+      "id": "overseer-main-session-only",
+      "rule": "The Overseer runs only as a main session; orch-overseer-hook refuses every tool call of an overseer subagent.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "agent",
+      "file": ".basicly/core/agents/overseer/agent.yaml",
+      "anchor": "command: orch-overseer-hook"
+    },
+    {
+      "id": "overseer-write-guard",
+      "rule": "The guard hook keeps the Overseer's writes, commits and commands inside its own lane and refuses a call it cannot read.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-03 (basicly-02fzp7n.2)",
+      "place": "agent",
+      "file": ".basicly/core/agents/overseer/agent.yaml",
+      "anchor": "command: orch-overseer-guard || exit 2"
+    },
+    {
+      "id": "overseer-start-and-end-steps",
+      "rule": "The Orchestrator runs orch overseer check after orch brief and hourly, and orch overseer stop --wait before orch lessons end-session.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "skill",
+      "file": ".basicly/core/skills/orchestration/skill.yaml",
+      "anchor": "run `orch overseer stop --wait` before `orch lessons end-session`"
+    },
+    {
+      "id": "overseer-start-line",
+      "rule": "orch start --role overseer prints claude --agent overseer -n Overseer --model with the model from .basicly-local/overseer/rules.md, and refuses when that field is empty or a seat is live.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_relay/start.py",
+      "anchor": "has no model in its"
+    },
+    {
+      "id": "overseer-no-identity-source",
+      "rule": "orch start --role overseer refuses Codex and Copilot with the reason no-identity-source until interface-facts confirms their SessionStart session id.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_relay/start.py",
+      "anchor": "no-identity-source"
+    },
+    {
+      "id": "overseer-value-check",
+      "rule": "The tracker refuses a record labelled overseer without its value sections, a third one in progress, a classifier refusal or permission prompt as its failure, and a close without an after-measurement commit.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/tracker/value_check.py",
+      "anchor": "is labelled {LABEL} and misses its value sections"
+    },
+    {
+      "id": "overseer-pace-share",
+      "rule": "orch pace shows the five_hour points that overseer records spent in this window against five_hour_share.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_pace/share.py",
+      "anchor": "five_hour points this window"
     }
   ]
 }

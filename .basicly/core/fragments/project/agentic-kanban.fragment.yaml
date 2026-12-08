@@ -1,14 +1,15 @@
 # yaml-language-server: $schema=../../schemas/fragment.schema.json
 schema_version: 1
 token_cost:
-  claude: 657
+  claude: 0
   codex: 657
-  copilot: 657
+  copilot: 0
 id: agentic-kanban
-description: Agentic Kanban flow rules for delivered work, limits and delivery order.
+description: Agentic Kanban flow rules for delivered work, limits and delivery order; projected only when the workspace enables orchestration.
 category: project
 priority: high
 applies_to: [all]
+requires: [orchestration]
 tags:
 - flow
 status: active

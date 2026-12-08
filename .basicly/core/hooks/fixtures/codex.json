@@ -1,0 +1,38 @@
+[
+  {
+    "check": "protect-generated",
+    "name": "apply_patch updates a generated file",
+    "payload": {
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Update File: AGENTS.md\n@@\n-a\n+b\n*** End Patch\n"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "check": "protect-generated",
+    "name": "apply_patch adds a file beside a generated one",
+    "payload": {
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Update File: README.md\n@@\n-a\n+b\n*** End Patch\n"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "check": "protect-generated",
+    "name": "apply_patch moves a file onto a generated path",
+    "payload": {
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Update File: notes.md\n*** Move to: .claude/CLAUDE.md\n*** End Patch\n"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

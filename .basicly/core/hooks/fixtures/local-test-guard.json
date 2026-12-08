@@ -1,0 +1,376 @@
+[
+  {
+    "name": "python -m pytest",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "python -m pytest"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "uv run pytest",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "cd x && pytest",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd x && pytest"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "pytest over a folder",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest tests/ -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "two unchanged test files",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest tests/test_guard_absent_a.py tests/test_guard_absent_b.py -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "npm test with no file",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm test"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "verify --mode full",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run basicly verify --mode full"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "consumer-proof",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "basicly consumer-proof"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "npm test with a file",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm test tests/x.test.js"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "verify --mode staged",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run basicly verify --mode staged --affected"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "pytest named as an argument",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo pytest is the runner"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "npm install",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm install"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "script test: a local test set 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pytest tests -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest tests/test_git_hooks -q -n 4"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest tests/test_a.py tests/test_b.py -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 6",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd lane && uv run pytest -x"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 8",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm run test"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 9",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pnpm test"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 11",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "basicly verify --mode=full --ci"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 12",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run basicly consumer-proof --record x-1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 13",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "python -m pytest -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 14",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest tests 2>&1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 15",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest -q > out.txt"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 16",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest tests/test_a.py tests/test_b.py -q 2>/dev/null"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 17",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "taskset -c 16-31 uv run pytest -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 18",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "taskset --cpu-list=0-15 uv run pytest tests -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 19",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "taskset 0xff pytest"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 20",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "nice taskset -c 0-3 pytest"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 21",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "timeout 600 taskset -c 0-15 uv run pytest -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 22",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run taskset -c 0-3 pytest tests"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 23",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "env A=1 taskset -c 0-3 nice pytest -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 24",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "taskset -c -a 0-3 uv run pytest -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a local test set 25",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "taskset -a -c 0-3 taskset 0xff pytest tests"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

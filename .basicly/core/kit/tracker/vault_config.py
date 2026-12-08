@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
+from typing import Any
 
 CONFIG_PATH = Path(".basicly-tracker.toml")
 KEYS = ("vault", "prefix")
+SETTINGS_PATH = Path(".basicly-tracker-settings.json")
+LEDGER = ".basicly/ledger"
+CHECK = "overseer_check"
+BRIEF = "session_brief"
+SET_CHECK = f"config {LEDGER} set {CHECK} true"
 _LINE = re.compile(r'^\s*([a-z_]+)\s*=\s*"([^"\\]*)"\s*(?:#.*)?$')
 _PREFIX = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 
@@ -36,6 +43,11 @@ def parse(path: Path) -> Config:
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
+        if line.split("=")[0].strip() == CHECK:
+            raise ConfigError(
+                f"{path}:{number}: {CHECK} does not belong in this file; "
+                f"remove the line and run `{SET_CHECK}`"
+            )
         match = _LINE.match(line)
         if match is None or match.group(1) not in KEYS:
             raise ConfigError(
@@ -53,6 +65,32 @@ def parse(path: Path) -> Config:
 def load(start: Path) -> Config | None:
     path = find(start)
     return None if path is None else parse(path)
+
+
+def settings(config: Config) -> dict[str, bool]:
+    path = config.path.parent / SETTINGS_PATH
+    if not path.is_file():
+        return {}
+    try:
+        held = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        held = None
+    if not isinstance(held, dict) or not isinstance(held.get(CHECK, False), bool):
+        raise ConfigError(f"{path} is damaged; delete it and run `{SET_CHECK}`")
+    return {CHECK: held[CHECK]} if CHECK in held else {}
+
+
+def held(root: Path) -> dict[str, Any]:
+    try:
+        found = json.loads((root / SETTINGS_PATH).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def applied(source: Path | None, template: Any) -> Any:
+    config = None if source is None else load(source.resolve())
+    return template if config is None else template._replace(**settings(config))
 
 
 def address(vault: str) -> str:

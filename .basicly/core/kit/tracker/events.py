@@ -72,9 +72,7 @@ def records_guard_roots() -> tuple[Path, ...]:
 def refuse_records_in_ci(path: Path | str) -> None:
     target = Path(path).resolve()
     if any(target.is_relative_to(root / ".basicly") for root in records_guard_roots()):
-        raise RecordsInCIError(
-            "CI never reads tracker records; run this check in the local landing verify"
-        )
+        raise RecordsInCIError("CI never reads tracker records; run this check locally, outside CI")
 
 
 LOG_GLOB = ledger_files.LOG_GLOB
@@ -1179,6 +1177,7 @@ def append(  # noqa: PLR0913 — every keyword is an injected dependency the kit
     lock_timeout_s: float = DEFAULT_LOCK_TIMEOUT_S,
     writer: str | None = None,
     historical_prose: bool = False,
+    session: str = "",
 ) -> list[Event]:
 
     frozen = _load_sibling("ledger_freeze.py", "basicly_tracker_kit_ledger_freeze")
@@ -1238,6 +1237,7 @@ def append(  # noqa: PLR0913 — every keyword is an injected dependency the kit
                     ts=_stamp(now()),
                     payload=payload,
                     totals=item.totals,
+                    extra={"session": session} if session else {},
                 )
             )
             seen.add(event_id)
@@ -1289,8 +1289,8 @@ def _find_line(ledger: Path, event_id: str) -> tuple[Path, str, int, Event]:
                 continue
             if found is not None:
                 raise InvalidEventError(
-                    f"{event_id} has duplicate stored copies; run the tracker kit's `compact` "
-                    "command before withdrawing it so no disclosed copy can remain"
+                    f"{event_id} has duplicate stored copies; run `compact {ledger}` "
+                    "before withdrawing it so no disclosed copy can remain"
                 )
             found = path, text, index, from_json(line)
     if found is not None:

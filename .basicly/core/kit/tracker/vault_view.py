@@ -46,6 +46,7 @@ PROBE_S = 5.0
 KEY_NAME = "view.key"
 HOLDER_ACTOR = "vault"
 FRESH_S = 30.0
+SYNC_COMMAND = "basicly tracker sync"
 SHALLOW_PROBE = ["rev-parse", "--is-shallow-repository"]
 
 Runner = Callable[..., str]
@@ -230,6 +231,39 @@ def _fetch(clone: Any, clock: Callable[[], float], runner: Runner) -> None:
     vault_clone.durable(tried, f"{clock()}\n")
 
 
+def held(clone: Any) -> bool:
+    return (clone.folder / vault_clone.COVERS_NAME).is_file()
+
+
+def fetched_age(clone: Any, clock: Callable[[], float]) -> float | None:
+    stamp = clone.folder / vault_clone.FETCHED_NAME
+    try:
+        return max(0.0, clock() - float(stamp.read_text(encoding="utf-8").strip()))
+    except OSError, ValueError:
+        return None
+
+
+def age_note(clone: Any, clock: Callable[[], float]) -> str:
+    age = fetched_age(clone, clock)
+    if age is None or age <= FRESH_S:
+        return ""
+    return (
+        f"the tracker view is {age:.0f} s old; a write refreshes it, "
+        f"or run `{SYNC_COMMAND}` to refresh it now"
+    )
+
+
+def sync(clone: Any, *, clock: Callable[[], float], runner: Runner = git_runner.run) -> dict:
+    fetched = vault_clone.fetch(clone, clock=clock, runner=runner)
+    if not fetched.get("fetched"):
+        raise ViewError(
+            f"could not reach the vault {clone.url}; the view stays at its last fetch, "
+            "so check the network and the vault address, then run this again"
+        )
+    vault_clone.durable(clone.folder / TRIED_NAME, f"{clock()}\n")
+    return fetched
+
+
 def _key(clone: Any, template: Mapping[str, object]) -> str:
     covers = clone.folder / vault_clone.COVERS_NAME
     head = covers.read_text(encoding="utf-8").strip() if covers.is_file() else ""
@@ -238,13 +272,18 @@ def _key(clone: Any, template: Mapping[str, object]) -> str:
 
 
 def present(
-    clone: Any, want: Want, *, clock: Callable[[], float], runner: Runner = git_runner.run
+    clone: Any,
+    want: Want,
+    *,
+    clock: Callable[[], float],
+    runner: Runner = git_runner.run,
+    wait: bool = True,
 ) -> Path:
 
     timeout = git_runner.DEFAULT_TIMEOUT
     try:
         ids.validate_prefix(want.prefix)
-        if _stale(clone, clock):
+        if _stale(clone, clock) and (wait or not held(clone)):
             _fetch(clone, clock, runner)
         template = _template(want, clone)
         key = _key(clone, template)

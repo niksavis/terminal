@@ -20,7 +20,7 @@ EXAMPLE_HEADS = {
         "--reason 'the lane passed its checks' --condition 'CI is green on the pushed commit' "
         f"--proof '{RISK_EXAMPLE_CHECK}' --if-proof-fails 'revert the push and report it'"
     ),
-    "orch approve": "orch approve --item deploy --repo app --words 'go'",
+    "orch approve": "orch approve --item deploy --repo app --words 'go' --board-task 51",
 }
 
 

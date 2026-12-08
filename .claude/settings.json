@@ -46,7 +46,8 @@
       "Bash(basicly tracker write -- review *)",
       "Bash(basicly tracker write -- confirm *)",
       "Bash(basicly tracker write -- close *)",
-      "Bash(basicly tracker write -- comments add *)"
+      "Bash(basicly tracker write -- comments add *)",
+      "Bash(basicly cleanup *)"
     ],
     "deny": [
       "Bash(rm -rf*)",
@@ -95,17 +96,43 @@
       "Bash(git *push* upstream +*)",
       "Bash(git *push -d *)",
       "Bash(git *push* origin -d *)",
-      "Bash(git *push* upstream -d *)"
+      "Bash(git *push* upstream -d *)",
+      "Bash(basicly cleanup *--force*)",
+      "Read(~/.copilot/config.json)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)"
     ]
   },
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "*",
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent",
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 \"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/lefthook-runtime.py\" claude pretooluse"
+            "shell": "bash",
+            "onFailure": "block",
+            "command": "g=\"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/guard.py\"; if [ ! -f \"$g\" ]; then echo \"guard: $g is missing; run basicly install\" >&2; exit 1; fi; if [ \"$OS\" = Windows_NT ] && command -v py >/dev/null 2>&1; then set -- py -3.14; elif command -v python3 >/dev/null 2>&1; then set -- python3; elif command -v python >/dev/null 2>&1; then set -- python; else echo \"guard: no Python found (tried py -3.14, python3, python); install Python 3.14 or later\" >&2; exit 1; fi; \"$@\" \"$g\" claude pre; c=$?; if [ \"$c\" -ne 0 ] && [ \"$c\" -ne 2 ]; then echo \"guard: $* exited $c; guard.py needs Python 3.14 or later\" >&2; fi; exit \"$c\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "g=\"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/guard.py\"; if [ ! -f \"$g\" ]; then echo \"guard: $g is missing; run basicly install\" >&2; exit 1; fi; if [ \"$OS\" = Windows_NT ] && command -v py >/dev/null 2>&1; then set -- py -3.14; elif command -v python3 >/dev/null 2>&1; then set -- python3; elif command -v python >/dev/null 2>&1; then set -- python; else echo \"guard: no Python found (tried py -3.14, python3, python); install Python 3.14 or later\" >&2; exit 1; fi; \"$@\" \"$g\" claude project; c=$?; if [ \"$c\" -ne 0 ] && [ \"$c\" -ne 2 ]; then echo \"guard: $* exited $c; guard.py needs Python 3.14 or later\" >&2; fi; exit \"$c\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-project --no-python-downloads python \"${CLAUDE_PROJECT_DIR}/.basicly/core/kit/tier/claude_tier_hook.py\""
           }
         ]
       }
@@ -116,7 +143,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 \"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/lefthook-runtime.py\" claude posttooluse"
+            "shell": "bash",
+            "command": "g=\"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/guard.py\"; if [ ! -f \"$g\" ]; then echo \"guard: $g is missing; run basicly install\" >&2; exit 1; fi; if [ \"$OS\" = Windows_NT ] && command -v py >/dev/null 2>&1; then set -- py -3.14; elif command -v python3 >/dev/null 2>&1; then set -- python3; elif command -v python >/dev/null 2>&1; then set -- python; else echo \"guard: no Python found (tried py -3.14, python3, python); install Python 3.14 or later\" >&2; exit 1; fi; \"$@\" \"$g\" claude post; c=$?; if [ \"$c\" -ne 0 ] && [ \"$c\" -ne 2 ]; then echo \"guard: $* exited $c; guard.py needs Python 3.14 or later\" >&2; fi; exit \"$c\""
           }
         ]
       }
@@ -127,7 +155,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 \"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/lefthook-runtime.py\" claude sessionstart"
+            "shell": "bash",
+            "command": "g=\"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/guard.py\"; if [ ! -f \"$g\" ]; then echo \"guard: $g is missing; run basicly install\" >&2; exit 1; fi; if [ \"$OS\" = Windows_NT ] && command -v py >/dev/null 2>&1; then set -- py -3.14; elif command -v python3 >/dev/null 2>&1; then set -- python3; elif command -v python >/dev/null 2>&1; then set -- python; else echo \"guard: no Python found (tried py -3.14, python3, python); install Python 3.14 or later\" >&2; exit 1; fi; \"$@\" \"$g\" claude start; c=$?; if [ \"$c\" -ne 0 ] && [ \"$c\" -ne 2 ]; then echo \"guard: $* exited $c; guard.py needs Python 3.14 or later\" >&2; fi; exit \"$c\""
           }
         ]
       }

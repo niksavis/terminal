@@ -17,7 +17,9 @@ def message(code: int, report: Mapping[str, object]) -> str:
     holder = held if isinstance(held, Mapping) else {}
     name = _plain(holder.get("name")) or "another session"
     if code == 3 and holder:
-        return f"{record} is held by {name}; run unassign {record} --take, then claim {record}"
+        steps = report.get("next")
+        steps = steps if isinstance(steps, str) and steps else f"unassign {record} --take"
+        return f"{record} is held by {name}; run {_plain(steps)}"
     messages = {
         4: f"{record} is unsettled; run sync, then claim {record} again",
         5: f"the vault could not be reached for {record}; check its connection and run sync",

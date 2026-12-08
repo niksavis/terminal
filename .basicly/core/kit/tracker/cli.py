@@ -5,10 +5,12 @@ import importlib.util
 import json
 import os
 import sys
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+_STARTED = time.monotonic()
 _HERE = Path(__file__).resolve().parent
 
 
@@ -31,11 +33,11 @@ snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 scheduler = _load("scheduler.py", "basicly_tracker_kit_scheduler")
 commands = _load("commands.py", "basicly_tracker_kit_commands")
 queries = _load("queries.py", "basicly_tracker_kit_queries")
+ledger_views = _load("ledger_views.py", "basicly_tracker_kit_ledger_views")
 fsck = _load("fsck.py", "basicly_tracker_kit_fsck")
-migrate = _load("migrate.py", "basicly_tracker_kit_migrate")
+ledger_keys = _load("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 shaping = _load("shaping.py", "basicly_tracker_kit_shaping")
 record_view = _load("record_view.py", "basicly_tracker_kit_record_view")
-board = _load("board.py", "basicly_tracker_kit_board")
 fields = _load("fields.py", "basicly_tracker_kit_fields")
 cli_fields = _load("cli_fields.py", "basicly_tracker_kit_cli_fields")
 vault_migration_cli = _load("vault_migration_cli.py", "basicly_tracker_kit_vault_migration_cli")
@@ -45,10 +47,9 @@ vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
 vault_cli = _load("vault_cli.py", "basicly_tracker_kit_vault_cli")
 vault_refusal = _load("vault_refusal.py", "basicly_tracker_kit_vault_refusal")
 pin = _load("pin.py", "basicly_tracker_kit_pin")
-mirror = _load("mirror.py", "basicly_tracker_kit_mirror")
 settings = _load("settings.py", "basicly_tracker_kit_settings")
-beans = _load("beans.py", "basicly_tracker_kit_beans")
 refine_sheet = _load("refine_sheet.py", "basicly_tracker_kit_refine_sheet")
+claim_timing = _load("claim_timing.py", "basicly_tracker_kit_claim_timing")
 events = snapshot.events
 ids = events.ids
 
@@ -74,7 +75,7 @@ _BLOCKING_REPORTS = frozenset({
     "dor",
 })
 
-_STARTS_A_LEDGER = frozenset({"create", "import"})
+_STARTS_A_LEDGER = frozenset({"create"})
 
 
 _field_value = cli_fields.field_value
@@ -143,6 +144,7 @@ _WRITES: dict[str, Callable[[argparse.Namespace, Any], Sequence[Any]]] = {
         a.record,
         fsck.recovery.Request(tuple(a.sequence), a.reason, tuple(a.evidence)),
         redact=c.redactor,
+        session=commands.vault_write.writing_session(os.environ),
     ),
 }
 
@@ -151,31 +153,11 @@ def _holder(args: argparse.Namespace, given: str = "to") -> str:
     return getattr(args, given, "") or commands.holders.chosen_holder(Path.cwd(), os.environ)
 
 
-def _compacted(args: argparse.Namespace) -> dict[str, object]:
-    done = snapshot.compact(args.directory, writers=tuple(args.writer))
-    return {
-        "trunk": done.trunk.name,
-        "shards": [path.name for path in done.shards],
-        "appended": done.appended,
-        "duplicates": done.duplicates,
-    }
-
-
 _VIEWS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
     "ready": lambda a, _r: queries.ready(
         a.directory, limit=a.limit, mine=_holder(a) if a.mine else ""
     ),
-    "blocked": lambda a, _r: queries.blocked(a.directory),
-    "stats": lambda a, _r: queries.stats(a.directory),
-    "compact": lambda a, _r: _compacted(a),
-    "shards": lambda a, _r: fsck.shards_report(a.directory),
-    "board": lambda a, _r: {"written": board.write(a.directory, a.out).as_posix()},
-    "import": lambda a, c: beans.import_backlog(
-        a.directory,
-        beans.Source(a.source_format, Path(a.export), a.source or None),
-        redact=c.redactor,
-        dry_run=a.dry_run,
-    ),
+    **ledger_views.VIEWS,
     "refine-sheet": lambda a, _r: refine_sheet.write(
         a.directory, refine_sheet.sheet_path(a.directory, a.out)
     ),
@@ -185,17 +167,16 @@ _VIEWS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
         context=c,
         view=lambda: vault_cli.view_of(a, c.clock),
     ),
-    "sync": lambda a, _r: mirror.sync(a.directory, a.root, dry_run=a.dry_run),
     "scaffold": lambda a, _r: record_view.scaffold_of(a.directory, a.type),
     "fields": lambda a, _r: fields.table(record_view.templates.load(a.directory)),
     "refine": lambda a, _r: record_view.refine_queue(a.directory),
     "migrate-fields": lambda a, c: {
         "appended": [event.record for event in commands.migrate_fields(a.directory, context=c)]
     },
-    "config": lambda a, _r: (
+    "config": lambda a, c: (
         settings.write(a.directory, a.name, a.value)
         if a.config_action == "set"
-        else settings.report(a.directory, start=Path.cwd())
+        else settings.report(a.directory, start=Path.cwd(), view=vault_cli.view_of(a, c.clock))
     ),
 }
 
@@ -306,7 +287,7 @@ def _run_command(
         report = (
             _migration(args, redact, clock)
             if args.command == "migrate"
-            else vault(args, context if args.command == "comment-vault" else clock)
+            else vault(args, context if args.command in vault_cli.WRITE_CONTEXT else clock)
         )
         code = report.pop("exit", EXIT_OK)
         code = code if isinstance(code, int) else EXIT_OK
@@ -400,6 +381,7 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
     args = parser.parse_args(argv)
     with commands.vault_write.given_session(os.environ, getattr(args, "session", None)):
         code, report = invoke(args, redact)
+    claim_timing.add_total(report, _STARTED)
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8")

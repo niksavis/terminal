@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import runner
-from orch_lessons.log import RefusedError
+from orch_lessons.log import Clock, RefusedError, utc_now
 
 FOLDER = "relays"
 MAIL = Path("bin") / "mail"
@@ -23,6 +24,23 @@ def entry_stamp(text: str) -> str:
     if found is None:
         raise RefusedError("the text is not a relayed decision or approval")
     return found["stamp"]
+
+
+def _taken(folder: Path, moment: datetime) -> bool:
+    safe = UNSAFE.sub("-", moment.isoformat(timespec="seconds"))
+    return any(folder.glob(f"{safe}-*.txt"))
+
+
+def unique_clock(root: Path | None, clock: Clock = utc_now) -> Clock:
+    def tick() -> datetime:
+        moment = clock().replace(microsecond=0)
+        if root is None:
+            return moment
+        while _taken(root / FOLDER, moment):
+            moment += timedelta(seconds=1)
+        return moment
+
+    return tick
 
 
 def publish(root: Path | None, text: str, record: str) -> str:

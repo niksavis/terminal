@@ -62,6 +62,13 @@ def matches(spec: dict, payload: dict) -> bool:
     return re.fullmatch(matcher, str(payload.get(field, ""))) is not None
 
 
+def guard_runs(spec: dict) -> bool:
+    guarded = spec["manager"] in {"claude", "codex"} or (
+        spec["manager"] == "copilot" and spec["stage"] == "pretooluse"
+    )
+    return guarded and spec.get("dispatch") in {"guard", "guard-project"}
+
+
 def staged_paths(root: Path) -> list[str]:
     proc = subprocess.run(  # nosec B603 B607
         ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
@@ -72,13 +79,17 @@ def staged_paths(root: Path) -> list[str]:
     return [os.fsdecode(path) for path in proc.stdout.split(b"\0") if path]
 
 
-def record_result(code: int, outputs: list[bytes], errors: list[bytes], agent: bool) -> None:
+def record_result(
+    code: int, outputs: list[bytes], errors: list[bytes], agent: bool, failed: str = ""
+) -> None:
     target = os.environ.get("BASICLY_HOOK_RESULT")
     if not target:
         if agent:
             raise ValueError("agent dispatcher requires its protocol launcher")
         return
     result: dict = {"code": code}
+    if failed:
+        result["failed"] = failed
     if agent:
         result.update({
             "stdout": base64.b64encode(combine_output(outputs)).decode(),
@@ -100,8 +111,9 @@ def dispatch() -> int:
     outputs: list[bytes] = []
     errors: list[bytes] = []
     code = 0
+    failed = ""
     for spec in specs:
-        if agent and not matches(spec, payload):
+        if agent and (guard_runs(spec) or not matches(spec, payload)):
             continue
         files = [path for path in paths if not spec["files"] or re.search(spec["files"], path)]
         if not agent and spec["stage"] == "pre-commit" and not files and not spec["always_run"]:
@@ -123,8 +135,9 @@ def dispatch() -> int:
             errors.append(proc.stderr)
         if proc.returncode:
             code = proc.returncode
+            failed = spec.get("id", "")
             break
-    record_result(code, outputs, errors, agent)
+    record_result(code, outputs, errors, agent, failed)
     return code
 
 
@@ -165,6 +178,14 @@ def adds_commits(root: Path, refs: str) -> bool:
 
 
 def orch_note(root: Path, **fields: object) -> None:
+    _orch_state_note(root, "note", **fields)
+
+
+def orch_refuse(root: Path, source: str) -> None:
+    _orch_state_note(root, "refuse", source=source)
+
+
+def _orch_state_note(root: Path, writer: str, **fields: object) -> None:
     source = Path(__file__).resolve().parents[1] / "kit" / "orch" / "orch_state" / "note.py"
     spec = importlib.util.spec_from_file_location("basicly_orch_note", source)
     if spec is None or spec.loader is None or not source.is_file():
@@ -172,8 +193,8 @@ def orch_note(root: Path, **fields: object) -> None:
     module = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(module)
-        module.note(root, os.environ, **fields)
-    except OSError, ValueError, ImportError:
+        getattr(module, writer)(root, os.environ, **fields)
+    except OSError, ValueError, ImportError, AttributeError:
         return
 
 
@@ -291,7 +312,17 @@ def _finish_git(
         module.publish(state)
     if code == 0 and stage == "pre-push":
         orch_note(root, last="pushing: the pre-push checks passed")
+    if code != 0:
+        orch_refuse(root, refused_by(stage, result_path))
     return code
+
+
+def refused_by(stage: str, result_path: Path) -> str:
+    try:
+        failed = json.loads(result_path.read_text(encoding="utf-8")).get("failed", "")
+    except OSError, ValueError, AttributeError:
+        failed = ""
+    return f"{stage} hook {failed or 'check'} refused"
 
 
 def _launch(manager: str, stage: str, arguments: list[str]) -> int:

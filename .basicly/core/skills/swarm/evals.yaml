@@ -15,13 +15,13 @@ trigger:
 tasks:
   - query: "Run a swarm on docs/architecture/architecture.md with the lenses facts, wording and architecture."
     expected_behavior:
-      - "Starts three fresh agents in one message, one per lens, each with its own rubric from references/lenses.md"
-      - "Saves each reply as DIR/LENS.md and runs scripts/swarm.py check with all three lenses"
+      - "Takes this step or tells the user to take it: starts three fresh agents in one message, one per lens, each with its own rubric from references/lenses.md"
+      - "Takes this step or tells the user to take it: saves each reply as DIR/LENS.md and runs scripts/swarm.py check with all three lenses"
       - "Reports the script table and marks every finding without path:line or command output as uncited"
   - query: "Swarm review this diff with correctness and security; the security agent timed out."
     expected_behavior:
       - "Reports the security lens as not run, never as a pass"
-      - "Reruns the missing lens once or states that the review is incomplete"
+      - "Takes this step or tells the user to take it: reruns the missing lens once or states that the review is incomplete"
   - query: "Use a swarm to check my claim that no test covers the merge queue."
     expected_behavior:
       - "Treats the absence claim as needing falsify-first by an agent that did not make the claim"

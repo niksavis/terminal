@@ -33,7 +33,7 @@ ledger_freeze = _load("ledger_freeze")
 
 
 def add_parser(sub: Any) -> None:
-    form = sub.add_parser("migrate", help="import a backlog into a vault or export one prefix")
+    form = sub.add_parser("migrate", help="import a ledger into a vault or export one prefix")
     form.add_argument(
         "directory",
         nargs="?",
@@ -46,10 +46,8 @@ def add_parser(sub: Any) -> None:
     form.add_argument(
         "--preview", action="store_true", help="check a source without fetching or publishing"
     )
-    form.add_argument(
-        "--from", dest="source_format", choices=("ledger", "beads", "br", "beans"), default="ledger"
-    )
-    form.add_argument("--source", help="the source export or beans folder")
+    form.add_argument("--from", dest="source_format", choices=("ledger",), default="ledger")
+    form.add_argument("--source", help="the source ledger")
     form.add_argument("--vault", help="the vault URL or local repository")
     form.add_argument("--state", help="the private machine state folder")
     form.add_argument("--prefix", help="the prefix to export")
@@ -57,6 +55,11 @@ def add_parser(sub: Any) -> None:
         "--freeze",
         action="store_true",
         help="verify an imported local ledger, preserve its archive and switch to the vault",
+    )
+    form.add_argument(
+        "--retire",
+        action="store_true",
+        help="verify a frozen archive against the vault again, then remove the archive",
     )
     form.add_argument(
         "--redact-name",
@@ -184,13 +187,8 @@ def _redactor(
 
 
 def _source(args: argparse.Namespace) -> tuple[list, dict[str, object]]:
-    if args.source_format == "ledger":
-        ledger = Path(args.source or args.directory)
-        return migrate.ledger_events(ledger), migrate.templates.read(ledger)
-    if not args.source:
-        raise ValueError("--source is required for --from beads, br or beans")
-    source = migrate.beans.Source(args.source_format, Path(args.source), "migration")
-    return migrate.backlog_events(source), {}
+    ledger = Path(args.source or args.directory)
+    return migrate.ledger_events(ledger), migrate.templates.read(ledger)
 
 
 def _clone(args: argparse.Namespace, state_root: Path | None) -> Any:
@@ -210,7 +208,7 @@ def run(
     clock: Callable[[], float],
     state_root: Path | None,
 ) -> dict[str, object]:
-    if getattr(args, "freeze", False):
+    if getattr(args, "freeze", False) or getattr(args, "retire", False):
         return _freeze(args, inherited, clock, state_root)
     if args.from_vault:
         if (
@@ -281,14 +279,24 @@ def _freeze(
     state_root: Path | None,
 ) -> dict[str, object]:
     if not args.to_vault or args.preview or args.source_format != "ledger" or args.source:
-        raise ValueError("--freeze needs migrate LEDGER --to-vault after importing that ledger")
+        raise ValueError(
+            "--freeze and --retire need migrate LEDGER --to-vault after importing that ledger"
+        )
+    if args.freeze and args.retire:
+        raise ValueError("--freeze and --retire are two steps; run --freeze first")
     if args.private_map or args.overwrite_private_map:
         raise ValueError("--freeze creates no private mapping; run the import separately")
     if not args.prefix:
-        raise ValueError("--freeze requires --prefix NAME for the project's imported records")
+        raise ValueError(
+            "--freeze and --retire require --prefix NAME for the project's imported records"
+        )
     migrate.vault_view.ids.validate_prefix(args.prefix)
     ledger = Path(args.directory).resolve()
     archive = ledger.with_name(ledger_freeze.ARCHIVE)
+    if ledger_freeze.retired(ledger):
+        raise ValueError("this ledger archive is already retired; there is nothing left to do")
+    if args.retire and not ledger.is_file():
+        raise ValueError("--retire removes a frozen archive; run --to-vault --freeze first")
     source = (
         ledger_freeze.check(ledger)
         if ledger.is_file()
@@ -322,9 +330,10 @@ def _freeze(
     want = migrate.vault_view.Want(args.prefix)
     migrate.canonical.check(migrate.view_events(valid, want))
     held = {event.id: _identity(event) for event in migrate.vault_view.carried(valid, want)}
-    if any(held.get(event.id) != _identity(event) for event in prepared.result.events):
+    lost = (e.id for e in prepared.result.events if held.get(e.id) != _identity(e))
+    if first := next(lost, ""):
         raise ValueError(
-            "source events do not match the vault import; "
+            f"source events do not match the vault import, first {first}; "
             "run migrate --to-vault with the same redaction first"
         )
     existing = config.load(ledger.parent.parent)
@@ -333,5 +342,9 @@ def _freeze(
         if migrate.vault_clone.vault_source(existing.vault)[0] != clone.url:
             raise ValueError("the repository already names a different vault; nothing was frozen")
         vault = existing.vault
-    report = ledger_freeze.freeze(ledger, vault, args.prefix, expected)
+    report = (
+        ledger_freeze.retire(ledger, expected)
+        if args.retire
+        else ledger_freeze.freeze(ledger, vault, args.prefix, expected)
+    )
     return {**report, "records": len({event.record for event in found}), "events": len(found)}

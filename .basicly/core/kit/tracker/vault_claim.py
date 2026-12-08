@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import shlex
 import sys
 import time
 import traceback
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -28,6 +30,7 @@ def _load(file_name: str, module_name: str) -> Any:
 
 
 git_runner = _load("git_runner.py", "basicly_tracker_kit_git_runner")
+locate = _load("locate.py", "basicly_tracker_kit_locate")
 events = _load("events.py", "basicly_tracker_kit_events")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
@@ -45,10 +48,6 @@ TAKEOVER_MARGIN = 1.5
 TAKEOVER_NAME = "takeover.s"
 LANDED = 0
 FIX = 1
-NAME_SESSION = (
-    "name the session with --session, or set BASICLY_TRACKER_SESSION; "
-    "a Claude Code or orch session uses its own session id"
-)
 LOST = 3
 UNSETTLED = 4
 UNREACHABLE = 5
@@ -116,6 +115,23 @@ class _Budget:
         return remaining if cap is None else min(cap, remaining)
 
 
+def _unnamed(command: str) -> str:
+    typed = locate.typed_in(_HERE / "cli.py", Path.cwd())
+    return f"no agent session is set; run `{typed} {command}`"
+
+
+def name_session(verb: str, record: str) -> str:
+    command = shlex.join([verb, record, "--session", "NAME"])
+    return f"{_unnamed(command)}, with a NAME that no other session uses"
+
+
+def _new_session(record: str, vault: str) -> dict[str, object]:
+    session = uuid.uuid4().hex[:12]
+    command = shlex.join(["claim", record, "--vault", vault, "--session", session])
+    keep = f"then set BASICLY_TRACKER_SESSION={session} for the next commands"
+    return {"exit": FIX, "record": record, "fix": f"{_unnamed(command)}, {keep}", "next": command}
+
+
 def _state(clone: Any, record: str) -> Any:
     return vault_fold.fold(vault_clone.valid_events(clone)).records.get(record)
 
@@ -125,12 +141,17 @@ def holder(clone: Any, record: str) -> tuple | None:
     return None if state is None else state.holder
 
 
+def takeover(record: str, vault: str) -> str:
+    release = shlex.join(["unassign", record, "--take", "--vault", vault])
+    return f"{release}, then {shlex.join(['claim', record, '--vault', vault])}"
+
+
 def _held_elsewhere(record: str, vault: str, held: tuple, name: str = "") -> dict[str, object]:
     return {
         "exit": LOST,
         "record": record,
         "holder": {"writer": held[0], "session": held[1], "name": name},
-        "next": f"unassign {record} --take --vault {vault}",
+        "next": takeover(record, vault),
     }
 
 
@@ -154,8 +175,8 @@ def _unsettled(record: str, vault: str, why: str) -> dict[str, object]:
         "record": record,
         "unsettled": why,
         "next": [
-            f"claim {record} --wait --vault {vault}",
-            f"claim {record} --cancel --vault {vault}",
+            vault_queue.share_command(vault),
+            f"claim {record} --vault {vault}",
         ],
     }
 
@@ -341,7 +362,8 @@ def _refresh_join(ask: Ask, budget: _Budget) -> bool:
     budget.refresh_failed = not shown.get("fetched", False)
     budget.add("fetch_lock_wait_s", shown.get("fetch_lock_wait_s"))
     if shown.get("retracted") or vault_clone.unrepaired(ask.clone, ask.runner, budget.left()):
-        raise vault_share.ShareError("the vault dropped seen commits; run fsck --repair --vault")
+        repair = f"run fsck --repair --vault {ask.clone.url}"
+        raise vault_share.ShareError(f"the vault dropped seen commits; {repair}")
     return vault_clone.ended(ask.clone) is not None
 
 
@@ -398,13 +420,13 @@ def claim(
 ) -> dict[str, object]:
 
     clone, record, session, clock = ask.clone, ask.record, ask.session, ask.clock
-    if not session:
-        return {"exit": FIX, "fix": NAME_SESSION}
     if not record or not record.isprintable() or record.startswith("-"):
         return {
             "exit": FIX,
             "fix": "name the record id to claim, as in claim acme-a1b2 --vault ...",
         }
+    if not session:
+        return _new_session(record, str(clone.url))
     if refused := name_refusal(ask.name):
         return {"exit": FIX, "record": record, "fix": refused}
     try:

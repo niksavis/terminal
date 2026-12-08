@@ -26,7 +26,7 @@ from orch_relay import (
     uses,
     void,
 )
-from orch_state import commands, goal_gate, goals, relay_guard, start_steps, store
+from orch_state import commands, goal_gate, goals, overseer, relay_guard, start_steps, store
 
 from orch_lessons import doctor, log, retro
 
@@ -120,6 +120,7 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
     out.add_argument("--to", required=True, help="the session name")
     groups.choices["approve"].add_argument("--words", required=True)
     groups.choices["approve"].add_argument("--diff", action="store_true")
+    groups.choices["approve"].add_argument("--board-task", default="", help="the board task id")
     send = groups.add_parser("send")
     send.add_argument("--order", action="store_true", required=True)
     send.add_argument("--to", required=True)
@@ -157,7 +158,7 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
         args.project_record.strip(),
     )
     if args.group == "approve":
-        return writer.approve(act, args.words, args.diff)
+        return writer.approve(act, args.words, args.diff, args.board_task)
     why = messages.Decision(
         args.rule,
         args.rule_date,
@@ -207,10 +208,28 @@ def run_install(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) ->
     return 0
 
 
-def run_send(args: argparse.Namespace, cwd: Path, _environ: dict[str, str]) -> int:
-    text = messages.order(args.to, args.record, args.goal, args.limits, args.proof)
-    if exempt := goal_gate.check("orch send --order", args, cwd):
+def stop_gate(command: str, args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str:
+    exempt = goal_gate.check(command, args, cwd)
+    line, over = pace.order_stop(environ, pace.now_s(), cwd)
+    if over and not exempt:
+        exempt = goal_gate.spend(
+            command,
+            args,
+            cwd,
+            f"{command} refuses a new order: seven_day is at or over today's stop ({line}). "
+            "Run orch pace; only the repair of a red CI run or a stop order passes: add "
+            f"--purpose repair|stop --purpose-record ID, at most {goal_gate.DAILY} times a day",
+        )
+    if exempt:
         print(exempt, file=sys.stderr)
+    return line
+
+
+def run_send(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
+    messages.order(args.to, args.record, args.goal, args.limits, args.proof)
+    line = stop_gate("orch send --order", args, cwd, environ)
+    limits = f"{args.limits}; {line}"
+    text = messages.order(args.to, args.record, args.goal, limits, args.proof)
     print(messages.order_step(args.to))
     print(text)
     return 0
@@ -226,8 +245,7 @@ def run_start(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
         print(found.note)
         print(shlex.join(found.argv))
         return 0
-    if exempt := goal_gate.check("orch start --role worker", args, cwd):
-        print(exempt, file=sys.stderr)
+    stop_gate("orch start --role worker", args, cwd, environ)
     done = runner.bounded(found.argv, START_TIMEOUT)
     if done.code == runner.TIMED_OUT and not done.out:
         raise log.RefusedError(
@@ -303,17 +321,16 @@ def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
     if args.group == "record":
         print(record.find(tracker))
         return 0
-    writer = messages.Writer(tracker, log.scanner(repo), session=session)
+    found = store.find(cwd, environ)
+    clock = relay_file.unique_clock(found)
+    writer = messages.Writer(tracker, log.scanner(repo), clock=clock, session=session)
     if args.group == "report":
         print(writer.report(args.record, args.state, args.summary, args.recommend))
         print(messages.send_step(args.record))
         commands.after_relay(args, cwd, environ)
         return 0
-    found = store.find(cwd, environ)
-    if args.group == "decide" and (
-        warned := landing.warning(found, args.item, args.repo, args.action)
-    ):
-        print(warned, file=sys.stderr)
+    if args.group == "decide":
+        landing.check(args.item, args.action)
     text = relay(args, writer)
     commands.after_relay(args, cwd, environ)
     named = args.project_record.strip() or args.record or args.item
@@ -368,6 +385,8 @@ def run(argv: list[str], cwd: Path, environ: dict[str, str]) -> int:
         report = doctor.run(cwd, environ)
         print("\n".join(report.lines))
         return 1 if report.failed else 0
+    if (args.group, args.action) == ("lessons", "end-session"):
+        overseer.require_stopped(store.find(cwd, environ), log.utc_now(), store.alive, store.host())
     root = log.find_root(cwd, environ)
     scan = log.scanner(log.repo_root(cwd))
     if (args.group, args.action) == ("lessons", "end-session"):

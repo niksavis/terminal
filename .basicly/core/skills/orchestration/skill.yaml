@@ -19,12 +19,14 @@ instructions: |
 
   1. Measure each read-only fact yourself: git state, tracker state, a file, a version. Ask a project session or the person only for a fact you cannot read.
   2. Name the command that measured each fact in the message that uses it.
+  3. Before you state how a tool, a hook or a workflow behaves, read its source and cite its file:line, for example the `on:` block of a workflow for its triggers. Call a merge a fast-forward only after `git merge-base --is-ancestor` shows it.
 
   ## Before you propose a design
 
-  1. Read the standing list of the person's constraints in the workspace rules.
-  2. Name each constraint that applies and how the proposal meets it. A proposal that breaks one names it and asks.
-  3. Name how the proposal can fail.
+  1. Start with an inventory of the existing code: search for the capability with `rg`, and list each path found. When the search finds nothing, name the search and its known-match control.
+  2. Read the standing list of the person's constraints in the workspace rules.
+  3. Name each constraint that applies and how the proposal meets it. A proposal that breaks one names it and asks.
+  4. Name how the proposal can fail.
 
   ## A decision on an ask-first item
 
@@ -67,11 +69,18 @@ instructions: |
   1. An idle notice is no report. Run `orch status` before you act on one, and treat a notice older than your last order to that session as no report.
   2. Never disable or redirect hooks, not even in a read-only command: no `core.hooksPath` setting and no `--no-verify`. The orch guard hook refuses a command that sets `core.hooksPath`.
   3. Before a proposal deletes a path or runs git gc on it, record for each path its git status, its commits on no remote branch and every repository whose objects/info/alternates file names it. Propose no delete or gc from folder sizes alone. `orch cleanup-check PATH --scan DIR` prints those three facts and exits 1 when it finds any.
-  4. Run every workspace tracker write with an explicit working folder or an absolute ledger path. One call's working folder can become the default of later calls.
+  4. Run every workspace tracker write with an explicit working folder or an absolute ledger path. One call's working folder can become the default of later calls, so after a shell call that ran in a project folder, reset the working folder to the workspace root before the next tracker write.
   5. Name a commit by its full 40-character hash in every proof command. `gh run list --commit` with a short hash prints an empty list.
   6. A delete of data that git does not hold goes straight to one verify-first owner script. Write it with `orch owner-delete --pair TARGET=ARCHIVE --out FILE` and assign its run line to the owner on the board. Never run that delete from an agent window.
   7. Check branch and pull request facts by command before a decision, for example `gh pr view NUMBER --json headRefName`, because a worker acts on a relay at once. `orch decide` takes that branch as `--pr-head`.
   8. Name the facts a decision rests on with `orch decide --fact`. When one of them changes, void every open relay that rests on it with `orch void --stamp STAMP --reason TEXT`, and send a new one.
+
+  ## The Overseer
+
+  1. After `orch brief`, and in each hourly flow check, run `orch overseer check`. When it finds no live Overseer, start one with the start line it prints.
+  2. Send each order that the Overseer drafts with `orch send`; the Overseer sends no order itself.
+  3. At the end of your session, run `orch overseer stop --wait` before `orch lessons end-session`.
+  4. The Overseer's loop, record template and limits are in [overseer](references/overseer.md).
 
   ## Guiding a project session
 
@@ -80,7 +89,8 @@ instructions: |
   3. Order work in cuts of about one day, one lane and few commits, each a reviewable whole.
   4. CI stays under 5 minutes per workflow and release checks under 10. Make CI faster first; remove a test only with evidence that another test covers its fault class.
   5. Do not update plugins inside a running session.
-  6. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. For a project that lands through the basicly landing tool, order the landing as `basicly worktree merge LANE --bead ID --delivery pr`, never a bare `gh pr merge`: only the tool writes the landing artifact that the tracker close needs. List such a project in `tool_repos` of `landing.json` in the orch store, and `orch decide` warns on a bare `gh pr merge` for it.
+  6. Pass the model on every subagent dispatch, for example `Agent(description="Find callers", prompt="...", subagent_type="Explore", model="sonnet")`. Name the tier with the `tier-injection` skill first.
+  7. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. basicly no longer has a landing tool: a lane lands by pull request, and the Orchestrator orders `gh pr merge` once CI is green on its head.
 
   ## Shared machine
 

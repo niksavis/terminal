@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../schemas/fragment.schema.json
+schema_version: 1
+token_cost:
+  claude: 0
+  codex: 74
+  copilot: 0
+id: done
+description: The definition of done and how to report.
+category: project
+priority: critical
+applies_to: [all]
+tags:
+- delivery
+status: active
+title: 'Done'
+body: |
+  Done means the change is on the main branch with CI green, and, for a released product, released. Committed or branch-only work is not done. When you report, say what ran, what failed and what did not run. After the merge, remove the branches, worktrees and temporary files you made.

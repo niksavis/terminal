@@ -27,6 +27,7 @@ def _load(file_name: str, module_name: str) -> Any:
 events = _load("events.py", "basicly_tracker_kit_events")
 
 STATUS_KEY = "status"
+TITLE_KEY = "title"
 
 
 class Conflict(NamedTuple):
@@ -34,6 +35,7 @@ class Conflict(NamedTuple):
     seq: int
     key: str
     values: tuple[str, ...]
+    twins: bool = False
 
 
 def _setting(event: Any) -> tuple[str, str] | None:
@@ -53,6 +55,25 @@ def forked_groups(ordered: Iterable[Any]) -> dict[tuple[str, int], list[Any]]:
     return {key: found for key, found in claimed.items() if len(found) > 1}
 
 
+def twins(ordered: Iterable[Any]) -> list[Conflict]:
+    titles: dict[str, set[str]] = {}
+    last: dict[str, int] = {}
+    settled: set[str] = set()
+    for event in ordered:
+        setting = _setting(event)
+        if event.kind == events.KIND_CREATED:
+            titles.setdefault(event.record, set()).add(json.dumps(event.payload.get(TITLE_KEY)))
+            last[event.record] = event.seq
+            settled.discard(event.record)
+        elif setting is not None and setting[0] == TITLE_KEY:
+            settled.add(event.record)
+    return [
+        Conflict(record, last[record], TITLE_KEY, tuple(sorted(seen)), twins=True)
+        for record, seen in sorted(titles.items())
+        if len(seen) > 1 and record not in settled
+    ]
+
+
 def conflicts(ordered: Sequence[Any]) -> list[Conflict]:
 
     settings: dict[str, list[tuple[int, str]]] = {}
@@ -60,7 +81,7 @@ def conflicts(ordered: Sequence[Any]) -> list[Conflict]:
         setting = _setting(event)
         if setting is not None:
             settings.setdefault(event.record, []).append((event.seq, setting[0]))
-    found: list[Conflict] = []
+    found: list[Conflict] = twins(ordered)
     for (record, seq), group in sorted(forked_groups(ordered).items()):
         values: dict[str, set[str]] = {}
         for event in group:

@@ -20,6 +20,8 @@ MAX_ROOT_LENGTH = 12
 
 MINT_ATTEMPTS = 16
 
+CHILD_DIGITS = 5
+
 DIGEST_CHARS = 10
 
 _RECORD = r"[a-z][a-z0-9]*-[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[0-9]+)*"
@@ -32,8 +34,6 @@ RECORD_ID_PATTERN = re.compile(rf"^{_RECORD}$")
 EVIDENCE_ID_PATTERN = re.compile(
     rf"^{_RECORD}{EVIDENCE_SEP}(?:(?:{_FAMILY}-)?{_DIGEST}(?:-[0-9]+)?|{_FAMILY})$"
 )
-
-_INDEX_PATTERN = re.compile(r"^[0-9]+$")
 
 _SYSTEM_RANDOM = random.SystemRandom()
 
@@ -147,18 +147,22 @@ def mint_root_id(
     )
 
 
-def next_child_id(parent_id: str, minted: Collection[str]) -> str:
+def next_child_id(
+    parent_id: str, minted: Collection[str], *, rng: random.Random | None = None
+) -> str:
 
     validate_record_id(parent_id)
+    draw = rng if rng is not None else _SYSTEM_RANDOM
     head = f"{parent_id}{CHILD_SEP}"
-    highest = 0
-    for value in minted:
-        if not value.startswith(head):
-            continue
-        index = value[len(head) :].split(CHILD_SEP, 1)[0]
-        if _INDEX_PATTERN.match(index):
-            highest = max(highest, int(index))
-    return f"{head}{highest + 1}"
+    taken = {
+        value[len(head) :].split(CHILD_SEP, 1)[0] for value in minted if value.startswith(head)
+    }
+    for digits in range(CHILD_DIGITS, MAX_ROOT_LENGTH + 1):
+        for _ in range(MINT_ATTEMPTS):
+            index = str(draw.randrange(10 ** (digits - 1), 10**digits))
+            if index not in taken:
+                return f"{head}{index}"
+    raise IdSpaceExhaustedError(f"no free child number under {parent_id!r}")
 
 
 def evidence_id(

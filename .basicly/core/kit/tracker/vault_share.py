@@ -362,7 +362,7 @@ def _share(
             if fetched.get("retracted") or vault_clone.unrepaired(clone, runner, budget):
                 raise ShareError(
                     "the vault head dropped commits this clone had seen; "
-                    "run fsck --repair --vault with the same vault, then sync again"
+                    f"run fsck --repair --vault {clone.url}, then sync again"
                 )
             stop = vault_clone.ended(clone)
             if stop is not None:

@@ -1,7 +1,9 @@
 # Manifest of catalog hook scripts, described independently of any hook
 # manager. `basicly hooks-build` renders these into each manager's native
 # config: every manager runs through the shared .basicly/lefthook.yml.
-# Native Git, Claude, Codex and Copilot entries invoke its protocol launcher.
+# Native Git, Claude, Codex and Copilot entries invoke its protocol launcher,
+# except the Claude entries marked `dispatch: guard`: Claude Code runs those
+# in guard.py, and the launcher skips them.
 # See docs/architecture/architecture.md §16.
 hooks:
   - id: tracker-fold
@@ -20,18 +22,21 @@ hooks:
     stage: pretooluse
     manager: claude
     matcher: Agent
+    dispatch: guard
   - id: protect-generated-codex
     description: Block every generated-file path affected by a Codex patch.
-    script: protect-generated.py
+    script: guard.py
     stage: pretooluse
     manager: codex
     matcher: apply_patch
+    dispatch: guard
   - id: session-start-codex
     description: Put the ledger's orientation in Codex's context at session open.
     script: session-start.py
     stage: sessionstart
     manager: codex
     matcher: '*'
+    dispatch: guard
   # Staged files only, with --no-globs so the config globs are not appended; the
   # root ignores of .markdownlint-cli2.yaml still apply, because markdownlint-cli2
   # appends them as negated globs before it enumerates files. Launched through a script that resolves node itself rather than `npx
@@ -148,30 +153,32 @@ hooks:
     stage: commit-msg
     pass_filenames: true
   - id: tracker-claim-script
-    description: "Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress."
+    description: "Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress. In a repository with no record, a commit with only the files that `basicly install` wrote passes."
     script: tracker-claim.py
     stage: commit-msg
     pass_filenames: true
   - id: pre-push-script
-    description: "Run the fast checks for the pushed files before a push (the full checks under CI), and refuse a push that would race a landing."
+    description: "Run the fast checks for the pushed files before a push (the full checks under CI)."
     script: pre-push.py
     stage: pre-push
     always_run: true
     pass_filenames: false
   - id: protect-generated
     description: "Block agent edits to basicly-generated files (Claude Code PreToolUse hook)."
-    script: protect-generated.py
+    script: guard.py
     stage: pretooluse
     manager: claude
+    dispatch: guard
   # The always-on `non-interactive-shell` rule against `for x in $SCALAR` was in context
   # and was violated anyway, and the failure is silent by construction: the loop runs once
   # and exits 0 (basicly-m2g3). Guidance that must bind becomes a hook.
   - id: unsplit-loop-guard
     description: "Refuse a for-loop over an unsplit scalar (Claude Code PreToolUse hook, basicly-m2g3)."
-    script: unsplit-loop-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
+    dispatch: guard
   # `$?` after `cmd | tail` is tail's status, so a failing gate reports success. Prose
   # has been tried: the rule is already always-on and it recurred twice on 2026-08-20,
   # plus once as a background run notifying "exit code 0" over a failed gate. `head` and
@@ -181,22 +188,25 @@ hooks:
   # idiom, or it becomes noise and gets switched off.
   - id: pipe-status-guard
     description: "Refuse reading a pipeline's exit status when a filter ends it (PreToolUse, xkqxp9)."
-    script: pipe-status-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
+    dispatch: guard
   - id: pkill-self-match
     description: "Refuse pkill -f or pgrep -f whose pattern matches the command's own shell (PreToolUse, pm1dzrp)."
-    script: pkill-self-match.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
+    dispatch: guard
   - id: lefthook-guard
     description: "Refuse a bare lefthook run or install that rewrites the shared git hooks (PreToolUse, qpr2xmr.3.32)."
-    script: lefthook-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
+    dispatch: guard
   # zsh does not word-split an unquoted expansion, so `W="uv run x --"; $W a b` looks for
   # one command literally named `uv run x --`, exits 127, and lets the chain run on. A
   # consumer who had read the always-on rule first still hit it eight times in a row
@@ -206,10 +216,11 @@ hooks:
   # is deliberate, so the missing quotes are the discriminator.
   - id: bare-var-guard
     description: "Refuse a command whose head is a bare `$VAR` that same command assigned a phrase."
-    script: bare-var-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
+    dispatch: guard
   # `-r` is ripgrep's --replace and takes a value, so `rg -rn <pat>` searches with
   # replacement `n`: the pattern is substituted in every printed line, the line numbers
   # vanish, and the output reads as a real finding (basicly-0m5hn5w). `-rn` reads as
@@ -220,33 +231,58 @@ hooks:
   # tried first; it lost the always-on budget contest and would not have bound anyway.
   - id: rg-replace-guard
     description: "Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value."
-    script: rg-replace-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
+    dispatch: guard
   - id: discard-guard
     description: "Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb)."
-    script: discard-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
-  - id: local-test-guard
-    description: "Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2)."
-    script: local-test-guard.py
+    dispatch: guard
+  - id: credential-read-guard
+    description: "Refuse a Bash command, Read or Grep that reads a credential store such as ~/.copilot/config.json, and name the safe login checks (basicly-i0yyjj1)."
+    script: guard.py
     stage: pretooluse
     manager: claude
-    matcher: Bash
-  - id: local-test-guard-codex
-    description: "Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la)."
-    script: local-test-guard.py
+    matcher: Bash|PowerShell|Read|Grep
+    dispatch: guard
+  - id: credential-read-guard-codex
+    description: "Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1)."
+    script: guard.py
     stage: pretooluse
     manager: codex
     matcher: Bash
-  - id: local-test-guard-copilot
-    description: "Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la)."
-    script: local-test-guard.py
+    dispatch: guard
+  - id: credential-read-guard-copilot
+    description: "Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1)."
+    script: guard.py
     stage: pretooluse
     manager: copilot
+    dispatch: guard
+  - id: local-test-guard
+    description: "Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2)."
+    script: guard.py
+    stage: pretooluse
+    manager: claude
+    matcher: Bash|PowerShell
+    dispatch: guard
+  - id: local-test-guard-codex
+    description: "Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la)."
+    script: guard.py
+    stage: pretooluse
+    manager: codex
+    matcher: Bash
+    dispatch: guard
+  - id: local-test-guard-copilot
+    description: "Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la)."
+    script: guard.py
+    stage: pretooluse
+    manager: copilot
+    dispatch: guard
   # `module-size` is a budget, not a rule: prose can say the gate
   # exists and cannot say a module has 456 tokens left. `.scripts/headroom.py` is the read
   # that answers it before the code is written, and the `python` skill gives the command -
@@ -260,6 +296,7 @@ hooks:
     script: headroom-guard.py
     stage: pretooluse
     manager: claude
+    dispatch: guard-project
   # Deterministic, agent-independent commit-time backstop for the fail-open,
   # Claude-only protect-generated PreToolUse guard (basicly-yw28): blocks a
   # commit that stages a generated output whose content diverges from the
@@ -279,6 +316,14 @@ hooks:
     stage: posttooluse
     manager: claude
     matcher: Bash|Skill
+    dispatch: guard
+  - id: token-redaction
+    description: "Replace each GitHub token in Bash output with [redacted:github-token] before the agent reads it (basicly-i0yyjj1)."
+    script: token-redaction.py
+    stage: posttooluse
+    manager: claude
+    matcher: Bash
+    dispatch: guard
   - id: tool-usage-copilot
     description: "Count which terminal tools and skills the agent actually invokes (PostToolUse hook)."
     script: tool-usage.py
@@ -291,11 +336,20 @@ hooks:
   # documented match-all and the default write-tools matcher would never fire, while
   # Copilot's sessionStart takes no matcher at all.
   - id: session-start
-    description: "Put the ledger's orientation in an agent's context at session open (basicly-yru8eu)."
+    description: "Put the ready count and the top 3 ready records in Claude's context at session open, from the stored answer (basicly-6sr35wk)."
     script: session-start.py
     stage: sessionstart
     manager: claude
     matcher: "*"
+    dispatch: guard
+  - id: session-brief
+    description: Keep the prompts of a session on this machine, for the next session of the clone (basicly-gtb19bg.43991).
+    script: session-brief.py
+    stage: userpromptsubmit
+    manager: claude
+    matcher: "*"
+    setting: session_brief
+    dispatch: guard
   - id: session-start-copilot
     description: "Put the ledger's orientation in an agent's context at session open (basicly-yru8eu)."
     script: session-start.py

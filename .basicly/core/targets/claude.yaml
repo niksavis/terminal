@@ -23,7 +23,10 @@ tone: terse_directive
 # `always-on-size` refuses a breach; it used to be a warning that printed and exited 0,
 # and AGENTS.md sat over its cap for a month unnoticed.
 max_lines_warning: 200
-max_size_warning: 12000
+# The light core (E1-S1) caps the rendered file at 6144 bytes; basicly check also caps the
+# shared core at 4096 and a project block at 2048 bytes (src/basicly/instruction_limits.py).
+max_size_warning: 6144
+max_size_unit: bytes
 outputs:
   claude_wrapper:
     path: .claude/CLAUDE.md
@@ -31,6 +34,10 @@ outputs:
     filter:
       applies_to: [all, claude]
       exclude_scoped: true
+# E1-S3 (basicly-44twugc): the wrapper imports AGENTS.md, which Claude resolves relative to
+# this file and loads once. The template renders only fragments that apply to claude alone,
+# so a shared fragment is never in context twice. The filter keeps [all, claude] because the
+# planner skips an output that selects no fragment.
   scoped_rules:
     path_template: .claude/rules/{fragment_id}.md
     template: claude/rule_md.j2

@@ -30,3 +30,10 @@ It uses the same worktree, the same scope and the same artifact. Use the finding
 
 Do not pass a size gate by deleting comments or other text, and do not pass a test by loosening its assertion.
 Both make the gate green over the defect it exists to catch.
+
+## Prevent the next one
+
+- **Refuse wrong input by name before it does damage.** Give the correct command, not a default or an empty success.
+- **Default to the safe action.** An action that can damage shared state needs an explicit flag.
+- **Keep each rule in one place, and call it from every side.**
+- **Prevent a recurrence with a test or a gate.** A warning alone does not prevent it.

@@ -101,9 +101,8 @@ These checks establish recorded evidence, not automated proof of semantic INVEST
 
 A completed close requires a meaningful delivered reason and current `confirm --evidence`
 for every criterion: the agreed exact argv, a filled observed result, and exit code 0.
-A `task`, `bug` or `chore` may instead close with `--landed COMMIT --tests JSON`: the
-landing-verification artifact of that commit, and a test file in that commit or `null` for
-each criterion; a `null` opens a follow-up that holds the parent open.
+The close by landing evidence (`--landed COMMIT --tests JSON`) is retired. A follow-up that
+an earlier landing close opened still holds its parent open.
 Generic closed updates share this refusal before writing events. `close --resolution
 cancelled` requires a meaningful abandonment reason, retains closed history, and leaves
 blocking dependencies unmet. Existing imports and closed history remain readable without
@@ -250,7 +249,8 @@ Compaction validates every stored copy before it changes a log or deletes a shar
 It removes a duplicate only when another stored line holds the same bytes.
 It also removes identical copies already present in trunk logs. A differing copy
 with the same event id refuses the whole operation. `fsck` reports identical copies
-as a warning and differing copies as broken history.
+as a warning and differing copies as broken history. When the copies hold the same payload,
+both name `resolve`, which keeps the first copy and gives each other copy its next free id.
 
 ### 4.1 Ordering — the per-item sequence
 
@@ -485,12 +485,23 @@ For existing history, initialize the vault without `--prefix`. Import the ledger
 Use the same redaction options. Freeze checks the imported events and template before
 it moves the source. Stop old writers before this step. A busy source refuses the move.
 
+When the vault holds the complete history and git holds the archive, remove the archive with
+`migrate .basicly/ledger --to-vault --retire --prefix NAME`. The command checks every event
+against the vault again before it removes anything. The marker then records the retired
+state. The tracker refuses an archive that comes back. Every checkout needs a tracker kit
+with this state first, because an older kit refuses the new marker.
+
 For a new project, `vault-init --yes --prefix NAME --vault ADDRESS` validates the base
 Git checkout before publication. It refuses existing configuration, history, templates,
 redirects and archives. A successful attachment installs the guard and archive before
 it reports a configured project. An empty archive includes `.keep` for Git clones.
 If attachment fails after genesis publication, the result reports that publication
 and refuses project configuration.
+
+To add a new project to a vault that already holds other projects, write
+`.basicly-tracker.toml` with the vault address and a new prefix, then run `basicly install`
+or the installer of the kit. Install checks that the vault is readable and creates the guard
+file and the empty archive. A project with local history must migrate it first.
 
 The tracker refuses changed archives and interrupted transitions even when the vault
 configuration is missing. Preserve both paths when an old tool writes after interruption.
@@ -506,68 +517,11 @@ The engine isolates kit modules by directory and source snapshot. Sibling module
 share their types inside that namespace. Older kits keep their original source and
 observable ledger behavior. A source or policy change gets a new namespace.
 
-## 5. Import and coexistence with a tracker being replaced
+## 5. Import from another tracker
 
-A cutover is never done in one step, because the tracked work continues. The kit ships the
-three mechanisms that make the cutover incremental. The rules below are their contract.
-
-**Import** reads another tracker's JSONL export with `import`.
-
-- Each imported event carries provenance `EXTRACTED` (§9.6) and the source name
-  (`imported_from`). Each created record also carries the export's digest (`import_digest`).
-- **The import can run again.** A record that the ledger already holds is not created again.
-  The report names a record whose fields differ as `diverged`, and a record from the same
-  source that the export no longer holds as `absent`. It overwrites neither.
-- `--dry-run` reports the same plan and writes nothing.
-- **Each source maps onto the tracker vocabulary through one table.** `beads.py` holds one
-  table for bd, whose export line carries `_type`, and one for br. The import refuses a
-  status or a type outside the table by name, and does not import that record. It refuses a
-  br `tombstone` as a deletion.
-- **No machine path reaches the ledger.** The import drops `source_repo_path`. It redacts a
-  home, UNC or drive path in every other string with the rules of the engine redactor.
-- **The order is fixed.** Import while the other tracker is still authoritative, then
-  declare the residual baseline, then start the dual write. An import after the dual write
-  starts makes the owned side follow the other one instead of being compared with it.
-- **The kit's own entry point covers the records and their edges.** It creates, reads,
-  queries, updates, closes, links and tombstones records, with no engine import and with
-  redaction as an argument.
-
-**Shadow mode** reads the same ledger, answers the same queries read-only, and asserts the
-same verdicts for phase derivation, the ready set and gate status. Four rules apply:
-
-- **It proves that the dual write agrees, not that history agrees.** The run judges records
-  created after the cutover. The earlier difference is *declared*, not compared.
-- A record that the **reference** holds and the ledger does not has no event to classify. So
-  the declaration captures that set once, at the cutover, in a committed baseline file. **A
-  second declaration is refused**, because it would absorb a real failure into history.
-- **An empty set of records in scope is inconclusive, never clean.** Until records exist
-  after the cutover, the run does not permit the flip. `clean` and `conclusive` are two
-  separate answers.
-- A **refused reference voids the run**, whatever the scope. The boundary decides which
-  records are judged, never whether the reference was the live tracker.
-
-**Dual write** runs for one release with the other tracker still authoritative. A write
-surface with no translator **raises** instead of logging, so the work stops instead of
-silently diverging. A guard placed after the write cannot refuse it, so the order is:
-decide, then spawn, then mirror.
-
-**Flip** the source of truth when the differential is clean and conclusive and no surface
-without a translator is in use.
-
-### 5.1 Three risks in the import step
-
-An export that its owner calls "not the canonical cross-machine sync channel" has three
-consequences for an importer. None is fatal.
-
-- **The export format will drift.** Pin the import against a known good export and expect
-  format changes.
-- **Import is upsert-only.** An export "cannot infer that records absent from an export were
-  deleted, pruned, or simply never exported". So an export cannot express a deletion, and the
-  importer treats tombstones as a first-class concern. Absence is ambiguous by construction
-  in an upsert-only format, which is a different problem from an unknown event kind (§13).
-- **A one-shot import is the only import.** The import cannot carry deletions, so the
-  differential compares against the **live** tracker, never against a second import of its
-  export. Two copies derived from one lossy export agree with each other and prove nothing.
+The kit has no import from another tracker. The beads and beans import, the br mirror and the
+shadow differential were removed after version 0.61.0, the last version that has them. A local
+ledger moves into a vault with `migrate --to-vault` ([VAULT-MIGRATION.md](VAULT-MIGRATION.md)).
 
 ## 9.1 Compaction — declined
 
@@ -616,8 +570,9 @@ an unrecorded rank.
 
 - **Records change.** Titles, descriptions and criteria are edited often, so an id derived
   from content would drift or lie. A record id is **opaque and stable**: a prefix, a short
-  random root, and a dotted child suffix that counts up (`<prefix>-<root>.<n>`). It sorts
-  naturally. An id is never reused, and a delete leaves a tombstone.
+  random root, and for a child a dotted random number of five digits (`<prefix>-<root>.<n>`).
+  Children from before this rule keep their short number. An id is never reused, and a delete
+  leaves a tombstone.
 - **The id length comes from a stated collision budget** (§9.4.1), and it grows with the
   ledger. Only new ids get longer, because an existing id never changes.
 - **Evidence does not change.** A decision, a found fact or a dispatch marker records one
@@ -654,9 +609,13 @@ asserts that the two agree. The exact birthday probability, `1 - Π(1 - i/N)`, i
 the approximation on each row, so the approximation is the conservative side. The test also
 asserts this.
 
+A child number is random for the same reason. Two writers that have not synced cannot see each
+other's children, so a number that counts up gave both children one id. With 90,000 numbers, two
+such children meet with a probability of `1.1e-5`.
+
 The target is `1e-4` and not tighter for two reasons. A collision loses no data: the local
-check tries again, and a collision across branches is a visible fork, not a silent
-overwrite. And people read and type ids, so each extra character has a cost.
+check tries again, and `fsck`, `fsck --vault` and `show` name a collision across writers with
+both titles. And people read and type ids, so each extra character has a cost.
 
 **Adaptive length is safe because an existing id never changes.** Only a new root gets
 longer, and each issued id keeps its length. `mint_root_id` treats every issued id as taken
@@ -765,7 +724,7 @@ with no check that the derived file matches the log is a guess.
 
 ## 14. Testability
 
-The properties to assert, in addition to the differential of §5:
+The properties to assert:
 
 - **Fold determinism.** Two folds of the same log give byte-identical derived files.
 - **Order independence.** A fold of a shuffled log of distinct events gives the same state,
@@ -781,7 +740,7 @@ The properties to assert, in addition to the differential of §5:
 This kit is not a general-purpose issue tracker. It has no user authentication or
 authorization, no sync server or hosted service, and no web application. It has no sprint,
 estimate or reporting ceremony beyond what a loop uses. It has no maintained terminal
-interface, no real-time collaboration, and no import from other trackers beyond §5. Each of
+interface, no real-time collaboration, and no import from other trackers. Each of
 these makes a tool like this one hard to maintain, and the loop needs none of them.
 
 **No LLM monitoring of the ledger.** This rejection is the plausible one, so it has reasons:

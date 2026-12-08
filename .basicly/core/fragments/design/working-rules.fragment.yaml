@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../schemas/fragment.schema.json
+schema_version: 1
+token_cost:
+  claude: 0
+  codex: 59
+  copilot: 0
+id: working-rules
+description: The title and purpose of the always-on working rules.
+category: design
+priority: critical
+applies_to: [all]
+tags:
+- document-title
+status: active
+title: 'Working rules'
+body: |
+  These rules hold in every repository that installs basicly. Hooks and CI enforce most of what matters. This file holds only what a check cannot hold, and describes the checks so that you know where the boundaries are.

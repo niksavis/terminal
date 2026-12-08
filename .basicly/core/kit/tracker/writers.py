@@ -5,7 +5,8 @@ from collections.abc import Mapping
 
 AGENT = "agent:"
 OPERATOR = "operator"
-AGENT_MARKERS = ("BR_AGENT_NAME", "AI_AGENT")
+CLIENTS = {"CODEX_THREAD_ID": "codex", "COPILOT_AGENT_SESSION_ID": "copilot"}
+AGENT_MARKERS = ("BR_AGENT_NAME", *CLIENTS, "AI_AGENT")
 CLAUDE_CODE_MARKER = "CLAUDECODE"
 CLAUDE_CODE = "claude-code"
 MAX_NAME_CHARS = 64
@@ -23,7 +24,7 @@ def writer_class(environ: Mapping[str, str]) -> str:
     for marker in AGENT_MARKERS:
         name = _name(values.get(marker, ""))
         if name:
-            return AGENT + name
+            return AGENT + CLIENTS.get(marker, name)
     if values.get(CLAUDE_CODE_MARKER) == "1":
         return AGENT + CLAUDE_CODE
     return OPERATOR

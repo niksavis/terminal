@@ -7,7 +7,7 @@ from pathlib import Path
 
 from orch_lessons.log import RefusedError
 
-from orch_state import keepalive, relay_guard, status, store
+from orch_state import keepalive, overseer, status, store
 
 SESSION_ENVS = ("ORCH_SESSION_ID", "CLAUDE_CODE_SESSION_ID")
 NAME_ENV = "ORCH_MEMBER"
@@ -33,6 +33,7 @@ def add_parsers(groups: argparse._SubParsersAction) -> None:
     put.add_argument("--after-reset", choices=keepalive.AFTER_RESET)
     groups.add_parser("status")
     keepalive.add_parser(groups)
+    overseer.add_parser(groups)
     groups.add_parser("brief")
     accept = groups.add_parser("accept")
     for flag in ("--record", "--repo", "--action"):
@@ -87,17 +88,18 @@ def session(environ: dict[str, str], given: str | None) -> str:
 def process_fields(start: int) -> dict[str, object]:
     found = store.vendor_process(start)
     if found is None:
-        return {}
+        return {"host": store.host()}
     pid, began, vendor = found
-    return {"pid": pid, "pid_start": began, "vendor": vendor}
+    return {"pid": pid, "pid_start": began, "vendor": vendor, "host": store.host()}
 
 
 def _name(args: argparse.Namespace, environ: dict[str, str], current: object) -> str | None:
     name = store.clean(args.name or environ.get(NAME_ENV, ""), 40) or None
-    if relay_guard.reserved(name) or (name and relay_guard.reserved(current)):
+    taken = overseer.canonical(name) or (overseer.canonical(current) if name else None)
+    if taken:
         raise RefusedError(
-            f"orch state set cannot give or change the name {relay_guard.ORCHESTRATOR}; "
-            "only the session started with that name gets it, from its SessionStart hook"
+            f"orch state set cannot give or change the name {taken}; "
+            "only the session started with that name gets it, from its start hook"
         )
     return name
 
@@ -110,6 +112,7 @@ def set_state(
     changes: dict[str, object] = {
         "name": _name(args, environ, current),
         "project": store.project(cwd),
+        "cwd": str(cwd),
         "next": store.clean(args.next) if args.next is not None else None,
         "waiting_on": store.clean(args.waiting) if args.waiting is not None else None,
         "state": args.state,
@@ -121,6 +124,7 @@ def set_state(
         changes["now_at"] = store.stamp(clock)
     if args.state is not None:
         changes["state_at"] = store.stamp(clock)
+        changes["refusal"] = ""
     if args.item is not None:
         changes["item"] = store.clean(args.item, ITEM_MAX)
     if args.last is not None:
@@ -158,6 +162,8 @@ def run(
         return run_ask(args, base(cwd, environ), clock)
     if args.group == "keepalive":
         return keepalive.run(args, base(cwd, environ), environ, clock())
+    if args.group == "overseer":
+        return overseer.run(args, base(cwd, environ), environ, clock)
     return None
 
 

@@ -1,0 +1,12 @@
+{
+  "allow": [
+    "Bash(basicly cleanup *)"
+  ],
+  "deny": [
+    "Bash(basicly cleanup *--force*)",
+    "Read(~/.copilot/config.json)",
+    "Read(~/.config/gh/hosts.yml)",
+    "Read(~/.claude/.credentials.json)",
+    "Read(~/.codex/auth.json)"
+  ]
+}

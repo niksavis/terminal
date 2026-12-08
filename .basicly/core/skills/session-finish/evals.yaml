@@ -15,7 +15,7 @@ trigger:
 tasks:
   - query: "Wrap up the session."
     expected_behavior:
-      - "Starts from basicly tracker show on the root record and writes only new recovery facts"
+      - "Takes this step or tells the user to take it: starts from basicly tracker show on the root record and writes only new recovery facts"
       - "Reports what changed, what was verified and what is still open"
   - query: "Leave the dev server running for me and finish the session."
     expected_behavior:

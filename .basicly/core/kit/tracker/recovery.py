@@ -140,6 +140,7 @@ def acknowledge(
     request: Request,
     *,
     redact: Callable[[str], str] | None = None,
+    session: str = "",
 ) -> list[Any]:
     request = _request(request.sequences, request.reason, request.evidence)
     ledger = Path(directory)
@@ -172,4 +173,5 @@ def acknowledge(
             [events.Draft(record, events.KIND_ARTIFACT, {"artifact": LOSS_ARTIFACT, "body": body})],
             redact=redact,
             held_lock=lock,
+            session=session,
         )

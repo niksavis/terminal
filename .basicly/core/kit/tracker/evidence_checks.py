@@ -179,9 +179,8 @@ def check_fault(
 def command_privacy_fault(
     checks: Sequence[Mapping[str, Any]], redactor: Callable[[str], str] | None = None
 ) -> str | None:
-    rules = _load("beads").MACHINE_PATH_RULES
     if any(
-        any(pattern.search(part) for _name, pattern in rules)
+        any(pattern.search(part) for _name, pattern in _load("redact").MACHINE_PATH_RULES)
         or (redactor is not None and redactor(part) != part)
         for check in checks
         for part in check["command"]

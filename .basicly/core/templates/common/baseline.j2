@@ -15,7 +15,7 @@
 
 {{ fragment.body }}
 
-{% endfor %}{% endif %}{% else %}{% for fragment in fragments %}## {{ fragment.title }}
+{% endfor %}{% endif %}{% else %}{% for fragment in fragments %}{% if 'document-title' in fragment.tags %}# {{ fragment.title }}{% else %}## {{ fragment.title }}{% endif %}
 
 {{ fragment.body }}
 

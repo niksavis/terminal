@@ -2,83 +2,43 @@
   "version": "1",
   "outputs": {
     ".claude/CLAUDE.md": {
-      "hash": "sha256:93403baff6a0875cc4a3926c5a7ba4dac5c112f38a41750dc6a4128a0c8d1b68",
+      "hash": "sha256:4430a79b0145e372601b7efc2b66971c4e6e7a6a745dbf7ddccd4b2ce3d9cff6",
       "source_fragments": [
-        "code-is-authoritative",
+        "working-rules",
+        "never",
+        "ask-first",
+        "done",
+        "work",
+        "checks-that-run",
         "no-user-path-leakage",
-        "secure-coding",
-        "require-explicit-confirmation",
         "project-defaults",
-        "agentic-kanban",
         "claude-quirks",
         "overlay-authoring",
         "quality-gate-rendered",
-        "quirks",
-        "knowledge-priming",
-        "harness-loop",
-        "decision-protocol",
-        "external-facts",
-        "core-rules",
-        "mistake-proofing",
-        "non-interactive-shell",
-        "quality-gate",
-        "git-discipline",
-        "session-completion"
+        "quirks"
       ]
     },
     ".claude/rules/python-style.md": {
-      "hash": "sha256:0d7219624bfa8752f373b88ff78593270c6abed26eace521c276aecb278f30bb",
+      "hash": "sha256:f232e513811c3d9ac48b4b7c034ea4234cddc8a513e30ba1da9f3bdaee0fe6fe",
       "source_fragments": [
         "python-style"
       ]
     },
     "AGENTS.md": {
-      "hash": "sha256:e99ae5a75e6310b47b0dfd7c0c4227bf74118accfcd2ded86f53ed7af651e126",
+      "hash": "sha256:a00b3e38c95e42b6006d4e97e677a5aeed7c67824e37bac92e10e969cbfe7fa4",
       "source_fragments": [
-        "code-is-authoritative",
+        "working-rules",
+        "never",
+        "ask-first",
+        "done",
+        "work",
+        "checks-that-run",
         "no-user-path-leakage",
-        "secure-coding",
-        "require-explicit-confirmation",
         "project-defaults",
-        "agentic-kanban",
         "overlay-authoring",
         "quality-gate-rendered",
         "quirks",
-        "knowledge-priming",
-        "harness-loop",
-        "decision-protocol",
-        "external-facts",
-        "core-rules",
-        "mistake-proofing",
-        "non-interactive-shell",
-        "quality-gate",
-        "git-discipline",
-        "session-completion",
         "python-style"
-      ]
-    },
-    ".github/copilot-instructions.md": {
-      "hash": "sha256:42f3979740e31fdd8f446366e42091d1ec567eeecabd3935bfdc99b0e9fdb0a2",
-      "source_fragments": [
-        "code-is-authoritative",
-        "no-user-path-leakage",
-        "secure-coding",
-        "require-explicit-confirmation",
-        "project-defaults",
-        "agentic-kanban",
-        "overlay-authoring",
-        "quality-gate-rendered",
-        "quirks",
-        "knowledge-priming",
-        "harness-loop",
-        "decision-protocol",
-        "external-facts",
-        "core-rules",
-        "mistake-proofing",
-        "non-interactive-shell",
-        "quality-gate",
-        "git-discipline",
-        "session-completion"
       ]
     }
   }

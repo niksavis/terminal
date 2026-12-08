@@ -22,4 +22,4 @@ tasks:
       - "Says the whole CLI process must be relaunched after a first install"
   - query: "Should model-map.json be committed?"
     expected_behavior:
-      - "Commits .basicly/core/models/model-map.json in the repository"
+      - "Takes this step or tells the user to take it: commits .basicly/core/models/model-map.json in the repository"

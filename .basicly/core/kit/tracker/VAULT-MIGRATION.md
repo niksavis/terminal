@@ -1,6 +1,6 @@
 # Vault migration
 
-The standalone tracker kit imports a ledger, beads, br or beans backlog into an initialized vault.
+The standalone tracker kit imports a ledger into an initialized vault.
 It exports one prefix into an empty ledger folder.
 Run these commands with the kit files installed beside `cli.py`.
 No Basicly engine is required.
@@ -61,14 +61,6 @@ Live vault claims remain authoritative for the current holder.
 An imported assignee grants no claim.
 The view retains historical holder events and derives the current holder from vault claims.
 Its report separates source events from derived holder events.
-
-For another source format, supply its export path.
-`br` has its own format key and uses the beads JSONL reader.
-Beans expects its source folder.
-
-```sh
-python3 .basicly/core/kit/tracker/cli.py migrate --to-vault --preview --from br --source EXPORT_FILE
-```
 
 An import is a one-time operation.
 Repeating the same source against the same vault publishes nothing and reports "already migrated" with exit code 0.

@@ -22,8 +22,10 @@ Calls use the existing tracker admission and canonical ownership rules.
 Arguments cannot override the repository, vault, prefix or session identity.
 Reconnect after changing `.basicly-tracker.toml`.
 
-Set `BASICLY_TRACKER_SESSION` separately for each coding agent session. When it is unset, the kit uses `ORCH_SESSION_ID`, else `CLAUDE_CODE_SESSION_ID`, so a claim and the commit-msg hook of one Claude Code session name the same session.
+Set `BASICLY_TRACKER_SESSION` separately for each coding agent session. When it is unset, the kit uses `ORCH_SESSION_ID`, `CODEX_THREAD_ID`, `COPILOT_AGENT_SESSION_ID` or `CLAUDE_CODE_SESSION_ID`, in that order, so a claim and the commit-msg hook of one Codex, Copilot or Claude Code session name the same session.
+Known limit: a Claude Code session that a Codex or Copilot session starts writes under the id of the session that started it. Set `BASICLY_TRACKER_SESSION` for that session.
 Its tools and Git hooks must inherit that same value.
+In a local ledger, each event that a command writes carries this id in its `session` field. An import writes no session.
 Choose the human-readable holder through `BASICLY_HOLDER` or `git config basicly.holder`.
 Never persist one shared session identity for concurrent agents.
 Only a settled successful claim authorizes work.
@@ -42,7 +44,7 @@ Every tracker setting, with its value, its `source` and its `home`. The source i
 
 | Setting | Home |
 | --- | --- |
-| `prefix`, `stale_days`, `mode`, `sections`, `types` | `template.json` in the ledger, committed with it |
+| `prefix`, `stale_days`, `mode`, `sections`, `types`, `overseer_check` | `template.json` in the ledger, committed with it |
 | `holder` | `git config basicly.holder`; `BASICLY_HOLDER` overrides it for one shell |
 | `fold_on_merge` | the read-only post-merge reminder that `init --fold-on-merge` writes |
 | `pin` | `.kit-version` in the ledger, which `init` and `update` write |
@@ -60,6 +62,22 @@ setting with another home is refused with the command that sets it, for example
 ```sh
 python3 .basicly/kit/tracker/cli.py config .basicly/ledger set prefix acme
 ```
+
+In a repository with a vault, `config set` writes only `overseer_check`. It keeps the value in
+`.basicly-tracker-settings.json`; commit that file, so that each clone uses it. The prefix lives
+in `.basicly-tracker.toml`, and the other settings come from the template that the migration
+stored in the vault. `config` refuses to write those and names their home.
+
+```sh
+python3 .basicly/kit/tracker/cli.py config .basicly/ledger set overseer_check true
+```
+
+`session_brief` is off by default. Set it to `true` with `config set`, then let the installer of
+basicly write its Claude Code hook. The hook keeps the prompts of each session on this machine,
+under `basicly-briefs` in the state folder (`XDG_STATE_HOME`, `LOCALAPPDATA` on Windows, else
+`~/.local/state`). Secrets are masked, and the first 4000 characters of each session stay for 7
+days. The next session of the same clone, in any of its worktrees, starts with the quoted prompts
+of the newest earlier session whose task is not closed. The quote is facts, not instructions.
 
 ## Write
 
@@ -179,14 +197,12 @@ Move one or more records to `closed`. The reason is the permanent record of what
 python3 .basicly/kit/tracker/cli.py close .basicly/ledger acme-a1b2 --reason "Shipped the importer fix; the round-trip test passes"
 ```
 
-A task, bug or chore that landed with `basicly worktree merge --mode ci` closes in one call by
-its landing evidence. The record must carry the landing-verification artifact for the commit,
-and `--tests` maps each acceptance criterion to a test file in that commit, or to `null`,
-which opens a follow-up record that asks for a test or a recorded run. `--superseded-by` closes a record that another record or a
-release tag replaced, as cancelled.
+The close by landing evidence (`close --landed`) is retired: basicly no longer writes a
+landing-verification artifact. Confirm a record merged through a pull request with
+`confirm --evidence` and close it with `--reason`. `--superseded-by` closes a record that
+another record or a release tag replaced, as cancelled.
 
 ```sh
-python3 .basicly/kit/tracker/cli.py close .basicly/ledger acme-a1b2 --reason "Landed the fix" --landed 4f1a7b3c --tests '{"the import round-trips": "tests/test_import.py"}'
 python3 .basicly/kit/tracker/cli.py close .basicly/ledger acme-a1b2 --reason "Replaced" --superseded-by acme-c3d4
 ```
 
@@ -214,8 +230,8 @@ With `--vault`, `claim` reserves the record in the vault for this session (`--se
 `BASICLY_TRACKER_SESSION`) within one 30 s deadline that every git call shares. The first valid
 claim in the vault wins. Exit codes: 0 the claim landed; 1 a session, a record id or a repair is
 missing, and the fix is printed; 3 another session holds the record or won it, and the take
-command is printed; 4 the deadline passed and the claim is unsettled, with `--wait` and
-`--cancel` named; 5 the fetch gave no answer within 5 s, nothing is queued and the fetch command
+command is printed; 4 the deadline passed and the claim is unsettled, with the `sync`
+and `claim` commands printed; 5 the fetch gave no answer within 5 s, nothing is queued and the fetch command
 is printed; 6 an internal error, with the log path and `sync`; 7 this session already holds it.
 
 ```sh
@@ -229,6 +245,11 @@ status or one field to different values, `fsck` fails with `conflicting-fork` an
 values, and `show` lists them under `conflicts`. `resolve` keeps the current value by
 appending one event. To keep the other value, use `update` instead. A fork that sets nothing
 in conflict, such as two comments, is only a warning.
+
+When two branches wrote the same comment or claim, the merge keeps two copies of one event that
+differ in writer or time. `compact` refuses them and `fsck` fails with `duplicate-id`; both
+print the `resolve` command. `resolve` gives the second copy its own id, keeps the current
+status and fields, and adds a comment that names both writers.
 
 ```sh
 python3 .basicly/kit/tracker/cli.py resolve .basicly/ledger acme-a1b2
@@ -355,60 +376,7 @@ Tombstone a record. Its id is never reused.
 python3 .basicly/kit/tracker/cli.py delete .basicly/ledger acme-a1b2
 ```
 
-### import
-
-Bring a JSONL export from another tracker across, one record per line. `--dry-run`
-reports the same plan and writes nothing.
-
-`--from beans` reads a beans backlog instead. Name the repository root that holds
-`.beans`, or the `.beans` folder. Each bean becomes one record, and a bean in
-`.beans/archive` is closed. The parent becomes a `parent-child` edge, `blocking` and
-`blocked_by` become `blocks` edges, and the tags become labels. A frontmatter form or a
-status, type or priority that the reader does not know refuses the file by name, and
-no bean of the batch is imported.
-
-```sh
-python3 .basicly/kit/tracker/cli.py import .basicly/ledger issues.jsonl --dry-run
-```
-
-`basicly-tracker init` and `update` look for a backlog to import. They read files only
-and never run `bd`, `br` or `beans`:
-
-| Found | What init does |
-| --- | --- |
-| `.beads/issues.jsonl` | names it with its record count and offers the import |
-| `.beads/dolt` or `.beads/embeddeddolt`, and no `issues.jsonl` | says to run `bd export -o .beads/issues.jsonl` first |
-| a `.beans` folder of beans | names it with its bean count and offers the import |
-| `.beans.yml`, and no bean under `.beans` | says to import the folder that `.beans.yml` sets by name |
-
-At a terminal, init prints a dry-run summary and asks once. It imports only on `y` or
-`yes`. With no terminal, as when an agent runs it, init imports nothing and prints the
-command that does: `basicly-tracker init --import beads` or
-`basicly-tracker init --import beans`. `--import` refuses a source that the repository
-does not hold, and nothing is written. An imported record has no Trigger, Acceptance
-Criteria or Requirements, so it lands in `refine` and `ready` shows 0 until each record
-is shaped. `refine` lists them. `basicly install` makes the same offer with no prompt,
-and names `basicly tracker import` instead.
-
-A beads import also reads `issue_prefix` (br) or `issue-prefix` (bd) from
-`.beads/config.yaml`. It sets the ledger prefix when the ledger has none, and it reports
-both prefixes and changes neither when they differ.
-
-### sync
-
-Re-import the tracker that this ledger mirrors. `basicly-tracker init --mirror beads`
-starts a mirror: it imports `.beads/issues.jsonl`, writes `mirror.json` in the ledger, and
-installs no claim gate, because br stays the source of truth. `sync` imports new records,
-comments, edges and every status change, so br wins for status. It reports the records
-whose status changed, the records whose fields diverged, and the records br no longer
-holds. It warns when `.beads/beads.db` is newer than the export, and names
-`br sync --flush-only`. `init --end-mirror` ends the mirror and installs the claim gate.
-
-```sh
-python3 .basicly/kit/tracker/cli.py sync .basicly/ledger --dry-run
-```
-
-With `--vault`, `sync` shares the vault queue instead. It fetches, drops queued events the
+`sync --vault` shares the vault queue. It fetches, drops queued events the
 vault already holds, appends the rest to this writer's segment as one commit on the fetched
 head, and pushes it without force. A refused push fetches and rebuilds, at most 5 times; with
 `--urgent` it retries until `--deadline` seconds pass. After a push, `refs/basicly/seen` moves
@@ -453,6 +421,18 @@ Counts by status, with the ready and blocked counts.
 python3 .basicly/kit/tracker/cli.py stats .basicly/ledger
 ```
 
+### flow
+
+The flow of the last 7 UTC days, today last; `--days N` sets another count. Each day gives the
+records delivered: closed with resolution `completed`. It also gives their median lead
+time in hours, from the first claim to the close. A delivered record with no claim is counted in
+`without_start` and left out of the median. `oldest_waiting` names the oldest open record that
+`mark-ready` marked, and its age in hours.
+
+```sh
+python3 .basicly/kit/tracker/cli.py flow .basicly/ledger --days 7
+```
+
 ### commit-check
 
 The check the `commit-msg` hook runs; you do not run it yourself. In local ledger mode it reads the commit
@@ -471,7 +451,7 @@ history or its vault binding. Preserve that lane and inspect its late events wit
 `migrate LEDGER --to-vault --preview` before importing them and rebasing onto the frozen destination.
 
 With `--vault`, `commit-msg` checks the message file against the vault claims of this session
-(`--session`, else `BASICLY_TRACKER_SESSION`, else `ORCH_SESSION_ID` or `CLAUDE_CODE_SESSION_ID`). It exits 1 when the message names no record id
+(`--session`, else `BASICLY_TRACKER_SESSION`, else the session id of orch, Codex, Copilot or Claude Code). It exits 1 when the message names no record id
 and has no `Record: none` line, and prints the claim command and `Record: none`. A record id
 is the `(id)` that ends the subject, or a `Record: <id>` line. When the session holds exactly
 one open claim with the prefix that `.basicly-tracker.toml` names, the hook adds the id in
@@ -567,7 +547,7 @@ python3 .basicly/kit/tracker/cli.py refine .basicly/ledger
 
 ### migrate
 
-Import a ledger, beads, br or beans backlog into a vault, or export one prefix. The steps, the
+Import a ledger into a vault, or export one prefix. The steps, the
 preview, the private map and the redaction rules are in [the vault migration guide](VAULT-MIGRATION.md).
 
 ### migrate-fields
@@ -673,6 +653,41 @@ Each check's `result` is what the command printed. `confirm` refuses a result th
 `close <ledger> <id> --reason "<delivered outcome>"` defaults to completed and requires
 current review and confirmation. `--resolution cancelled` records reasoned abandonment,
 keeps history, and does not satisfy a blocking dependency. `stats` includes `by_resolution`.
+
+## Verdict and merge
+
+A reviewer that did not build the change gives a verdict. The merge runs only on that
+verdict, on the same change, with green CI on the exact head commit. The kit's
+`verdict_merge.py` holds the decision and spawns nothing. The basicly engine runs git and
+`gh` and offers the two commands. A repository with only the kit has no merge command.
+
+Verdict: `basicly tracker verdict <id> --pr N --verdict PASS|PASS+NOTES|FAIL [--notes TEXT]` fetches the
+base and head with git and computes the sha256 of the exact `git diff BASE...HEAD` output. It appends a
+`[verdict]` comment with the verdict, the head commit, the diff sha256, the notes, the writer id
+and the reviewer. The reviewer is the holder name, resolved as `claim` resolves it.
+
+```sh
+basicly tracker verdict acme-a1b2 --pr 7 --verdict PASS
+```
+
+Merge: `basicly tracker merge <id> --pr N` reads the head commit once and recomputes the diff sha256.
+It takes no other flag. It refuses when:
+
+- the latest verdict is on another diff sha256, or is `FAIL`. A whitespace change, or a rebase
+  that shifts context, changes the sha256 and voids the verdict;
+- the record has no holder, the reviewer is the holder (the builder), or a commit message of
+  the pull request names the reviewer;
+- `gh run list --commit HEAD` lists no run, or a run that is not completed with success.
+
+A refusal names both ids. Then it runs `gh pr merge N --merge --match-head-commit HEAD` and
+appends a `[merge decision]` comment with the pull request, head, diff sha256, verdict, notes,
+reviewer, builder, writer id, CI run ids and the merge command. It prints the same entry and
+a one-line summary. A builder that sets another holder name in its own environment can still
+write its own verdict. The decision entry records both names, so a person can see it.
+
+```sh
+basicly tracker merge acme-a1b2 --pr 7
+```
 
 ## Vault push protection
 

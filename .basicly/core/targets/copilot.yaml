@@ -1,21 +1,15 @@
 name: copilot
 enabled: true
 tone: concise_checklist
-# Mirrors claude because the content is the same and the vendor publishes no limit for this
-# file. GitHub removed the 4000-character limit on repository custom instructions in June
-# 2026 (github.blog changelog 2026-06-12), and the current docs state no size at all, so
-# there is no vendor number to sit under. The line cap is therefore the whole constraint,
-# and it is set from the same retention measurement as claude - see targets/claude.yaml for
-# the four data points.
 max_lines_warning: 200
-max_size_warning: 12000
-outputs:
-  copilot_baseline:
-    path: .github/copilot-instructions.md
-    template: copilot/copilot_instructions_md.j2
-    filter:
-      applies_to: [all, copilot]
-      exclude_scoped: true
+# The light core (E1-S1) caps the rendered file at 6144 bytes; see targets/claude.yaml.
+max_size_warning: 6144
+max_size_unit: bytes
+# No baseline file (E1-S3, basicly-44twugc): the Copilot CLI, the cloud agent and code review
+# on GitHub.com read AGENTS.md, so .github/copilot-instructions.md was a second copy of the
+# core (docs/interfaces/agent-hooks.md Q2; docs.github.com custom-instructions-support).
+# Accepted cost: Copilot code review inside an IDE reads only copilot-instructions.md.
+outputs: {}
 # Scoped fragments are single-sourced to .claude/rules/ (claude target): VS Code
 # loads both roots without dedup, so a .github/instructions/ twin double-loads.
 # Trade-off, accepted: github.com-side Copilot keeps only the root baseline.

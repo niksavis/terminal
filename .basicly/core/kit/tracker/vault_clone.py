@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import time
 from collections.abc import Callable, Mapping
@@ -44,6 +45,7 @@ SEEN_REF = "refs/basicly/seen"
 RETRACTED_PREFIX = "refs/basicly/retracted/"
 REPAIRED_NAME = "repaired"
 FETCHED_NAME = "fetched"
+PARTIAL_NAME = "clone.partial"
 FETCH_GENERATION_NAME = "fetch.generation"
 VALID_NAME = "valid.ids"
 EVENTS_NAME = "valid.jsonl"
@@ -122,7 +124,13 @@ def locate(state: Path, vault: str) -> Clone:
     _refuse_guarded_vault(vault)
     url, allow_file = vault_source(vault)
     name = hashlib.sha256(url.encode("utf-8")).hexdigest()[:24]
-    return Clone(url, Path(state) / "vaults" / name, allow_file)
+    clone = Clone(url, Path(state) / "vaults" / name, allow_file)
+    git_runner.own_bare(clone.bare)
+    git_runner.own_bare(clone.folder / PARTIAL_NAME)
+    return clone
+
+
+PRIVATE_MODE = 0o700
 
 
 def private(path: Path) -> None:
@@ -146,7 +154,8 @@ def private(path: Path) -> None:
             ) from error
         return
     path.mkdir(parents=True, exist_ok=True)
-    path.chmod(0o700)
+    if stat.S_IMODE(path.stat().st_mode) != PRIVATE_MODE:
+        path.chmod(PRIVATE_MODE)
 
 
 def protect(clone: Clone) -> None:
@@ -159,7 +168,7 @@ def _ensure(clone: Clone, runner: Runner, timeout: float) -> None:
     if (clone.bare / "HEAD").is_file():
         protect(clone)
         return
-    partial = clone.folder / "clone.partial"
+    partial = clone.folder / PARTIAL_NAME
     if partial.exists():
         shutil.rmtree(partial)
     runner(["init", "--bare", "-q", str(partial)], clone.folder, timeout=timeout)

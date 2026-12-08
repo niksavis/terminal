@@ -90,4 +90,4 @@ When `basicly` is on PATH, `basicly tracker write -- ...` runs the writes throug
 
 - For selective reads, history or the served page, read [read](references/read.md).
 - Before a write, review or close, read [write](references/write.md) for the grammar and the Context, Acceptance and evidence contracts.
-- For imports, shard folding or bulk queries, read [maintenance](references/maintenance.md).
+- For shard folding or bulk queries, read [maintenance](references/maintenance.md).

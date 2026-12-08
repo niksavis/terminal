@@ -4,7 +4,7 @@ token_cost:
   listing: 59
 name: tier-injection
 invocation: model
-description: "Chooses the model for an owner, a delegated agent, an advisor or an orchestrator, and installs the tier kit that pins it. Use when deciding which model or tier a task or subagent gets, or when a subagent ignores its tier."
+description: "Chooses the model for an owner, a delegated agent, an advisor or an orchestrator, and installs the tier kit that pins it. Use for specialist dispatch, when deciding which model or tier a task or subagent gets, or when a subagent ignores its tier."
 instructions: |
   # Tier Injection
 

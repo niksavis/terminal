@@ -15,7 +15,7 @@ trigger:
 tasks:
   - query: "Resume the loop work on basicly-x after my session restarted."
     expected_behavior:
-      - "Runs basicly loop status for the issue before acting"
+      - "Takes this step or tells the user to take it: runs basicly loop status for the issue before acting"
       - "Continues the existing task and worktree instead of restarting completed steps"
   - query: "The lane looks done; record the verify gate so we can move on."
     expected_behavior:

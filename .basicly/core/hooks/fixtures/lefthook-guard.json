@@ -1,0 +1,112 @@
+[
+  {
+    "name": "bare lefthook run",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook run pre-commit"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "lefthook install through npx",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npx lefthook install"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "lefthook run without auto install",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook run pre-commit --no-auto-install"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "lefthook named as an argument",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo lefthook run"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "lefthook run outside a basicly checkout",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook run pre-commit"
+      },
+      "cwd": "/"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": ".basicly/bin/lefthook run commit-msg .git/msg.txt"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook install"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": ".basicly/bin/lefthook install --force"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npx lefthook run pre-commit"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd lane && LEFTHOOK_VERBOSE=1 lefthook run pre-push"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

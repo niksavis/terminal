@@ -11,9 +11,9 @@ import runner
 from orch_lessons import log
 from orch_lessons.log import RefusedError
 from orch_relay import record
-from orch_state import store
+from orch_state import relay_guard, store
 
-from orch_pace import budget, costs, plan, snapshot
+from orch_pace import budget, context, costs, plan, share, snapshot
 
 Clock = Callable[[], int]
 MOMENTS = ("start", "done")
@@ -26,6 +26,8 @@ SETUP = (
 PACE_CONFIG = "pace.json"
 SESSION_RATE = "session_rate_pct_per_hour"
 SESSION_RATE_DEFAULT = 5.0
+WEEKLY_GUARD = "weekly_guard_from_pct"
+WEEKLY_GUARD_DEFAULT = 50.0
 START_MARK = "[pace start]"
 DONE_MARK = "[pace done]"
 START_NOTE = re.compile(
@@ -104,20 +106,51 @@ def show(
     hold = None
     if seven is not None:
         used = plan.number(seven, "used_percentage")
-        today = budget.today(seven, now, stored_stop(root, now))
-        advice = budget.advise(used, today)
+        guard = weekly_guard(root)
+        stored = stored_stop(root, now)
+        binds = used >= guard or stored is not None
+        today = budget.today(seven, now, stored)
+        advice = budget.advise(used, today) if binds else budget.advise(used, None)
         advices.append(advice)
         lines.append(budget.seven_line(seven, five, now, advice))
         lines.append(budget.today_line(today))
+        lines.append(budget.guard_line(used, guard, binds, stored is not None))
         hold = budget.sessions_hold(used, today, advice)
     lines.append(f"advice: {max(advices, key=plan.ADVICE.index, default='hold')}")
     if five is not None:
         count = working_count(cwd, environ)
+        lines.append(plan.target_line(five, now, count))
         lines.append(plan.fit_line(five, now, count))
         assumed = session_rate(root)
         lines.append(hold or plan.sessions_line(five, now, count, assumed))
-    lines += costs.lines(cwd, tracker)
+        found = plan.pace("five_hour", five, now)
+        if not found.over and found.projected > plan.CLOSE_AT:
+            keep = plan.keep_count(five, now, count, assumed)
+            ranks = priorities(cwd, tracker)
+            lines.append(plan.stop_line(found.projected, members(cwd, environ, ranks), keep))
+    lines += context.lines(root)
+    fetch = costs.once(cwd, tracker)
+    if five is not None:
+        lines.append(share.line(cwd, int(plan.number(five, "resets_at")), root, tracker, fetch))
+    lines += costs.lines(cwd, tracker, fetch)
     return "\n".join(lines)
+
+
+def order_stop(environ: dict[str, str], now: int, cwd: Path) -> tuple[str, bool]:
+    try:
+        _, _, windows = fresh(environ, now)
+    except RefusedError:
+        return "today's stop unknown (no fresh usage snapshot); run orch pace", False
+    seven = windows.get("seven_day")
+    if seven is None:
+        return "today's stop unknown (no seven_day reading); run orch pace", False
+    root = store.find(cwd, environ)
+    used = plan.number(seven, "used_percentage")
+    stored = stored_stop(root, now)
+    today = budget.today(seven, now, stored)
+    binds = used >= weekly_guard(root) or stored is not None
+    advice = budget.advise(used, today if binds else None)
+    return f"{budget.today_line(today)}; orch pace advice: {advice}", advice == "close idle"
 
 
 def pace_config(root: Path | None) -> tuple[object, str]:
@@ -135,17 +168,31 @@ def stored_stop(root: Path | None, now: int) -> budget.Stop | None:
     return budget.stored_stop(value, budget.day(now), path)
 
 
-def session_rate(root: Path | None) -> float:
+def _setting(root: Path | None, key: str, default: float, top: float | None = None) -> float:
     value, path = pace_config(root)
     if not path:
-        return SESSION_RATE_DEFAULT
-    found = value.get(SESSION_RATE, SESSION_RATE_DEFAULT) if isinstance(value, dict) else None
-    if isinstance(found, bool) or not isinstance(found, int | float) or found <= 0:
+        return default
+    found = value.get(key, default) if isinstance(value, dict) else None
+    if (
+        isinstance(found, bool)
+        or not isinstance(found, int | float)
+        or found <= 0
+        or (top is not None and found > top)
+    ):
+        limit = f"above 0 and at most {top:g}" if top is not None else "above 0"
         raise RefusedError(
-            f"the pace config {path} needs {SESSION_RATE} as a number above 0, "
-            f'for example {{"{SESSION_RATE}": {SESSION_RATE_DEFAULT:g}}}'
+            f"the pace config {path} needs {key} as a number {limit}, "
+            f'for example {{"{key}": {default:g}}}'
         )
     return float(found)
+
+
+def session_rate(root: Path | None) -> float:
+    return _setting(root, SESSION_RATE, SESSION_RATE_DEFAULT)
+
+
+def weekly_guard(root: Path | None) -> float:
+    return _setting(root, WEEKLY_GUARD, WEEKLY_GUARD_DEFAULT, 100.0)
 
 
 def _dead(session: dict[str, object]) -> bool:
@@ -158,6 +205,41 @@ def working_count(cwd: Path, environ: dict[str, str]) -> int:
     if root is None:
         return 0
     return sum(1 for s in store.sessions(root) if s.get("state") == "working" and not _dead(s))
+
+
+def priorities(cwd: Path, tracker: record.Tracker | None) -> Callable[[str], int | None]:
+    try:
+        found = tracker or record.Tracker(log.repo_root(cwd))
+    except RefusedError, OSError, ValueError:
+        return lambda _item: None
+
+    def rank(item: str) -> int | None:
+        try:
+            fields = found.show(item).get("fields")
+        except RefusedError, OSError, ValueError:
+            return None
+        value = fields.get("priority") if isinstance(fields, dict) else None
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+    return rank
+
+
+def members(
+    cwd: Path, environ: dict[str, str], rank: Callable[[str], int | None]
+) -> list[plan.Member]:
+    root = store.find(cwd, environ)
+    if root is None:
+        return []
+    found = []
+    for session in store.sessions(root):
+        name = str(session.get("name") or session.get("id") or "?")
+        if _dead(session) or relay_guard.reserved(name):
+            continue
+        item = session.get("item") if isinstance(session.get("item"), str) else ""
+        working_now = session.get("state") == "working"
+        priority = rank(str(item)) if working_now and item else None
+        found.append(plan.Member(name, working_now, priority, str(item)))
+    return found
 
 
 def working(cwd: Path, environ: dict[str, str]) -> str:
@@ -174,15 +256,17 @@ def note(
     tracker: record.Tracker | None = None,
 ) -> str:
     by = getattr(args, "by", "manual")
+    comment = getattr(args, "comment", None)
     _, _, windows = fresh(environ, now)
     five = windows["five_hour"]
     used, resets = float(five["used_percentage"]), int(five["resets_at"])  # type: ignore[arg-type, call-overload]
-    found = tracker or record.Tracker(log.repo_root(cwd))
     head = f"five_hour={used:.1f} resets_at={resets}"
     if args.moment == "start":
         text = f"{START_MARK} {head}{working(cwd, environ)} by={by}"
-        found.comment(args.record, text)
+        write = comment or (tracker or record.Tracker(log.repo_root(cwd))).comment
+        write(args.record, text)
         return f"noted on {args.record}: {text}"
+    found = tracker or record.Tracker(log.repo_root(cwd))
     shown = json.loads(found.runner([*found.base, "show", found.ledger, args.record]))
     notes = shown.get("comment_log", []) if isinstance(shown, dict) else []
     starts = [
@@ -219,7 +303,8 @@ def auto(cwd: Path, environ: dict[str, str], args: argparse.Namespace) -> bool:
         repo = log.repo_root(cwd)
         if not (repo / VAULT_CONFIG).is_file():
             return False
-        note(args, cwd, environ, now_s(), record.Tracker(repo, quick))
+        tracker = None if getattr(args, "comment", None) else record.Tracker(repo, quick)
+        note(args, cwd, environ, now_s(), tracker)
     except RefusedError, OSError, ValueError, KeyError, TypeError:
         return False
     return True

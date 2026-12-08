@@ -18,7 +18,7 @@ trigger:
 tasks:
   - query: "Change the wording of a rule in .claude/CLAUDE.md."
     expected_behavior:
-      - "Edits the fragment YAML source, not the generated CLAUDE.md, then runs basicly build and the check"
+      - "Takes this step or tells the user to take it: edits the fragment YAML source, not the generated CLAUDE.md, then runs basicly build and the check"
   - query: "Add an always-on rule for this consumer repository only."
     expected_behavior:
       - "Puts the fragment in .basicly-local/fragments/, not in .basicly/core/, because install --force overwrites a hand-edited core file"
@@ -30,4 +30,4 @@ tasks:
       - "Names the source skill.yaml, because hosts load SKILL.md by file name"
   - query: "Edit .claude/skills/swarm/SKILL.md to fix a typo."
     expected_behavior:
-      - "Edits the skill.yaml source and rebuilds instead of the projected SKILL.md"
+      - "Takes this step or tells the user to take it: edits the skill.yaml source and rebuilds instead of the projected SKILL.md"

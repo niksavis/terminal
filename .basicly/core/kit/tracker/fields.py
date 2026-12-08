@@ -90,8 +90,8 @@ TABLE = (
     Field(
         "landing_evidence",
         PROCESS,
-        "the close of a task, bug or chore: merge commit, CI run and criterion test map; "
-        "use close --landed COMMIT RUN_URL --tests JSON",
+        "the retired landing close of a task, bug or chore, kept in older ledgers; "
+        "close with confirm --evidence and close --reason",
     ),
     Field(
         "superseded_by",
@@ -102,7 +102,7 @@ TABLE = (
         "followup_of",
         WRITER,
         "the close gate of a parent: a record with an open follow-up child cannot close; "
-        "close --landed sets it",
+        "the retired close --landed set it",
     ),
     Field(
         "size",

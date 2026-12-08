@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 -c \"import sys,runpy,pathlib;h=pathlib.Path.cwd();r=sys.argv[1];g=next((p/r for p in (h,*h.parents) if (p/r).is_file()),None);g or sys.exit('guard: '+r+' not found in '+str(h)+' or above; run basicly install');sys.argv[:]=[str(g),*sys.argv[2:]];runpy.run_path(str(g),run_name='__main__')\" \".basicly/core/hooks/guard.py\" copilot pre",
+        "powershell": "py -3.14 -c \"import sys,runpy,pathlib;h=pathlib.Path.cwd();r=sys.argv[1];g=next((p/r for p in (h,*h.parents) if (p/r).is_file()),None);g or sys.exit('guard: '+r+' not found in '+str(h)+' or above; run basicly install');sys.argv[:]=[str(g),*sys.argv[2:]];runpy.run_path(str(g),run_name='__main__')\" \".basicly/core/hooks/guard.py\" copilot pre"
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 .basicly/core/hooks/lefthook-runtime.py copilot posttooluse",
+        "powershell": "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 '.basicly/core/hooks/lefthook-runtime.py' copilot posttooluse"
+      }
+    ],
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 .basicly/core/hooks/lefthook-runtime.py copilot sessionstart",
+        "powershell": "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 '.basicly/core/hooks/lefthook-runtime.py' copilot sessionstart"
+      }
+    ]
+  }
+}

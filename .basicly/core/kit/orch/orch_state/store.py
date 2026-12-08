@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -12,6 +13,9 @@ from pathlib import Path
 
 from orch_lessons.log import MARKER
 
+if sys.platform == "win32":
+    import winreg
+
 FORMAT = 1
 PROCESS_PLATFORM = "linux"
 PROCESS_FIELDS = ("pid", "pid_start")
@@ -22,6 +26,8 @@ STATES = ("working", "needs-you", "idle")
 TEXT_MAX = 200
 VENDORS = ("claude", "codex", "copilot")
 ANCESTORS = 8
+MACHINE_ID = Path("/etc/machine-id")
+MACHINE_KEY = r"SOFTWARE\Microsoft\Cryptography"
 SAFE = re.compile(r"[^A-Za-z0-9._-]")
 GITDIR = re.compile(r"gitdir:\s*(?P<path>.+)")
 
@@ -88,6 +94,20 @@ def vendor_process(start: int) -> tuple[int, int, str] | None:
             return None
         pid = parent
     return None
+
+
+def host() -> str:
+    with contextlib.suppress(OSError):
+        found = MACHINE_ID.read_text(encoding="utf-8").strip()
+        if found:
+            return found
+    if sys.platform == "win32":
+        with (
+            contextlib.suppress(OSError),
+            winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, MACHINE_KEY) as key,
+        ):
+            return str(winreg.QueryValueEx(key, "MachineGuid")[0])
+    return ""
 
 
 def started(pid: int) -> int:

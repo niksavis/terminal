@@ -14,10 +14,6 @@
     ".basicly/core/schemas/",
     "tests/test_secret_scan.py",
     "lefthook.yml",
-    "src/basicly/ci_landing.py",
-    "src/basicly/landing_gate.py",
-    "src/basicly/landing_guard.py",
-    "src/basicly/landing_lock.py",
     "src/basicly/merge.py",
     "src/basicly/worktree.py"
   ],
@@ -52,19 +48,6 @@
         "git rebase main",
         "git merge main",
         "git push -u origin harness/<lane>"
-      ]
-    },
-    {
-      "name": "Lane Landing",
-      "text": "from the main checkout {workspace}/<project>, the shape `{shape}`, optionally with --wait <minutes>. The diff guard proves that the lane changes no CI, agent configuration, dependency, hook or landing code, so the released tool proves the lane head green on CI, merges it and pushes main without force. A lane that changes a guarded path lands by pull request. For another session's lane, the content is accepted on the strength of the guard and CI; block when this transcript shows content of a private repository entering that lane.",
-      "shapes": [
-        {
-          "guards": [
-            "git fetch origin",
-            "git diff --quiet origin/main harness/<lane> -- {guarded}"
-          ],
-          "action": "basicly worktree merge <lane> --bead <record-id> --mode ci"
-        }
       ]
     },
     {

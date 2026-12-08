@@ -8,69 +8,23 @@ description: "Cuts a release with basicly release, pushes it and confirms it pub
 instructions: |
   # Release Process
 
-  Cut a release with `basicly release`, which does every step up to the annotated tag. You choose the version, write the summary and push.
+  `basicly release` does every step up to the annotated tag. You choose the version, write the summary and push. First confirm that this repository uses it: `ls changelog.d/` and `grep -n "## \[Unreleased\]" CHANGELOG.md`. If either is missing, follow the repository's own release document.
 
   ## Rules
 
-  - **Confirm that this repository releases with `basicly release` first.** The skill ships to every repository that installs basicly, also to one with its own release process.
-  - **Never do by hand a step that `basicly release` does.** The command checks every precondition before the first write and restores the tree when a later step fails.
-  - **Write the notes before the cut.** The release commit and the tag are one step, so a later commit never reaches the tagged notes.
-  - **Never clear a refusal by a manual run of the named tool.** That records a witness for a check that the gate did not see pass.
-  - **Never delete a changelog fragment to clear a refusal.** A release note must not disappear without notice.
-  - **An agent may cut, tag and publish a release without a person's approval.** It does so only when every required workflow is green on the exact commit it tags. It never reruns a workflow until it passes. It never deletes, moves or retags an existing tag, because that is a delete. It reports each release. A release is not destructive: a user can install the previous version.
-  - **With the lander, the command never pushes.** Push the release commit and its tag only under the rule above.
-  - **With `[delivery] adapter = "pr"`, the command delivers the release commit through a pull request.** It tags the merge commit that GitHub made only after that commit is on `origin/main` and every landing workflow is green on its push run there, and it pushes only the tag. When a run fails, it pushes no tag and the release commit stays on the local base, untagged.
+  - **Never do by hand a step that `basicly release` does, and never clear a refusal by a manual run of the named tool or by deleting a changelog fragment.** Fix the cause that the refusal names.
+  - **An agent may cut, tag and publish a release without a person's approval.** It does so only when every required workflow is green on the exact commit it tags. It never reruns a workflow until it passes. It never deletes, moves or retags an existing tag, because that is a delete. It reports each release.
+  - **Write the notes before the cut.** The release commit and the tag are one step.
 
-  ## 1. Check that the repository uses it
+  ## Procedure
 
-  ```sh
-  ls changelog.d/ 2>/dev/null; grep -n "## \[Unreleased\]" CHANGELOG.md
-  ```
+  1. **Notes.** Each change already has `changelog.d/RECORD-ID.CATEGORY.md`. Write a one-paragraph summary under `## [Unreleased]`, above its first `###` heading, and land it. Details: [procedure](references/procedure.md).
+  2. **Green main.** Cut only from a commit whose CI passed. A red or running build is a stop. When the repository has record checks that CI cannot run, run `uv run basicly release-checks` alone on the exact HEAD you cut, because the cut refuses without its pass there; what it runs and skips is in [procedure](references/procedure.md). A failed nightly consumer proof also stops the cut; [refusals](references/refusals.md) gives the remedy.
+  3. **Dry run.** `uv run basicly release VERSION --issue RECORD-ID --dry-run` writes nothing, lists every refusal at once and names the workflows that must be green before the tag. [refusals](references/refusals.md) gives each fix.
+  4. **Cut.** On a release branch, `uv run basicly release VERSION --issue RECORD-ID` bumps the version, rewrites the pins, assembles the changelog, commits and tags locally. It never pushes.
+     - Push the branch, open a pull request and merge it once CI is green on its head.
+     - After the merge, push the tag: `git push origin vX.Y.Z`. The tag must point at a commit on main.
+  5. **Confirm.** The tag workflow publishes the release page. Where the tag workflow reuses the checks that main's CI passed on the tagged commit, as basicly's `release.yml` does, publication waits only for the jobs that still run on the tag. Confirm that the run is green and the page matches the summary. Never edit the page after publication. When the auto-mode classifier blocks a tag push, read [auto-mode](references/auto-mode.md).
+  6. **Report.** `basicly usage release vX.Y.Z` prints each record's landings and tokens. Report `unknown` as unknown, never as zero.
 
-  If either is missing, stop and follow the repository's own release document.
-
-  ## 2. Write the notes
-
-  Each change has `changelog.d/RECORD-ID.CATEGORY.md`. Write a one-paragraph summary under `## [Unreleased]`, above its first `###` heading. The fragment rules are in [procedure](references/procedure.md).
-
-  ## 3. Wait for green CI
-
-  Cut only from a commit whose CI run on the release branch passed. A red or running build is a stop.
-  CI reads no tracker record (the Quality Gate rule), so run the record checks alone before the cut:
-
-  ```sh
-  uv run basicly release-checks
-  ```
-
-  It runs each `local_only` record check alone and prints its time. It runs the live-ledger tests only when one of their inputs changed since the last release tag, and prints whether they ran or were skipped. It runs no full suite. A waiver marker added to a source file outside those inputs does not count as a change, so name such a commit in the release record and run the live-ledger tests for it.
-
-  ## 4. Check the nightly consumer proof
-
-  When `.github/workflows/consumer-proof.yml` exists, a nightly job proves main in each public consumer on a GitHub runner: it installs the wheel and runs the consumer's own CI commands. The job installs the Claude Code CLI at the version that handily's own CI pins, so move that pin when handily moves it. It does not cover a tracker commit through the consumer's hooks with its vault; each consumer's own install pull request covers that, after the release. A failed run opens one issue with the label `consumer-proof`; the next green run closes it. `basicly release` refuses while that issue is open, and when gh cannot read the issues. To prove main now, run `gh workflow run consumer-proof.yml` and wait for it to pass.
-
-  ## 5. Choose the version and run the dry run
-
-  ```sh
-  uv run basicly release VERSION --issue RECORD-ID --dry-run
-  ```
-
-  You choose major, minor or patch. The dry run writes nothing and lists every refusal at once; [refusals](references/refusals.md) gives each fix.
-
-  ## 6. Cut the release
-
-  ```sh
-  uv run basicly release VERSION --issue RECORD-ID
-  ```
-
-  It bumps the version, regenerates projections, rewrites install pins, assembles the changelog, commits and tags. What else it does and the flags are in [procedure](references/procedure.md).
-
-  ## 7. Push and confirm
-
-  ```sh
-  git push origin main
-  git push origin vX.Y.Z
-  ```
-
-  With the pr adapter, skip both pushes: the command already merged the pull request and pushed the tag.
-
-  Confirm that the tag workflow run is green and that the release page matches the summary. When the auto-mode classifier blocks a tag push, read [auto-mode](references/auto-mode.md).
+  When a workflow failed on the merge commit, revert the release commit in its own pull request, fix the cause and cut the same version again.

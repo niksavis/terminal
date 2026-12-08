@@ -41,9 +41,10 @@ vault_write = _load("vault_write.py", "basicly_tracker_kit_vault_write")
 holder_writes = _load("holder_writes.py", "basicly_tracker_kit_holder_writes")
 closing = _load("closing.py", "basicly_tracker_kit_closing")
 process_write = _load("process_write.py", "basicly_tracker_kit_process_write")
+fork_repair = _load("fork_repair.py", "basicly_tracker_kit_fork_repair")
 differential = queries.differential
 events = differential.events
-migrate = differential.migrate
+ledger_keys = differential.ledger_keys
 ids = events.ids
 
 LABELS_FIELD = label_shape.LABELS_FIELD
@@ -206,9 +207,6 @@ def close_with(
         raise TrackerCommandError("close names no record")
     resolution = ending.resolution
     extra: dict[str, object] = {}
-    if ending.landed:
-        state = _require(ledger, records[0])
-        extra[closing.landing.FIELD] = closing.evidence(state, ending.landed, ending.tests)
     if ending.superseded_by:
         folded = events.fold(events.read_events(ledger)[0]).records
         extra[closing.SUPERSEDED_FIELD] = closing.superseded(folded, ending.superseded_by)
@@ -284,8 +282,12 @@ def add_dependency(
         _require(ledger, target)
         edges.refuse_edge(ledger, record, target, edge_type)
         edges.refuse_cycle(ledger, record, target, edge_type)
-        payload = {migrate.EDGE_FROM: record, migrate.EDGE_TO: target, migrate.EDGE_TYPE: edge_type}
-        return _append(ledger, [events.Draft(record, migrate.KIND_EDGE, payload)], context, lock)
+        payload = {
+            ledger_keys.EDGE_FROM: record,
+            ledger_keys.EDGE_TO: target,
+            ledger_keys.EDGE_TYPE: edge_type,
+        }
+        return _append(ledger, [events.Draft(record, events.KIND_EDGE, payload)], context, lock)
 
 
 def remove_dependency(
@@ -302,7 +304,11 @@ def remove_dependency(
     with events.LedgerLock(ledger) as lock:
         _require(ledger, record)
         edges.refuse_retraction(queries.views_and_children(ledger)[0], record, target, edge_type)
-        payload = {migrate.EDGE_FROM: record, migrate.EDGE_TO: target, migrate.EDGE_TYPE: edge_type}
+        payload = {
+            ledger_keys.EDGE_FROM: record,
+            ledger_keys.EDGE_TO: target,
+            ledger_keys.EDGE_TYPE: edge_type,
+        }
         drafts = [events.Draft(record, events.KIND_EDGE_RETRACTED, payload)]
         return _append(ledger, drafts, context, lock)
 
@@ -366,14 +372,14 @@ def create_child(
         folded = events.fold(events.read_events(ledger)[0])
         record = ids.next_child_id(parent, set(folded.records))
         edge = {
-            migrate.EDGE_FROM: record,
-            migrate.EDGE_TO: parent,
-            migrate.EDGE_TYPE: differential.DEFAULT_VOCABULARY.parent_child_type,
+            ledger_keys.EDGE_FROM: record,
+            ledger_keys.EDGE_TO: parent,
+            ledger_keys.EDGE_TYPE: differential.DEFAULT_VOCABULARY.parent_child_type,
         }
         drafts = [
             events.Draft(record, events.KIND_CREATED, dict(fields)),
             events.Draft(record, events.KIND_STATUS, {"status": status}),
-            events.Draft(record, migrate.KIND_EDGE, edge),
+            events.Draft(record, events.KIND_EDGE, edge),
         ]
         return _append(ledger, drafts, context, lock)
 
@@ -403,39 +409,9 @@ def migrate_fields(directory: Path | str, *, context: Any = None) -> list:
         return _append(ledger, drafts, context, lock) if drafts else []
 
 
-def _restated(record: str, state: Any, key: str) -> list:
-
-    if key == forks.STATUS_KEY:
-        drafts = [events.Draft(record, events.KIND_STATUS, {"status": state.status})]
-        if state.status == CLOSED_STATUS:
-            reason = {"name": CLOSE_REASON_FIELD, "value": state.fields.get(CLOSE_REASON_FIELD)}
-            drafts.insert(0, events.Draft(record, events.KIND_FIELD, reason))
-        return drafts
-    payload: dict[str, object] = {"name": key, "value": state.fields.get(key)}
-    if key == holders.HOLDER_FIELD:
-        payload[holders.TAKE_KEY] = True
-    return [events.Draft(record, events.KIND_FIELD, payload)]
-
-
-def resolve(directory: Path | str, record: str, *, context: Any = None) -> list:
-
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
-        state = _require(ledger, record)
-        ordered = events.canonical_order(events.read_events(ledger)[0])
-        keys = sorted({one["key"] for one in forks.of_record(ordered, record)})
-        if not keys:
-            raise TrackerCommandError(f"{record} has no unresolved conflict to resolve")
-        drafts = [draft for key in keys for draft in _restated(record, state, str(key))]
-        appended = _append(ledger, drafts, context, lock, repeat=True)
-        if not appended:
-            raise TrackerCommandError(f"resolve {record} appended nothing, so the fork stays")
-        return appended
-
-
 record_process = process_write.record_process
 assign = holder_writes.assign
 claim = holder_writes.claim
 unassign = holder_writes.unassign
 mark_ready = holder_writes.mark_ready
+resolve = fork_repair.resolve

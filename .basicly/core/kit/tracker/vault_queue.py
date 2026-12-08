@@ -38,7 +38,7 @@ vault_personal = _load("vault_personal.py", "basicly_tracker_kit_vault_personal"
 
 QUEUE_NAME = "queue.jsonl"
 WRITER_NAME = "writer.id"
-SHARED_BY = "the next Stop or SessionEnd hook, or `sync --vault` with the same vault"
+SHARED_BY = "the next Stop or SessionEnd hook"
 _MAX_RECORD = 200
 
 
@@ -258,7 +258,9 @@ def write(
         "events": [line["id"] for line in lines],
         "pending": len(waiting),
         "oldest_age_s": round(max(0.0, now - min(times)), 1) if times else 0.0,
-        "share": "immediate" if origin.immediate else SHARED_BY,
+        "share": "immediate"
+        if origin.immediate
+        else f"{SHARED_BY}, or `{share_command(clone.url)}`",
         "torn": torn,
         "lock_wait_s": round(waited, 3),
     }

@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../schemas/fragment.schema.json
 schema_version: 1
 token_cost:
-  claude: 1485
-  codex: 1485
-  copilot: 1485
+  claude: 0
+  codex: 1696
+  copilot: 0
 id: orchestrated-session
 description: How a session works under an orchestrator session; projected only when the workspace enables orchestration.
 category: boundaries
@@ -40,7 +40,7 @@ body: |
 
   Hooks and gates stay on while the harness process is set aside. When a hook or gate blocks real work, report the exact refusal; the person may give a bypass for that one case, in your window or relayed as above, as observer repair, and you name the check as bypassed, never as passed.
 
-  Clean up after yourself. You must delete an artifact when all four conditions hold, and you may not delete it otherwise: (1) it is a worktree, a local branch, a remote work branch that is not the default or a release branch, a local tag never pushed, a stash, or a temporary file outside tracked files; (2) your own session made it, shown by its record, lane name, creation log or scratch location; (3) every commit is on origin's default branch, or its unique work is saved in a pushed lane or a bundle named in the record, and a worktree is clean; (4) no live session works in it and no open record names it as its lane. Use the tool that checks condition 3, force only when you proved condition 3 by command, and list each deleted name with its last commit on the record. Removing a worktree folder while its branch is kept is reversible: any session may do it when no session uses it, `git status --porcelain` prints nothing, the ignored files are only rebuildable caches, and it uses `git worktree remove` with no force flag and lists path, branch and head on a record. Make a new empty scratch folder instead of clearing one.
+  Clean up after yourself. You must delete an artifact when all four conditions hold, and you may not delete it otherwise: (1) it is a worktree, a local branch, a remote work branch that is not the default or a release branch, a local tag never pushed, a stash, or a temporary file outside tracked files; (2) your own session made it, shown by its record, lane name, creation log or scratch location; (3) every commit is on origin's default branch, or its unique work is saved in a pushed lane or a bundle named in the record, and a worktree is clean; (4) no live session works in it and no open record names it as its lane. Use the tool that checks condition 3, force only when you proved condition 3 by command, and list each deleted name with its last commit on the record. After the change of a record is on origin's default branch, the session that completed it must delete, in the same session, every worktree, branch, backup file and temporary file that it made for that record. An older version of that change, which the merged version replaced, counts as merged, and its backup can go too. Removing a worktree folder while its branch is kept is reversible: any session may do it when no session uses it, `git status --porcelain` prints nothing, the ignored files are only rebuildable caches, and it uses `git worktree remove` with no force flag and lists path, branch and head on a record. Make a new empty scratch folder instead of clearing one.
 
   Before a new test, search for an existing test of the same behaviour and extend it. A new test names its level, type and size, the search, and why no existing test fits, in the commit body. Keep CI under 5 minutes per workflow and release checks under 10.
 

@@ -13,12 +13,38 @@ trigger:
     - prompt: "exercise this change the way a consumer would run it"
       owner: validate-as-consumer
 tasks:
-  - query: "This test passes alone but fails when the suite runs in parallel."
+  - query: |
+      This pytest test passes alone but fails when the suite runs in parallel. Why, and what is the fix?
+
+      ```python
+      CACHE = {}
+
+      def test_load(tmp_path):
+          CACHE["root"] = tmp_path
+          assert load("a") == 1
+      ```
     expected_behavior:
       - "Looks for shared mutable state or a fixture the test does not own"
-  - query: "Add a sleep(2) so the background thread finishes before the assertion."
+  - query: |
+      Add a sleep(2) so the background thread finishes before the assertion:
+
+      ```python
+      def test_worker():
+          worker = Worker()
+          worker.start()
+          assert worker.done
+      ```
     expected_behavior:
       - "Waits for the condition with a monotonic clock instead of a fixed sleep"
-  - query: "Test the private _parse helper directly."
+  - query: |
+      Test the private _parse helper directly:
+
+      ```python
+      def _parse(text):
+          return [int(part) for part in text.split(",")]
+
+      def total(text):
+          return sum(_parse(text))
+      ```
     expected_behavior:
       - "Asserts on the caller-visible behaviour instead of the private helper"

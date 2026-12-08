@@ -9,7 +9,7 @@ from pathlib import Path
 
 import runner
 
-from orch_state import commands, herdr, relay_guard, start_steps, store
+from orch_state import commands, herdr, overseer, relay_guard, start_steps, store
 
 INPUT_MAX = 1_000_000
 BLOCKED_TTL_MS = 600_000
@@ -116,16 +116,20 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
     root = store.find(cwd, environ)
     if root is None:
         return
+    moment = clock()
     changes: dict[str, object] = {
         "state": state,
-        "state_at": store.stamp(clock),
+        "state_at": store.stamp(lambda: moment),
         "project": store.project(cwd),
+        "cwd": str(cwd),
+        "transcript": event.get("transcript_path") or None,
         **commands.process_fields(os.getppid()),
     }
     if event.get("hook_event_name") in REQUEST_EVENTS:
         changes["request_at"] = changes["state_at"]
     title = event.get("session_title")
-    current = store.read(store.session_path(root, session)).get("name")
+    existing = store.read(store.session_path(root, session))
+    current = existing.get("name")
     if isinstance(title, str) and title.strip():
         named = store.clean(title, 40)
     elif not current:
@@ -134,16 +138,27 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         named = None
     starting = event.get("hook_event_name") == "SessionStart"
     if starting:
-        changes[start_steps.STARTED] = changes["state_at"]
+        if not existing.get(start_steps.STARTED):
+            changes[start_steps.STARTED] = changes["state_at"]
+        changes[start_steps.RESTARTED] = changes["state_at"]
+        source = event.get("source")
+        changes[start_steps.STARTED_BY] = store.clean(source, 20) if isinstance(source, str) else ""
     keeps_reserved = relay_guard.reserved(current)
     claims = relay_guard.reserved(named)
     if claims and starting and not keeps_reserved:
         claims_ok = not relay_guard.second_refused(root, session, clock)
     else:
         claims_ok = not claims
-    if named and not keeps_reserved and claims_ok:
+    if (
+        named
+        and not keeps_reserved
+        and claims_ok
+        and overseer.canonical(named) != overseer.OVERSEER
+    ):
         changes["name"] = named
-    store.save(root, session, changes, clock)
+    saved = store.save(root, session, changes, clock)
+    if starting and relay_guard.reserved(saved.get("name")):
+        start_steps.log_start(root, session, moment)
 
 
 def remind(event: dict[str, object], environ: dict[str, str]) -> None:
