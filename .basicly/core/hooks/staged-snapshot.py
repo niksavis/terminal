@@ -13,6 +13,13 @@ if os.name == "nt":
 
 LINKED = (".venv", "node_modules", "build/lefthook")
 USAGE = ".basicly/usage"
+HOOK_KIT = ".basicly/core/hooks"
+MANAGED_HOOK_CONFIG = ".basicly/lefthook.yml"
+LEFTHOOK_CONFIGS = tuple(
+    f"{stem}.{suffix}"
+    for stem in ("lefthook", ".lefthook", ".config/lefthook")
+    for suffix in ("yml", "yaml", "json", "jsonc", "toml")
+)
 
 
 @dataclass(frozen=True)
@@ -105,6 +112,11 @@ def seed_index(root: Path, index: Path, temporary_index: Path, commit: str | Non
     git(root, "read-tree", commit, env={**os.environ, "GIT_INDEX_FILE": str(temporary_index)})
 
 
+def unstaged_hook_config(root: Path, snapshot: Path) -> list[str]:
+    present = [name for name in (*LEFTHOOK_CONFIGS, MANAGED_HOOK_CONFIG) if (root / name).is_file()]
+    return [name for name in present if not (snapshot / name).is_file()]
+
+
 def prepare(root: Path, directory: Path, commit: str | None = None) -> Snapshot:
     index = index_path(root)
     before = digest(index)
@@ -140,20 +152,13 @@ def prepare(root: Path, directory: Path, commit: str | None = None) -> Snapshot:
         data=b"\0".join(paths) + b"\0",
     )
     normalize_checkout(root, paths, env, original_tree)
+    if commit is None and (missing := unstaged_hook_config(root, snapshot)):
+        raise ValueError(
+            f"the commit lacks the hook configuration {', '.join(missing)}, so no hook can "
+            f"judge it; stage the hook files with: git add {' '.join(missing)} {HOOK_KIT}, "
+            "then commit again"
+        )
     (snapshot / ".git").write_text(f"gitdir: {common}\n", encoding="utf-8")
-    untracked = (
-        [] if commit else git(root, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0")
-    )
-    for name in untracked:
-        if not name:
-            continue
-        relative = Path(os.fsdecode(name))
-        if relative.name.startswith(".env"):
-            continue
-        source = root / relative
-        destination = snapshot / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, destination, follow_symlinks=False)
     for name in LINKED:
         source = root / name
         if source.is_dir() and not (snapshot / name).exists():

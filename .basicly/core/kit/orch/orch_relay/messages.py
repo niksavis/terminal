@@ -134,7 +134,7 @@ class Writer:
         ])
         return self._record_and_send(act.record, text)
 
-    def approve(self, act: Action, words: str, diff: bool = False) -> str:
+    def approve(self, act: Action, words: str, diff: bool = False, board_task: str = "") -> str:
         given = {
             "item": act.item,
             "record": act.record,
@@ -156,11 +156,19 @@ class Writer:
             given["project-record"] = act.project_record
         fields.no_placeholder({k: v for k, v in given.items() if k != "words"}, "orch approve")
         parsed = fields.risks(act.risks, act.action, "orch approve")
+        task = board_task.strip()
+        if not once and not task.isdigit():
+            raise RefusedError(
+                f"orch approve refuses {act.item!r} without --board-task ID: every item that "
+                "waits for the person is a board task for the person; assign it with "
+                "task_assign and give its id"
+            )
         now = stamp(self.clock)
         text = "\n".join([
             f"[approval {now}] The person's approval, relayed by the orchestrator.",
             *([self.session] if self.session else []),
             f'The person\'s words at {now}: "{words}"',
+            *([f"Board task: {task}"] if task else []),
             *_action_lines(act, parsed),
             UNTIL_LANDED
             if diff

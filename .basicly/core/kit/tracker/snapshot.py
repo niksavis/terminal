@@ -542,6 +542,22 @@ def _stored_id(line: bytes) -> str | None:
     return ident if isinstance(ident, str) else None
 
 
+def repair(directory: Path, copies: Sequence[Any]) -> str:
+    if len({(one.record, one.kind, json.dumps(one.payload, sort_keys=True)) for one in copies}) > 1:
+        return ""
+    record = copies[0].record
+    return f"; next: `basicly-tracker resolve {directory.as_posix()} {record}`"
+
+
+def _differing(directory: Path, ident: str, lines: Sequence[bytes]) -> Exception:
+    told = f"{ident} has different stored content"
+    try:
+        copies = [events.from_json(line.decode("utf-8")) for line in lines]
+    except ValueError, events.LedgerError:
+        return events.LedgerError(told)
+    return events.LedgerError(told + repair(directory, copies))
+
+
 def _stored_lines(directory: Path) -> tuple[dict[str, bytes], dict[Path, bytes], int]:
     known: dict[str, bytes] = {}
     rewritten: dict[Path, bytes] = {}
@@ -553,7 +569,7 @@ def _stored_lines(directory: Path) -> tuple[dict[str, bytes], dict[Path, bytes],
             ident = _stored_id(line)
             if ident is not None and ident in known:
                 if known[ident] != line:
-                    raise events.LedgerError(f"{ident} has different stored content")
+                    raise _differing(directory, ident, (known[ident], line))
                 duplicates += 1
                 continue
             if ident is not None:
@@ -608,7 +624,7 @@ def compact(
                 ident = _stored_id(line)
                 if ident is not None and ident in known:
                     if known[ident] != line:
-                        raise events.LedgerError(f"{ident} has different stored content")
+                        raise _differing(ledger, ident, (known[ident], line))
                     duplicates += 1
                     continue
                 if ident is not None:

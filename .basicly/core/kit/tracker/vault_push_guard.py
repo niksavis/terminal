@@ -219,9 +219,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--origin-root", type=Path, required=True)
     parser.add_argument("--expected-remote", required=True)
+    parser.add_argument("--owned", action="store_true")
     parser.add_argument("remote_name")
     parser.add_argument("remote_location")
     args = parser.parse_args(argv)
+    if args.owned:
+        git_runner.own_bare(args.repository)
     try:
         expected = remote_location(args.expected_remote, args.origin_root)
         if remote_location(args.remote_location, args.origin_root) != expected:

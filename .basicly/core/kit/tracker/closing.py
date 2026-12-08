@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -25,39 +24,33 @@ def _load(file_name: str, module_name: str) -> Any:
 
 
 events = _load("events.py", "basicly_tracker_kit_events")
-landing = _load("landing_evidence.py", "basicly_tracker_kit_landing_evidence")
+git_runner = _load("git_runner.py", "basicly_tracker_kit_git_runner")
 evidence_checks = _load("evidence_checks.py", "basicly_tracker_kit_evidence_checks")
 
 FOLLOWUP_FIELD = "followup_of"
 SUPERSEDED_FIELD = "superseded_by"
-EDGE = "discovered-from"
-LANDED_USAGE = "close --landed COMMIT --tests JSON closes one record; give both"
 
 
 @dataclass(frozen=True)
 class Ending:
     reason: str = ""
     resolution: str = "completed"
-    landed: str = ""
-    tests: str = ""
     superseded_by: str = ""
 
 
-def _root() -> Path:
-    return Path(landing._git(["rev-parse", "--show-toplevel"], Path.cwd()).strip())
+class SupersededError(ValueError):
+    pass
 
 
-def evidence(state: Any, landed: str, tests: str) -> str:
+def _git(args: list[str], cwd: Path) -> str:
     try:
-        mapped = json.loads(tests)
-    except ValueError:
-        raise landing.LandingEvidenceError("--tests must be a JSON object") from None
-    if not isinstance(mapped, dict):
-        raise landing.LandingEvidenceError("--tests must map each criterion to a path or null")
-    criteria = evidence_checks.criteria(state.fields)
-    artifact = state.artifacts.get(landing.ARTIFACT)
-    found = landing.gather(_root(), landed, artifact, mapped, criteria)
-    return json.dumps(found, sort_keys=True)
+        return git_runner.run(args, cwd)
+    except git_runner.GitRunnerError as exc:
+        raise SupersededError(f"git {args[0]} refused: {exc}") from None
+
+
+def _root() -> Path:
+    return Path(_git(["rev-parse", "--show-toplevel"], Path.cwd()).strip())
 
 
 def superseded(states: Mapping[str, Any], target: str) -> str:
@@ -65,9 +58,9 @@ def superseded(states: Mapping[str, Any], target: str) -> str:
     if held is not None and not held.tombstoned:
         return target
     try:
-        landing._git(["rev-parse", "-q", "--verify", f"refs/tags/{target}"], _root())
-    except landing.LandingEvidenceError:
-        raise landing.LandingEvidenceError(
+        _git(["rev-parse", "-q", "--verify", f"refs/tags/{target}"], _root())
+    except SupersededError:
+        raise SupersededError(
             f"--superseded-by {target!r} names no record and no tag; name the record or the "
             "release tag that replaced it"
         ) from None
@@ -102,50 +95,9 @@ def open_followups(
 
 
 def run(args: Any, context: Any, commands: Any) -> list:
-    landed = getattr(args, "landed", None)
-    if landed is not None and (not getattr(args, "tests", None) or len(args.record) != 1):
-        raise landing.LandingEvidenceError(LANDED_USAGE)
     ending = Ending(
         reason=args.reason,
         resolution=args.resolution,
-        landed=landed or "",
-        tests=getattr(args, "tests", None) or "",
         superseded_by=getattr(args, "superseded_by", "") or "",
     )
-    appended = commands.close_with(args.directory, args.record, ending=ending, context=context)
-    if landed is None:
-        return appended
-    record = args.record[0]
-    value = next(
-        (
-            event.payload.get("value")
-            for event in appended
-            if event.kind == events.KIND_FIELD and event.payload.get("name") == landing.FIELD
-        ),
-        {},
-    )
-    for criterion in landing.untested(value):
-        appended += _followup(args.directory, record, criterion, context, commands)
-    return appended
-
-
-def _followup(directory: Any, record: str, criterion: str, context: Any, commands: Any) -> list:
-    fields = {
-        "title": f"Prove a criterion of {record} by a test or a recorded run"[:200],
-        "issue_type": "task",
-        "priority": 3,
-        FOLLOWUP_FIELD: record,
-        "description": (
-            f"## Context\n\n{record} closed by landing evidence, but no test in the landed "
-            f"commit checks this criterion: {criterion}\n\nProve it with a test, or with a "
-            "read-only run recorded through review --evidence and confirm --evidence."
-        ),
-        "acceptance_criteria": f"A test or a recorded run checks: {criterion}",
-    }
-    prefix = record.split("-", 1)[0]
-    made = commands.create_root(directory, fields, prefix=prefix, context=context)
-    new = made[0].record
-    return [
-        *made,
-        *commands.add_dependency(directory, new, record, edge_type=EDGE, context=context),
-    ]
+    return commands.close_with(args.directory, args.record, ending=ending, context=context)

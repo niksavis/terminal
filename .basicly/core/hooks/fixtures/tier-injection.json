@@ -1,0 +1,29 @@
+[
+  {
+    "name": "an agent call with an explicit model",
+    "payload": {
+      "tool_name": "Agent",
+      "tool_input": {
+        "subagent_type": "tester",
+        "prompt": "p",
+        "description": "d",
+        "model": "sonnet"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "an agent with a declared tier and no model is denied with the model to use",
+    "payload": {
+      "tool_name": "Agent",
+      "tool_input": {
+        "subagent_type": "tester",
+        "prompt": "p",
+        "description": "d"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

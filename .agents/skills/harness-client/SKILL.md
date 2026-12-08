@@ -77,7 +77,3 @@ basicly loop supervise <root-issue>
 ```
 
 Do not delete the lock file by hand, because another contender can be in the middle of a takeover.
-
-## Wall display
-
-To show the board on a shared screen with `basicly board serve`, read [wall display](references/wall-display.md). Use `--no-actions` for a screen that anyone in the room can touch.

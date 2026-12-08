@@ -1,6 +1,6 @@
 # Report format
 
-Each agent's reply ends with one json block. Save each reply as `DIR/LENS.md`, then run the script.
+Each agent's reply ends with one json block. Save each reply as `DIR/LENS.md` with `scripts/collect.py`, then run the script.
 
 | Field | Used by | Meaning |
 | --- | --- | --- |

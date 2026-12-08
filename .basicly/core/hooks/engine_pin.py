@@ -70,16 +70,34 @@ def module_version() -> str | None:
         return None
 
 
+def _release(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def is_newer(have: str | None, want: str) -> bool:
+    return have is not None and _release(have) > _release(want)
+
+
 def skew_message(found: str, have: str | None, want: str) -> str:
     shown = have or "an unknown version"
+    if have is None:
+        remedy = f"Check it: {found} --version"
+    elif is_newer(have, want):
+        remedy = "Upgrade this repository: basicly install"
+    else:
+        remedy = f"Upgrade it: uv tool install --force --python '>=3.14' {wheel(want)}"
     return (
         f"basicly on PATH ({found}) is {shown}, but this repository is installed at {want}. "
-        f"Upgrade it: uv tool install --force --python '>=3.14' {wheel(want)}"
+        f"{remedy}"
     )
 
 
 def engine_command(
-    args: list[str], repo_root: Path | None = None, *, uvx_fallback: bool = True
+    args: list[str],
+    repo_root: Path | None = None,
+    *,
+    uvx_fallback: bool = True,
+    allow_newer: bool = False,
 ) -> list[str] | None:
     want = pinned_version(repo_root)
     found = shutil.which("basicly")
@@ -89,6 +107,8 @@ def engine_command(
     module = module_version()
     if module is not None and (want is None or module == want):
         return [sys.executable, "-m", "basicly.cli", *args]
+    if found and want and allow_newer and is_newer(have, want):
+        return [found, *args]
     uvx = shutil.which("uvx") if uvx_fallback else None
     if want and uvx:
         if found:

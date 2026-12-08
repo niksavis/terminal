@@ -7,6 +7,8 @@
 - Dry run
 - What the cut does
 - Publication
+- Record checks before the cut
+- Pushes
 
 ### 2. Write the notes
 
@@ -66,4 +68,18 @@ After the release workflow is green, report each record of the release:
 basicly usage release vX.Y.Z
 ```
 
-It prints each record's landing stages and tokens, and the release window from the first landing to the tag. `unknown` means that no source recorded the value. Report it as unknown, never as zero.
+It prints each record's dispatch time and tokens, and the release window from the previous tag to the tag. `unknown` means that no source recorded the value. Report it as unknown, never as zero.
+
+## Record checks before the cut
+
+CI reads no tracker record (the Quality Gate rule), so run the record checks alone before the cut:
+
+```sh
+uv run basicly release-checks
+```
+
+It runs each `local_only` record check alone and prints its time. It runs the live-ledger tests only when one of their inputs changed since the last release tag, and prints whether they ran or were skipped. When the repository has `.scripts/tutorial_walk.py`, it builds the wheel and runs the tutorial walk on it, so a stale tutorial fails before the tag and not in the tag workflow. It runs no full suite. A waiver marker added to a source file outside those inputs does not count as a change, so name such a commit in the release record and run the live-ledger tests for it.
+
+## Pushes
+
+The command never pushes. Deliver the release commit by pull request, then push its tag after the merge, under the publication rule of the skill.

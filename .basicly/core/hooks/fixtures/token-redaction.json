@@ -1,0 +1,34 @@
+[
+  {
+    "name": "output with no token",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo hi"
+      },
+      "tool_response": {
+        "stdout": "hi\n",
+        "stderr": "",
+        "interrupted": false
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "output with a short token-like word",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo ghp_short"
+      },
+      "tool_response": {
+        "stdout": "ghp_short\n",
+        "stderr": "",
+        "interrupted": false
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

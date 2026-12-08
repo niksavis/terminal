@@ -31,6 +31,7 @@ vault_shapes = _load("vault_shapes.py", "basicly_tracker_kit_vault_shapes")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
+vault_orch = _load("vault_orch.py", "basicly_tracker_kit_vault_orch")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
 vault_repair = _load("vault_repair.py", "basicly_tracker_kit_vault_repair")
 vault_hooks = _load("vault_hooks.py", "basicly_tracker_kit_vault_hooks")
@@ -60,6 +61,7 @@ READS = frozenset({
     "show",
     "blocked",
     "stats",
+    "flow",
     "board",
     "refine",
     "refine-sheet",
@@ -122,6 +124,26 @@ def _fetch_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
     return {**fetched, "shared": vault_hooks.due_share(clone, state, clock)}
 
 
+def _sync_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
+    clone = _clone(args)
+    plan = vault_share.Plan(clock, urgent=args.urgent, deadline_s=args.deadline)
+    try:
+        shared = vault_share.share(clone, _state(args), plan=plan)
+    except vault_share.DeadlineError as exc:
+        left = len(vault_share.prune(clone))
+        raise vault_share.DeadlineError(f"{exc}; {left} events stay queued") from None
+    if "head" in shared:
+        return shared
+    timeout = args.deadline if args.urgent else vault_clone.git_runner.DEFAULT_TIMEOUT
+    fetched = vault_clone.fetch(clone, clock=clock, timeout=timeout)
+    if not fetched.get("fetched"):
+        raise vault_share.ShareError(
+            f"sync could not fetch the vault head; {shared.get('pending', 0)} events stay queued; "
+            f"this view is {fetched.get('age_s')} s old; run sync again"
+        )
+    return {**shared, "head": fetched["head"], "fetched": True}
+
+
 def _queue_comment(args: argparse.Namespace, context: Any) -> dict[str, object]:
     clock = context.clock
     vault_queue.checked([vault_queue.comment(args.record, args.text)])
@@ -171,48 +193,11 @@ def _repository_root(start: Path) -> Path | None:
     return next((p for p in (start, *start.parents) if (p / ".git").exists()), None)
 
 
-def _attach_source(args: argparse.Namespace, url: str) -> Path | None:
-    if not args.prefix:
-        return None
-    root = _repository_root(Path.cwd())
-    if args.prefix:
-        vault_config.text(url, args.prefix)
-        if root is None:
-            raise ValueError(
-                "vault-init --prefix needs a Git checkout; run it from the base project"
-            )
-        layout = _load("git_layout.py", "basicly_tracker_kit_git_layout")
-        metadata = layout.git_dir(root)
-        if metadata is None or not (metadata / "HEAD").is_file():
-            raise ValueError("vault-init --prefix needs a valid Git checkout")
-        if (metadata / "commondir").is_file():
-            raise ValueError("vault-init --prefix must run from the base checkout, not a worktree")
-        try:
-            actual = vault_clone.git_runner.run(["rev-parse", "--show-toplevel"], root).strip()
-        except vault_clone.git_runner.GitRunnerError:
-            raise ValueError("vault-init --prefix needs a valid Git checkout") from None
-        if Path(actual).resolve() != root.resolve():
-            raise ValueError("vault-init --prefix must run in its own base Git checkout")
-    ledger = root / ledger_freeze.LEDGER if root is not None and args.prefix else None
-    if ledger is not None:
-        ledger_freeze.source_path(ledger)
-        if vault_config.load(root) is not None:
-            raise ValueError(
-                "the project already names a vault; use status instead of vault-init --prefix"
-            )
-        if ledger.with_name(ledger_freeze.ARCHIVE).exists():
-            raise ValueError(
-                "a ledger archive already exists; finish its interrupted migration first"
-            )
-    if ledger is not None and ledger_freeze.fingerprint(ledger):
-        raise ValueError(
-            "the local ledger holds history or a template; initialize the vault without "
-            "--prefix, then use migrate --to-vault and migrate --to-vault --freeze"
-        )
-    return ledger
+def _joiner() -> Any:
+    return _load("vault_join.py", "basicly_tracker_kit_vault_join")
 
 
-def _init_vault(args: argparse.Namespace, _clock: Clock) -> dict[str, object]:
+def _init_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
     url = _asked(args)
     if not url:
         return {
@@ -225,8 +210,11 @@ def _init_vault(args: argparse.Namespace, _clock: Clock) -> dict[str, object]:
     named, refused = vault_init.prefix_for(url, args.prefix, args.yes, root, guards)
     if refused:
         return refused
-    ledger = _attach_source(args, url)
+    ledger = _joiner().source(root, args.prefix or "", url)
     shown = vault_init.init(url, confirmed=args.yes, prefix=named)
+    if named and shown.get("exit") == vault_init.REFUSED:
+        clone = vault_clone.locate(_state(args), url)
+        return _joiner().attach(ledger, clone, named, confirmed=args.yes, clock=clock)
     if shown.get("pushed") and ledger is not None:
         try:
             ledger_freeze.freeze(ledger, url, args.prefix, {})
@@ -241,44 +229,33 @@ def _init_vault(args: argparse.Namespace, _clock: Clock) -> dict[str, object]:
     return shown
 
 
-def _orch_note(**fields: object) -> None:
-    _orch_kit("note", **fields)
+def _queued_comment(args: argparse.Namespace, context: Any) -> Callable[[str, str], None]:
+    def comment(record: str, text: str) -> None:
+        note = argparse.Namespace(record=record, text=text, vault=args.vault, state=args.state)
+        try:
+            _queue_comment(note, context)
+        except (vault_write.events.LedgerError, vault_claim.git_runner.GitRunnerError) as exc:
+            raise ValueError(str(exc)) from None
+
+    return comment
 
 
-def _orch_pace(record: str, moment: str) -> None:
-    _orch_kit("pace", record=record, moment=moment)
-
-
-def _orch_kit(name: str, **fields: object) -> None:
-    source = _HERE.parent / "orch" / "orch_state" / "note.py"
-    if not source.is_file():
-        return
-    spec = importlib.util.spec_from_file_location("basicly_orch_note", source)
-    if spec is None or spec.loader is None:
-        return
-    module = sys.modules.get("basicly_orch_note") or importlib.util.module_from_spec(spec)
-    try:
-        if "basicly_orch_note" not in sys.modules:
-            spec.loader.exec_module(module)
-            sys.modules["basicly_orch_note"] = module
-        getattr(module, name)(Path.cwd(), os.environ, **fields)
-    except OSError, ValueError, ImportError:
-        return
-
-
-def _claim_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
+def _claim_vault(args: argparse.Namespace, context: Any) -> dict[str, object]:
     ask = vault_claim.Ask(
         _clone(args),
         _state(args),
         args.record,
         vault_write.session_of(os.environ, args.session),
-        clock,
+        context.clock,
         name=vault_write.holders.chosen_holder(Path.cwd(), os.environ),
     )
     shown = vault_claim.claim(ask, deadline=args.deadline)
     if shown.get("exit") == vault_claim.LANDED:
-        _orch_note(item=args.record, last=f"claimed {args.record}")
-        _orch_pace(args.record, "start")
+        timing = vault_orch.after_claim(args.record, _queued_comment(args, context), os.environ)
+        shown.setdefault("timing", {}).update(timing)
+        _load("holder_writes.py", "basicly_tracker_kit_holder_writes").noted(
+            args.record, vault_write.writing_session(os.environ), os.environ
+        )
     if shown.get("exit") == vault_claim.UNREACHABLE and vault_init.no_genesis(args.vault):
         return {
             "exit": vault_init.NO_GENESIS,
@@ -316,6 +293,11 @@ def harness_config(root: Path) -> Any:
     base = config.path.parent if config is not None else Path(root)
     archive = ledger_freeze.check_source(base / ledger_freeze.LEDGER)
     if config is not None and archive is None:
+        if _joiner().wanted(base / ledger_freeze.LEDGER) is not None:
+            raise vault_config.ConfigError(
+                f"{vault_config.CONFIG_PATH} names a vault, and this project is not connected "
+                "to it yet; run basicly install, or the installer of the tracker kit"
+            )
         raise vault_config.ConfigError(
             f"the configured vault lacks its frozen {ledger_freeze.LEDGER.as_posix()} file "
             "and preserved archive; "
@@ -354,7 +336,7 @@ def presented(ledger: Path, clock: Clock, *, all_projects: bool, asked: str) -> 
     clone = vault_clone.locate(_state_root(), config.vault)
     template = Path(ledger) if Path(ledger).is_dir() else None
     want = vault_view.Want(config.prefix, all_projects, template)
-    return vault_write.vault_pending.present(clone, want, clock=clock), clone
+    return vault_write.vault_pending.present(clone, want, clock=clock, wait=False), clone
 
 
 def view_of(args: argparse.Namespace, clock: Clock) -> Path:
@@ -374,6 +356,7 @@ def shown(ledger: Path, records: list, clock: Clock) -> list:
     return vault_write.vault_pending.annotate(folder, vault_view.show(folder, clone, records))
 
 
+WRITE_CONTEXT = frozenset({"comment-vault", "claim-vault"})
 HANDLERS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
     "init-vault": _init_vault,
     "protect-vault": lambda a, _c: vault_push_hooks.install(Path(a.repository)),
@@ -387,9 +370,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
     "reclone-vault": lambda a, c: vault_repair.reclone(_clone(a), clock=c),
     "claim-vault": _claim_vault,
     "unassign-vault": _unassign_vault,
-    "sync-vault": lambda a, c: vault_share.share(
-        _clone(a), _state(a), plan=vault_share.Plan(c, urgent=a.urgent, deadline_s=a.deadline)
-    ),
+    "sync-vault": _sync_vault,
     "commit-msg-vault": lambda a, c: vault_commit_hook.check(
         vault_commit_hook.Commit(
             _clone(a),

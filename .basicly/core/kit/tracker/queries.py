@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -30,6 +31,7 @@ holders = _load("holders.py", "basicly_tracker_kit_holders")
 templates = _load("templates.py", "basicly_tracker_kit_templates")
 values = _load("values.py", "basicly_tracker_kit_values")
 vault_pending = _load("vault_pending.py", "basicly_tracker_kit_vault_pending")
+ready_store = _load("ready_store.py", "basicly_tracker_kit_ready_store")
 events = differential.events
 
 
@@ -66,7 +68,6 @@ def query_records(
         values.require_status(each)
     records = folded(directory)
     views, _ = views_and_children(directory)
-    needle = query.casefold()
     matched = [
         {
             **(_summary(records[key]) if summary else snapshot.record_to_dict(records[key])),
@@ -75,7 +76,7 @@ def query_records(
         for key in sorted(records)
         if not records[key].tombstoned
         and (wanted is None or records[key].status in wanted)
-        and (not needle or needle in _search_text(records[key]))
+        and matches(records[key], query)
     ]
     return vault_pending.annotate(directory, matched if limit is None else matched[:limit])
 
@@ -104,10 +105,20 @@ def ready_for_delivery(directory: Path | str, limit: int | None = None) -> list[
     return ordered if limit is None else ordered[:limit]
 
 
+def matches(state: Any, query: str) -> bool:
+    phrase = query.casefold().strip()
+    if not phrase:
+        return True
+    text = _search_text(state)
+    return phrase in text or all(
+        re.search(rf"(?<![^\W_])v?{re.escape(word)}", text) for word in phrase.split()
+    )
+
+
 def _search_text(state: Any) -> str:
-    return json.dumps(
-        [state.record, state.status, *state.fields.values(), *state.comments],
-        ensure_ascii=False,
+    held = [state.record, state.status, *state.fields.values(), *state.comments]
+    return "\n".join(
+        each if isinstance(each, str) else json.dumps(each, ensure_ascii=False) for each in held
     ).casefold()
 
 
@@ -155,6 +166,13 @@ def views_and_children(directory: Path | str) -> tuple:
 def ready(directory: Path | str, limit: int | None = None, mine: str = "") -> dict[str, object]:
 
     ledger = ledger_dir(directory)
+    return ready_store.stored(
+        ledger, vault_pending.KEY_NAME, [limit, mine], lambda: computed_ready(ledger, limit, mine)
+    )
+
+
+def computed_ready(ledger: Path, limit: int | None, mine: str) -> dict[str, object]:
+
     order = scheduler.ranking(ledger, limit=None if mine else limit)
     states = events.fold(events.read_events(ledger)[0]).records
     stale_days = templates.load(ledger).stale_days
@@ -199,12 +217,12 @@ def blocked(directory: Path | str) -> dict[str, object]:
             "status": view.status,
             "blocked_by": _open_blockers(view, views, vocabulary),
             "children": differential.open_children(record, views, children, vocabulary),
-            **(_elsewhere(record, found) if adrift else {}),
+            **(_elsewhere(directory, record, found) if adrift else {}),
         })
     return vault_pending.annotate(directory, {"count": len(rows), "records": rows})
 
 
-def _elsewhere(record: str, found: Any) -> dict[str, object]:
+def _elsewhere(directory: Path | str, record: str, found: Any) -> dict[str, object]:
     since = ""
     for event in found:
         if event.record == record and event.kind == "status":
@@ -213,7 +231,7 @@ def _elsewhere(record: str, found: Any) -> dict[str, object]:
     return {
         "in_progress_elsewhere": {
             "since": since,
-            "adopt": f"claim {record}",
+            "adopt": f"claim {vault_pending.typed_ledger(directory)} {record}",
         }
     }
 

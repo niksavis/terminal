@@ -10,7 +10,7 @@ instructions: |
 
   Run fresh agents on one artifact, one lens each. Merge only what they prove. `council` and `hill-climb` reuse these steps by name.
 
-  The script is `${CLAUDE_SKILL_DIR}/scripts/swarm.py`, in the folder of this SKILL.md. `DIR` is a new folder per run in the session scratchpad, such as `swarm-merge-review-1`.
+  The script is `${CLAUDE_SKILL_DIR}/scripts/swarm.py`, in the folder of this SKILL.md. `DIR` is a new folder per run in the session scratchpad, such as `swarm-merge-review-1`. Keep the artifact under review outside `DIR`: `check` refuses every `.md` file in it that `--lenses` does not name.
 
   **Teardown mode** is for "tear down", "rip apart" or "find everything wrong". It runs steps 1 to 7, then Answer and Fix.
 
@@ -19,7 +19,13 @@ instructions: |
   1. **Frame.** Name the artifact, the question and 3 to 6 lenses that do not overlap, with rubrics from [lenses](references/lenses.md). In teardown mode the question is "what is wrong with this artifact?" and the lenses are the preset for its type. When the user names fewer than 3, add the closest lenses and say which. For one claim, propose `falsify-first` by a fresh agent that did not make the claim; run the swarm if the user still asks.
   2. **Brief.** Fill [the brief](assets/brief.md) once per lens: its rubric, a reading list of at most 6 items, a word cap of 400 unless the user sets one. Pass the artifact, not your conclusion, so each agent judges it blind.
   3. **Launch.** Start all agents in one message so they run in parallel, with the agent that [lenses](references/lenses.md) names for each lens. A named agent runs on the tier of its definition. For a general-purpose agent, pass `model`, because the tier hook denies that call without it: the `alias` that `python3 .basicly/core/kit/tier/tier_resolver.py --host claude --tier medium` prints, or the one for `high` when the lens needs more judgement. For a start without an explicit model, follow the model selection order in `tier-injection`. Do not start a reviewer on `maximum`, because that tier advises or orchestrates and is not a worker. Use lower effort for a mechanical lens.
-  4. **Collect.** Save each reply as `DIR/LENS.md`. Wait for each agent's completion notice. An agent that fails or stops without a reply has not returned, and its reply stays unwritten.
+  4. **Collect.** Wait for each agent's completion notice, then save its reply as `DIR/LENS.md` from the output file that the notice names:
+
+     ```sh
+     python3 -B ${CLAUDE_SKILL_DIR}/scripts/collect.py --lens LENS --dir DIR --output FILE
+     ```
+
+     It writes the agent's last reply text. Pass `--replace` for the one rerun of a lens. An agent that fails or stops without a reply has not returned, and its reply stays unwritten.
   5. **Check.** Run:
 
      ```sh

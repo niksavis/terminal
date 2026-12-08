@@ -12,10 +12,10 @@ DEFAULT_STATUS = "open"
 DIRECTORY_HELP = "the ledger directory"
 SESSION_HELP = (
     "the tracker session for a vault claim "
-    "(default: BASICLY_TRACKER_SESSION, else ORCH_SESSION_ID or CLAUDE_CODE_SESSION_ID)"
+    "(default: BASICLY_TRACKER_SESSION, "
+    "else the session id of orch, Codex, Copilot or Claude Code)"
 )
 
-IMPORT_FORMATS = ("beads", "beans")
 
 _REPOSITORY = "basicly_tracker_kit_repository_arguments"
 
@@ -60,7 +60,9 @@ def _listing_filters(parser: Any) -> None:
         "--status", action="append", default=None, help="only records at this status; repeat it"
     )
     parser.add_argument("--limit", type=int, default=None, help="at most this many records")
-    parser.add_argument("--query", default="", help="search current fields and comment history")
+    parser.add_argument(
+        "--query", default="", help="find records that hold every word, in any order"
+    )
     parser.add_argument(
         "--summary", action="store_true", help="omit prose and history; fetch detail with show"
     )
@@ -174,32 +176,6 @@ def parser(extend: Callable[[Any], None] | None = None) -> argparse.ArgumentPars
 
     _repository_arguments().add_parsers(sub)
 
-    bring = sub.add_parser("import", help="import a foreign tracker's backlog into this ledger")
-    bring.add_argument("directory", help=DIRECTORY_HELP)
-    bring.add_argument(
-        "export",
-        help="the beads export file, one JSON record per line; with --from beans, "
-        "the repository root or its .beans folder",
-    )
-    bring.add_argument(
-        "--from",
-        dest="source_format",
-        choices=IMPORT_FORMATS,
-        default=IMPORT_FORMATS[0],
-        help="the tracker that wrote the export",
-    )
-    bring.add_argument(
-        "--source",
-        default="",
-        help="the name recorded as the provenance of every imported record; "
-        "defaults to the export's file or folder name",
-    )
-    bring.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="report what the same plan would write, and write nothing",
-    )
-
     shape = sub.add_parser("scaffold", help="print what a record of one type must carry")
     shape.add_argument("directory", help=DIRECTORY_HELP)
     shape.add_argument("--type", default="", help="the record type, as its issue_type field")
@@ -225,6 +201,11 @@ def _add_query_parsers(sub: Any) -> None:
             view.add_argument("--limit", type=int, default=None, help="at most this many")
             view.add_argument("--mine", action="store_true", help="only records you hold")
             all_projects_argument(view)
+    flow = sub.add_parser(
+        "flow", help="per day: items delivered, median lead time, and the oldest waiting item"
+    )
+    flow.add_argument("directory", help=DIRECTORY_HELP)
+    flow.add_argument("--days", type=int, default=7, help="the UTC days to print, today last")
 
 
 def _add_write_parsers(sub: Any) -> None:
@@ -256,8 +237,6 @@ def _add_write_parsers(sub: Any) -> None:
     closing.add_argument("record", nargs="+", help="the record ids to close")
     closing.add_argument("--reason", default="", help="why, recorded as a field")
     closing.add_argument("--resolution", choices=("completed", "cancelled"), default="completed")
-    closing.add_argument("--landed", metavar="COMMIT", help="the merge commit the landing proved")
-    closing.add_argument("--tests", help="JSON map of each criterion to its test file or null")
     closing.add_argument("--superseded-by", default="", help="the record or tag that replaced it")
 
     _add_process_parsers(sub)

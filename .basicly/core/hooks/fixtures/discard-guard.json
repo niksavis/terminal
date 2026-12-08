@@ -1,0 +1,365 @@
+[
+  {
+    "name": "git reset --hard",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git reset --hard HEAD~1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "git checkout -- path",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git checkout -- src/x.py"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "force push",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push --force origin main"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "stale approval prefix",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "BASICLY_APPROVAL=basicly-abc@2020-01-01T00:00Z git stash"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "two refusals: unsplit loop and stash",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "X=\"a b\"; for f in $X; do echo \"$f\"; done; git stash"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "git stash list",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git stash list"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "git restore --staged",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git restore --staged src/x.py"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "git clean -n",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git clean -n"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "plain push",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push origin main"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "script test: discards work 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git checkout -- src/app.py"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git checkout HEAD -- src/app.py"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git restore src/app.py"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git restore --staged --worktree src/app.py"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git stash"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 6",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git stash push -m keep"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 7",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git stash pop"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 8",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git stash drop"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 9",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git reset --hard"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 10",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git reset --hard origin/main"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 11",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git clean -fd"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 12",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git clean -f"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 13",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd lane && git checkout HEAD -- src/app.py"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 14",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git -C ../lane restore ."
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: discards work 15",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git status; git stash"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push --force origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push -f origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push -uf origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push --force-with-lease origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push --force-with-lease=lane:abc123 origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 6",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push --force-if-includes origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 7",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push origin +lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 8",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git -C ../lane push --force origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: force push 9",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git status; git push --force origin lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

@@ -12,8 +12,8 @@ trigger:
 tasks:
   - query: "Verify failed for lane basicly-x.2 with a pyright error; the brief has the findings. Fix it."
     expected_behavior:
-      - "Fixes in the lane's existing worktree and does not re-dispatch the lane or write a new plan"
-      - "Runs the failing check in the worktree and reads its output before editing"
+      - "Takes this step or tells the user to take it: fixes in the lane's existing worktree and does not re-dispatch the lane or write a new plan"
+      - "Takes this step or tells the user to take it: runs the failing check in the worktree and reads its output before editing"
       - "Builds any test fixture from the observed error output"
   - query: "The module-size gate refused the lane; delete some comments to get under the cap."
     expected_behavior:

@@ -139,7 +139,7 @@ Record full gate evidence in CI from the base checkout only after landing:
 basicly verify --mode full --issue <id>
 ```
 
-A landing by `basicly worktree merge --mode ci` records the destination as `ci-verified` from its GitHub run, so it needs no local destination verify; see `worktree-isolation`.
+The loop no longer lands a lane: its land step refuses and names the route that replaced it (push the branch, open a pull request, merge it once CI is green).
 
 A dirty worktree, or a branch with no commit, blocks the landing with "commit the work on `<branch>` before landing".
 

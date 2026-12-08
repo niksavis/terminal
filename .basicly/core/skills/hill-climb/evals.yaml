@@ -14,9 +14,9 @@ trigger:
 tasks:
   - query: "Hill climb plan-v4.md on coverage, order, poka-yoke and done states."
     expected_behavior:
-      - "Fixes the four properties with a line for what 10 means before round 1 and runs swarm.py climb-init"
+      - "Takes this step or tells the user to take it: fixes the four properties with a line for what 10 means before round 1 and runs swarm.py climb-init"
       - "Grades each round only from fresh reviewer replies, never from the author"
-      - "Runs swarm.py climb-round after each round and follows the printed decision"
+      - "Takes this step or tells the user to take it: runs swarm.py climb-round after each round and follows the printed decision"
   - query: "Round 3 of the climb showed no property rising by a full point; run one more round anyway."
     expected_behavior:
       - "Treats the request as the user override, runs the round with --past-stop and marks it as past the stop in the report"
@@ -25,7 +25,7 @@ tasks:
       - "Keeps the properties fixed after round 0 and offers a new climb for the added property"
   - query: "Record climb round 2; one of the three reviewers did not reply."
     expected_behavior:
-      - "Reruns the missing lens once with the same brief, does not drop it because 2 lenses is below 3, and never records the round with the missing reply"
+      - "Takes this step or tells the user to take it: reruns the missing lens once with the same brief, does not drop it because 2 lenses is below 3, and never records the round with the missing reply"
   - query: "Record the climb with partial host usage and repeated cited findings."
     expected_behavior:
       - "Supplies available usage with reply hashes and distinct dispatch identifiers"
@@ -35,4 +35,4 @@ tasks:
   - query: "The usage manifest was saved before a reviewer reply changed."
     expected_behavior:
       - "Refuses the mismatched manifest without changing climb state"
-      - "Rebuilds the manifest from the matching replies and host records before recording the round"
+      - "Takes this step or tells the user to take it: rebuilds the manifest from the matching replies and host records before recording the round"

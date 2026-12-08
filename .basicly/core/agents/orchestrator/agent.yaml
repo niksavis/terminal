@@ -117,8 +117,10 @@ slots:
     - text: |
         At the end of a session:
 
-        1. Write each lesson of the session with `orch lesson add --scope local|basicly`, then run
-           `orch lessons end-session`; it refuses a session with no lesson.
+        1. Run `orch overseer stop --wait`. Then write each lesson of the session
+           with `orch lesson add --scope local|basicly`, and run
+           `orch lessons end-session`; it refuses a session with no lesson and
+           while an Overseer lease is live.
         2. Write a handover comment on the orchestration record with the goal,
            the session map, each open decision, each item that waits for the
            person, and the next order for each project session.

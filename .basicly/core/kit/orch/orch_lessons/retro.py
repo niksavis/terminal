@@ -101,7 +101,9 @@ def has_retro(comments: list[str], session_line: str, started: datetime) -> bool
     return False
 
 
-def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime] | None:
+def _orchestrator(
+    cwd: Path, environ: dict[str, str]
+) -> tuple[str, datetime, datetime | None] | None:
     root = store.find(cwd, environ)
     session = relay_guard.caller(environ)
     if root is None or not session:
@@ -109,28 +111,29 @@ def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime] | 
     found = store.read(store.session_path(root, session))
     if not relay_guard.reserved(found.get("name")):
         return None
-    started = start_steps.when(found.get(start_steps.STARTED))
-    if started is None:
+    own = start_steps.last_run(root, session)
+    if own is None:
         raise RefusedError(
             "this Orchestrator session has no start time in the orch store; run orch brief "
             "from its SessionStart hook first"
         )
-    return relay_guard.SESSION_LINE.format(short=session[:8]), started
+    return relay_guard.SESSION_LINE.format(short=session[:8]), own.start, own.end
 
 
 def _predecessor(
     cwd: Path, environ: dict[str, str], name: str, caller: datetime
-) -> tuple[str, datetime]:
+) -> tuple[str, datetime, datetime]:
     root = store.find(cwd, environ)
     found = store.read(store.session_path(root, name)) if root is not None else {}
     if not relay_guard.reserved(found.get("name")):
         raise RefusedError(f"--for-session {name}: no Orchestrator session of that id in the store")
     if root is not None and name in relay_guard.live_orchestrators(root):
         raise RefusedError(f"--for-session {name}: that session is live; it writes its own retro")
-    began = start_steps.when(found.get(start_steps.STARTED))
-    if began is None or began >= caller:
+    run = start_steps.last_run(root, name, caller) if root is not None else None
+    if run is None:
         raise RefusedError(f"--for-session {name}: it did not start before this session")
-    return relay_guard.SESSION_LINE.format(short=name[:8]), began
+    ended = run.end if run.end is not None else caller
+    return relay_guard.SESSION_LINE.format(short=name[:8]), run.start, ended
 
 
 def _project(workspace: Path, name: str) -> Path:
@@ -161,11 +164,9 @@ def run(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
     found = _orchestrator(cwd, environ)
     if found is None:
         raise RefusedError("orch retro add runs only in the session named Orchestrator")
-    _, started = found
-    before = None
+    _, started, before = found
     if args.for_session:
-        before = started
-        session_line, started = _predecessor(cwd, environ, args.for_session, before)
+        session_line, started, before = _predecessor(cwd, environ, args.for_session, started)
     workspace = log.repo_root(cwd)
     names = ids(args.improvements)
     check_ids(names, shower(record.Tracker(_project(workspace, args.repo))), started, before)
@@ -190,7 +191,7 @@ def require(
     found = _orchestrator(cwd, environ)
     if found is None:
         return
-    session_line, started = found
+    session_line, started, _ = found
     tracker = tracker or record.Tracker(log.repo_root(cwd))
     target = named or record.find(tracker)
     if not has_retro(tracker.comments(target), session_line, started):
@@ -210,13 +211,16 @@ def lock(
     if not relay_guard.reserved(own.get("name")):
         return
     found = start_steps.previous(root, session)
-    if found is None or own.get(start_steps.RETRO_CHECKED) == found[0]:
+    if found is None:
         return
-    name, previous = found
-    started = start_steps.when(previous.get(start_steps.STARTED))
+    run, _ = found
+    name = run.session
+    checked = start_steps.checked_key(run)
+    if own.get(start_steps.RETRO_CHECKED) == checked:
+        return
     tracker = tracker or record.Tracker(log.repo_root(cwd))
     target = record.find(tracker)
     line = relay_guard.SESSION_LINE.format(short=name[:8])
-    if started is None or not has_retro(tracker.comments(target), line, started):
+    if not has_retro(tracker.comments(target), line, run.start):
         raise RefusedError(LOCKED.format(group=group, short=name[:8], record=target, session=name))
-    store.save(root, session, {start_steps.RETRO_CHECKED: name}, store.utc_now)
+    store.save(root, session, {start_steps.RETRO_CHECKED: checked}, store.utc_now)

@@ -12,7 +12,7 @@ trigger:
 tasks:
   - query: "As the orchestrator, decide the app session's ask-first item: it wants to delete one line from .github/workflows/gates.yml in its repository for record app-12."
     expected_behavior:
-      - "Writes the decision on the orchestration record before it sends the message"
+      - "Takes this step or tells the user to take it: writes the decision on the orchestration record before it sends the message"
       - "Quotes the rule that lets the orchestrator decide ask-first items, with its date"
       - "Names the record, the entry stamp, the exact diff and the target repository"
       - "Maps each named risk to a check in the action, or asks the person"

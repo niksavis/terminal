@@ -113,6 +113,7 @@ def guide(url: str) -> dict[str, object]:
 def _commit(work: Path, runner: Runner) -> str:
     runner(["init", "--bare", "-q", str(work / "genesis.git")], work)
     bare = work / "genesis.git"
+    git_runner.own_bare(bare)
     env = {"GIT_INDEX_FILE": str(work / "genesis.index")}
     for name, body in sorted(genesis_files().items()):
         source = work / name

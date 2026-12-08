@@ -1,18 +1,3 @@
-## Import from another tracker
-
-```sh
-basicly tracker import .beads/issues.jsonl --from beads --dry-run   # writes nothing
-basicly tracker import .beads/issues.jsonl --from beads
-```
-
-- The import keeps the source ids, so old commit messages still resolve.
-- It copies unknown source fields without change.
-- It is an upsert. It reports a field that disagrees and does not change it.
-- Absence is not a deletion. Pass `--deleted <id>` for a record you confirmed deleted.
-- It rejects by name an id that the commit hook would refuse, and imports the rest. The
-  exit code is not zero when it refused something, so read the report.
-- A second run is a replay, so a partial import completes and does not double.
-
 ## Fold the writer shards
 
 A writer appends to `pending-<branch>.jsonl`, never to the trunk log, so two branches do

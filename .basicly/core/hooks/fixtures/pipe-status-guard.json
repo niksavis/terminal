@@ -1,0 +1,224 @@
+[
+  {
+    "name": "status read with && after tail",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | tail -5 && echo ok"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "status read with $? after tail",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | tail -5; echo $?"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "background pipe into head",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | head -20",
+        "run_in_background": true
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "if over a filtered pipe",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "if make check | tail -1; then echo ok; fi"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "status not read after tail",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | tail -5; echo done"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "pipefail set",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "set -o pipefail; make check | tail -5 && echo ok"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "pipe into grep",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | grep error && echo found"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "script test: the recorded reproduction",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest -q tests/some_failing.py | tail -3; echo $?"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a status read after a filter 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest -q tests/x.py | tail -3; echo $?"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a status read after a filter 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run basicly board validate | tail -5 && git commit"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a status read after a filter 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run ruff check | head -20 || echo failed"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a status read after a filter 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "if uv run pytest -q | tail -1; then echo ok; fi"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a status read after a filter 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "while cmd | tail -1; do sleep 1; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a redirect between filter and operator",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "jq -r .x open.json | sed s/a/b/ | sort > all.tsv && echo done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: true refusal of 2026-11-19 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push origin --delete harness/x 2>&1 | tail -5; echo \"exit=$?\"; git fetch --prune origin 2>&1 | tail -3; git branch -a"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: true refusal of 2026-11-19 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "S=scratch/repro; mkdir -p \"$S/repo\"; cd \"$S/repo\" && git init -q\nuvx --from pkg.whl basicly install 2>&1 | tail -25; echo \"exit=$?\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: true refusal of 2026-11-19 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd lane && uv run basicly build 2>&1 | tail -2; echo build=$?; for c in check hooks-check; do uv run basicly $c > /dev/null 2>&1; echo \"$c=$?\"; done; git status --short; grep -n \"x\" SKILL.md | cut -c1-120"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: true refusal of 2026-11-19 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd ws; timeout 120 uvx --offline --from pkg.whl basicly check 2>&1 | tail -4; echo exit=$?"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: true refusal of 2026-11-19 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git -C lane status --porcelain | wc -l; git worktree remove lane 2>&1 | tail -2; echo rm=$?; git worktree list | grep -c lane; git branch -D harness/x 2>&1 | tail -1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a background run reads the status of its filter",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest -q | tail -3",
+        "run_in_background": true
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

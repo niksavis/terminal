@@ -7,6 +7,19 @@ import sys
 from pathlib import Path
 from typing import Any
 
+DESTINATIONS = {
+    ("codex", "user"): "~/.codex/config.toml",
+    ("codex", "project"): ".codex/config.toml",
+    ("claude", "user"): "~/.claude.json",
+    ("claude", "project"): ".mcp.json",
+    ("copilot", "user"): "~/.copilot/mcp-config.json",
+    ("copilot", "project"): ".github/mcp.json",
+}
+SHARED = (
+    " Copilot also reads .mcp.json, which is shared with Claude. An entry with the same name "
+    "there wins, so keep this entry out of .mcp.json: Claude would write under the name copilot."
+)
+
 
 def _launcher(args: argparse.Namespace, repository: Path) -> tuple[str, list[str]]:
     target = str(repository) if args.scope == "user" else "."
@@ -67,8 +80,9 @@ def configuration(args: argparse.Namespace) -> dict[str, Any]:
             'AI_AGENT = "codex"',
         ]
         document = "\n".join(lines) + "\n"
-        path = "~/.codex/config.toml" if args.scope == "user" else ".codex/config.toml"
     else:
+        copilot = args.client == "copilot"
+        session = "${BASICLY_TRACKER_SESSION:-}" if copilot else "${BASICLY_TRACKER_SESSION}"
         document = (
             json.dumps(
                 {
@@ -76,13 +90,14 @@ def configuration(args: argparse.Namespace) -> dict[str, Any]:
                         args.name: {
                             "type": "stdio",
                             **server,
+                            **({"tools": ["*"]} if copilot else {}),
                             "env": {
-                                "BASICLY_TRACKER_SESSION": "${BASICLY_TRACKER_SESSION}",
+                                "BASICLY_TRACKER_SESSION": session,
                                 "BASICLY_HOLDER": "${BASICLY_HOLDER:-}",
                                 "BASICLY_TRACKER_STATE": "${BASICLY_TRACKER_STATE:-}",
                                 "XDG_STATE_HOME": "${XDG_STATE_HOME:-}",
                                 "LOCALAPPDATA": "${LOCALAPPDATA:-}",
-                                "AI_AGENT": "claude",
+                                "AI_AGENT": args.client,
                             },
                         }
                     }
@@ -92,17 +107,17 @@ def configuration(args: argparse.Namespace) -> dict[str, Any]:
             )
             + "\n"
         )
-        path = "~/.claude.json" if args.scope == "user" else ".mcp.json"
     return {
         "schema": "basicly.tracker.mcp-config.v1",
         "client": args.client,
         "scope": args.scope,
-        "destination": path,
+        "destination": DESTINATIONS[args.client, args.scope],
         "configuration": document,
         "written": False,
         "instructions": (
             "Merge this server entry into the destination. Preserve unrelated settings. "
             "Launch each agent with a unique tracker session."
+            + (SHARED if (args.client, args.scope) == ("copilot", "project") else "")
         ),
     }
 
@@ -112,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Print client registration without changing configuration."
     )
     parser.add_argument("--repository", type=Path, required=True)
-    parser.add_argument("--client", choices=("codex", "claude"), required=True)
+    parser.add_argument("--client", choices=("codex", "claude", "copilot"), required=True)
     parser.add_argument("--scope", choices=("user", "project"), default="user")
     parser.add_argument("--name", default="basicly-tracker")
     parser.add_argument("--bundle", type=Path)

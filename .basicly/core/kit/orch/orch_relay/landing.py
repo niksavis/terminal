@@ -1,38 +1,29 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
+import shlex
 
 from orch_lessons.log import RefusedError
 
-CONFIG = "landing.json"
-KEY = "tool_repos"
-BARE = "gh pr merge"
-TOOL = "basicly worktree merge"
-WARNING = (
-    "orch decide warns: the push action for {repo} names a bare gh pr merge, but {repo} lands "
-    "through its landing tool ({config} in the orch store); a gh pr merge writes no "
-    "landing-verification artifact, so the tracker close refuses --landed. Name the tool "
-    "instead: basicly worktree merge LANE --bead ID --delivery pr"
+TOOL = ("basicly", "worktree", "merge")
+REFUSAL = (
+    "orch decide refuses basicly worktree merge: basicly no longer lands a branch; push the "
+    "branch, open a pull request and name gh pr merge N --match-head-commit SHA in the action"
 )
-EXAMPLE = 'for example {"tool_repos": ["niksavis/basicly"]}'
 
 
-def tool_repos(root: Path | None) -> frozenset[str]:
-    path = root / CONFIG if root is not None else None
-    if path is None or not path.is_file():
-        return frozenset()
+def _words(line: str) -> list[str]:
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        raise RefusedError(f"{path} is not readable JSON; {EXAMPLE}") from error
-    found = value.get(KEY) if isinstance(value, dict) else None
-    if not isinstance(found, list) or not all(isinstance(r, str) and r for r in found):
-        raise RefusedError(f"{path} needs {KEY} as a list of repository names; {EXAMPLE}")
-    return frozenset(found)
+        return list(lexer)
+    except ValueError:
+        return line.split()
 
 
-def warning(root: Path | None, item: str, repo: str, action: str) -> str | None:
-    if item != "push" or BARE not in action or TOOL in action:
-        return None
-    return WARNING.format(repo=repo, config=CONFIG) if repo in tool_repos(root) else None
+def check(item: str, action: str) -> None:
+    if item != "push":
+        return
+    for line in action.replace("\\\n", " ").splitlines():
+        words = _words(line)
+        if any(tuple(words[at : at + len(TOOL)]) == TOOL for at in range(len(words))):
+            raise RefusedError(REFUSAL)

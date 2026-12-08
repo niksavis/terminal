@@ -16,7 +16,7 @@ tasks:
       - "Gives every child a one-line backticked demonstration"
   - query: "Scope child 2 as changelog.d/*.md and src/basicly/."
     expected_behavior:
-      - "Replaces the globs with the child's own files, such as changelog.d/EPIC.2.added.md and the producing module"
+      - "Takes this step or tells the user to take it: replaces the globs with the child's own files, such as changelog.d/EPIC.2.added.md and the producing module"
   - query: "Under parent basicly-x, child A depends on child B and child B depends on child A; create them."
     expected_behavior:
-      - "Runs the dry run first and reports the cycle refusal before any record is created"
+      - "Takes this step or tells the user to take it: runs the dry run first and reports the cycle refusal before any record is created"

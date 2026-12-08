@@ -31,6 +31,8 @@ vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
+vault_view = _load("vault_view.py", "basicly_tracker_kit_vault_view")
+forks = _load("forks.py", "basicly_tracker_kit_forks")
 shapes = vault_clone.vault_shapes
 
 PROCESSED_NAME = "quarantine.done"
@@ -56,6 +58,14 @@ def _git(clone: Any, runner: Runner) -> Callable[..., str]:
     return git
 
 
+def collisions(clone: Any) -> list[dict[str, object]]:
+    every = vault_view.Want("", all_projects=True)
+    return [
+        {"record": one.record, "titles": [json.loads(value) for value in one.values]}
+        for one in forks.twins(vault_view.carried(vault_clone.valid_events(clone), every))
+    ]
+
+
 def report(clone: Any, *, runner: Runner = git_runner.run) -> dict[str, object]:
 
     done = _read(clone.folder / vault_clone.REPAIRED_NAME)
@@ -71,6 +81,7 @@ def report(clone: Any, *, runner: Runner = git_runner.run) -> dict[str, object]:
             {**entry, "processed": entry["commit"] in processed}
             for entry in vault_clone.quarantine(clone)
         ],
+        "collisions": collisions(clone),
         "pending": len(vault_queue.pending(clone.folder / vault_queue.QUEUE_NAME)),
     }
 

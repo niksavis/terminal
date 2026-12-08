@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../schemas/fragment.schema.json
+schema_version: 1
+token_cost:
+  claude: 0
+  codex: 183
+  copilot: 0
+id: never
+description: What an agent never does, secrets, injection, leaked internals, bypassed gates.
+category: security
+priority: critical
+applies_to: [all]
+tags:
+- security
+status: active
+title: 'Never'
+body: |
+  - Never put a secret, token, machine path, user name or host name in the repository, a log or a commit. Use environment variables or a secret manager.
+  - Never pass input into shell syntax or a query as text. Pass it as an argument or a parameter, and validate external input where it crosses a trust boundary.
+  - Never show internal details (a stack trace, a path, a secret) in an error that crosses a trust boundary. Log the detail and return a generic message. A usage error names the wrong input and the correct command.
+  - Never skip, weaken or bypass a test, lint, type check or hook to make it pass (`--no-verify`, `core.hooksPath`, deleting the check). Fix the cause. If you think a gate is wrong, say so and stop.

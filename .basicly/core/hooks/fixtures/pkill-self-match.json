@@ -1,0 +1,101 @@
+[
+  {
+    "name": "pkill -f with a plain pattern",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill -f margin"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "pgrep -af with a plain pattern",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "sleep 1; pgrep -af server"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "pkill -f with a bracket class",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill -f '[m]argin'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "pkill without -f",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill margin"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "script test: a full-line pattern without a bracket class 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill -f margin_plugin"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a full-line pattern without a bracket class 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill -9 -f 'uv run pytest'"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a full-line pattern without a bracket class 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "sleep 1; pgrep -af loop.sh | head -3"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a full-line pattern without a bracket class 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd x && /usr/bin/pkill --full worker; echo done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a full-line pattern without a bracket class 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill -fl runner"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

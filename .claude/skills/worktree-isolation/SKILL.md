@@ -12,15 +12,14 @@ Isolate a change in a sibling Git worktree, then merge it from the main checkout
 
 ```sh
 basicly worktree create NAME [--base BRANCH]          # add and provision .venv, node_modules and hooks
-basicly worktree merge NAME --bead RECORD-ID          # from the main checkout; --bead is the old flag name for the record id
-basicly worktree merge NAME --bead RECORD-ID --mode ci  # prove on GitHub runners instead of a local full verify
-basicly worktree merge NAME --bead RECORD-ID --delivery pr  # open a pull request; GitHub merges it when every landing workflow is green
+git -C ../REPO.worktrees/NAME push -u origin harness/NAME  # then open a pull request from the branch
+gh pr merge PR --merge                                # once CI is green on the pull request head
 basicly worktree cleanup NAME                         # remove the worktree and its merged branch
 ```
 
 1. **Create** the worktree when the work will commit. A plain `git worktree add ../REPO.worktrees/NAME -b BRANCH` leaves the hooks and environments missing, so it suits read-only work only.
 2. **Work and commit** inside the worktree.
-3. **Merge from the main checkout.** Git refuses to update a branch that another worktree has checked out.
+3. **Deliver by pull request.** Push the branch, open a pull request and merge it once CI is green on its head.
 4. **Clean up.** Without `--force`, cleanup refuses uncommitted changes and keeps an unmerged branch.
 
 ## Rules
@@ -30,4 +29,4 @@ basicly worktree cleanup NAME                         # remove the worktree and 
 - **Inspect existing branches and worktrees first.** Never replace or discard another session's work.
 - **Resolve a conflict against the whole task:** keep unrelated work and rerun the affected checks.
 
-For several merges in order, stale sessions, cleanup refusals, hook resolution in a linked worktree, protected destinations in an agent sandbox and the Claude Code background isolation setting, read [lifecycle](references/lifecycle.md).
+For stale sessions, cleanup refusals, hook resolution in a linked worktree, protected destinations in an agent sandbox and the Claude Code background isolation setting, read [lifecycle](references/lifecycle.md).

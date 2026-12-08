@@ -14,6 +14,7 @@ LEDGER = Path(".basicly") / "ledger"
 PLACES = ((Path(".basicly") / "core" / "kit" / "tracker" / "cli.py").as_posix(),)
 LOCATE = Path(__file__).resolve().parent.parent / "kit" / "tracker" / "locate.py"
 LEDGER_FILES = ("events-*.jsonl", "pending-*.jsonl")
+INSTALLED = "basicly-installed.json"
 
 
 def _harness(module: Any) -> Any:
@@ -185,6 +186,38 @@ def _check_redirect_claim(
         return _commit_check(root, tracker, snapshot, message, staged.stdout)
 
 
+def _holds_records(root: Path) -> bool:
+    ledger = root / LEDGER
+    staged = _git(root, "ls-files", "--", *(str(LEDGER / glob) for glob in LEDGER_FILES))
+    return (
+        staged.returncode != 0
+        or bool(staged.stdout.strip())
+        or (ledger / "redirect").exists()
+        or any(any(ledger.glob(glob)) for glob in LEDGER_FILES)
+    )
+
+
+def _only_installed(root: Path) -> bool:
+    record = _git(root, "rev-parse", "--git-path", INSTALLED)
+    staged = _git(root, "diff", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z")
+    if record.returncode != 0 or staged.returncode != 0:
+        return False
+    try:
+        written = json.loads((root / record.stdout.strip()).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return False
+    fields = staged.stdout.split("\0")
+    contents = {}
+    for change, path in zip(fields[:-1:2], fields[1::2], strict=True):
+        _, mode, _, content, status = change.split()
+        contents[path] = "" if status == "D" else content if mode.startswith("100") else None
+    return (
+        isinstance(written, dict)
+        and bool(contents)
+        and all(path in written and written[path] == one for path, one in contents.items())
+    )
+
+
 def _exempt(root: Path, paths: list[str]) -> bool:
     if paths and (root / ".basicly-tracker.toml").is_file():
         return False
@@ -194,6 +227,9 @@ def _exempt(root: Path, paths: list[str]) -> bool:
         return True
     if all(_git(root, "cat-file", "-e", f"HEAD:{place}").returncode for place in PLACES):
         sys.stderr.write("tracker-claim: this commit installs the tracker, so it needs no claim\n")
+        return True
+    if not _holds_records(root) and _only_installed(root):
+        sys.stderr.write("tracker-claim: install wrote every file here, so it needs no claim\n")
         return True
     return False
 

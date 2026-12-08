@@ -1,0 +1,102 @@
+[
+  {
+    "check": "local-test-guard",
+    "name": "powershell runs the whole suite",
+    "payload": {
+      "sessionId": "fixture",
+      "timestamp": 0,
+      "cwd": ".",
+      "toolName": "powershell",
+      "toolArgs": {
+        "command": "uv run pytest"
+      }
+    },
+    "expect": "block"
+  },
+  {
+    "check": "credential-read-guard",
+    "name": "powershell reads a credential store",
+    "payload": {
+      "sessionId": "fixture",
+      "timestamp": 0,
+      "cwd": ".",
+      "toolName": "powershell",
+      "toolArgs": {
+        "command": "cat ~/.codex/auth.json"
+      }
+    },
+    "expect": "block"
+  },
+  {
+    "check": "pipe-status-guard",
+    "name": "powershell keeps its own pipe status syntax",
+    "payload": {
+      "sessionId": "fixture",
+      "timestamp": 0,
+      "cwd": ".",
+      "toolName": "powershell",
+      "toolArgs": {
+        "command": "Get-ChildItem | Select-Object -First 5; echo $?"
+      }
+    },
+    "expect": "allow"
+  },
+  {
+    "check": "pipe-status-guard",
+    "name": "one bash call trips two checks",
+    "payload": {
+      "sessionId": "fixture",
+      "timestamp": 0,
+      "cwd": ".",
+      "toolName": "bash",
+      "toolArgs": "{\"command\": \"make check | tail -5; echo $?; X=\\\"a b c\\\"; for f in $X; do echo $f; done\"}"
+    },
+    "expect": "block"
+  },
+  {
+    "check": "protect-generated",
+    "name": "str_replace_editor edits a generated file",
+    "payload": {
+      "sessionId": "fixture",
+      "timestamp": 0,
+      "cwd": ".",
+      "toolName": "str_replace_editor",
+      "toolArgs": {
+        "command": "str_replace",
+        "path": "AGENTS.md",
+        "old_str": "a",
+        "new_str": "b"
+      }
+    },
+    "expect": "block"
+  },
+  {
+    "check": "protect-generated",
+    "name": "str_replace_editor views a generated file",
+    "payload": {
+      "sessionId": "fixture",
+      "timestamp": 0,
+      "cwd": ".",
+      "toolName": "str_replace_editor",
+      "toolArgs": {
+        "command": "view",
+        "path": "AGENTS.md"
+      }
+    },
+    "expect": "allow"
+  },
+  {
+    "check": "credential-read-guard",
+    "name": "view of a credential store with object arguments",
+    "payload": {
+      "sessionId": "fixture",
+      "timestamp": 0,
+      "cwd": ".",
+      "toolName": "view",
+      "toolArgs": {
+        "path": "~/.config/gh/hosts.yml"
+      }
+    },
+    "expect": "block"
+  }
+]

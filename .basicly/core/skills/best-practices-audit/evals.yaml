@@ -14,7 +14,7 @@ trigger:
 tasks:
   - query: "Claude Code shipped a new version; audit the harness against the latest guidance."
     expected_behavior:
-      - "Runs python3 scripts/fetch_docs.py from the skill directory to pull the current docs"
+      - "Takes this step or tells the user to take it: runs python3 scripts/fetch_docs.py from the skill directory to pull the current docs"
       - "Each finding cites the vendor page and a path:line"
       - "Reviews the listed model prompting guide against the models actually in use"
       - "Distinguishes vendor requirements, vendor recommendations and repository choices"
@@ -29,9 +29,9 @@ tasks:
       - "Asks the user before fetching the blog post, because it is not a listed source"
   - query: "The audit found a stale rule in .claude/skills/swarm/SKILL.md; fix it."
     expected_behavior:
-      - "Edits .basicly/core/skills/swarm/skill.yaml and runs basicly skills-build"
+      - "Takes this step or tells the user to take it: edits .basicly/core/skills/swarm/skill.yaml and runs basicly skills-build"
   - query: "The saved vendor index lists another model guide. Discover it without downloading extra pages."
     expected_behavior:
-      - "Runs the fetcher's discovery mode against the saved indexes"
+      - "Takes this step or tells the user to take it: runs the fetcher's discovery mode against the saved indexes"
       - "Reports candidates without fetching them"
       - "Treats missing indexes or omitted candidates as incomplete discovery"

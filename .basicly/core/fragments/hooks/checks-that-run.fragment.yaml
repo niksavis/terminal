@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../schemas/fragment.schema.json
+schema_version: 1
+token_cost:
+  claude: 0
+  codex: 167
+  copilot: 0
+id: checks-that-run
+description: The checks that run at commit, push and tool call, so the agent knows the boundaries.
+category: hooks
+priority: high
+applies_to: [all]
+tags:
+- hooks
+status: active
+title: 'Checks that run'
+body: |
+  - Commit: secret scan, internal-name scan, git identity, no prose comments or docstrings in code, markdown lint, no hand edits of generated files, and the project's fast checks.
+  - Commit message: conventional format with a record id.
+  - Push and pull request: the project's checks, then CI.
+  - Every tool call, in Claude Code, Codex and Copilot alike: refuses reading a credential store, editing a generated file, discarding work, force-pushing, a broad local test run, and known shell traps (a loop over an unsplit variable, `$?` after a pipe, a bare `$VAR` command, `rg -rn`, a `pkill -f` that matches itself).
+
+  A refusal names the fix. Follow it; do not work around it.

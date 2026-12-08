@@ -6,7 +6,6 @@ DIRECTORY_HELP = "the ledger directory"
 
 
 def add_parsers(sub: Any) -> None:
-    add_sync_parser(sub)
     add_vault_parsers(sub)
 
 
@@ -25,10 +24,3 @@ def add_vault_parsers(sub: Any) -> None:
     status = sub.add_parser("status", help="list the queued local events a vault has not received")
     status.add_argument("--vault", required=True, help="the vault URL or local repository")
     status.add_argument("--state", help="the machine state folder (default: per user)")
-
-
-def add_sync_parser(sub: Any) -> None:
-    mirrored = sub.add_parser("sync", help="re-import the tracker this ledger mirrors")
-    mirrored.add_argument("directory", help=DIRECTORY_HELP)
-    mirrored.add_argument("--root", default=".", help="the repository that holds the source")
-    mirrored.add_argument("--dry-run", action="store_true", help="report and write nothing")

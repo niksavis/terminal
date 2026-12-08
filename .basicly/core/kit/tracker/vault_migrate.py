@@ -34,8 +34,6 @@ events = _load("events.py", "basicly_tracker_kit_events")
 redact = _load("redact.py", "basicly_tracker_kit_redact")
 snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 templates = _load("templates.py", "basicly_tracker_kit_templates")
-migrate = _load("migrate.py", "basicly_tracker_kit_migrate")
-beans = _load("beans.py", "basicly_tracker_kit_beans")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_view = _load("vault_view.py", "basicly_tracker_kit_vault_view")
 vault_personal = _load("vault_personal.py", "basicly_tracker_kit_vault_personal")
@@ -362,27 +360,6 @@ def to_vault(
 
 def ledger_to_vault(ledger: Path | str, plan: Import) -> dict[str, object]:
     return to_vault(ledger_events(ledger), plan, template=templates.read(ledger))
-
-
-def backlog_events(source: Any) -> list:
-    readers = {**beans.READERS, "br": beans.READERS["beads"]}
-    if source.format not in readers:
-        raise MigrateError("unknown backlog format; use beads, br or beans")
-    read = readers[source.format](source.export, name=source.name)
-    with tempfile.TemporaryDirectory() as scratch:
-        report = migrate.import_snapshot(scratch, read, actor="migration", clock=lambda: 0.0)
-        refused = [*report.rejected, *report.unreadable]
-        if refused:
-            raise MigrateError(
-                f"{len(refused)} {source.format} record(s) were refused, first "
-                f"{refused[0].subject}: {refused[0].reason}; the vault took nothing"
-            )
-        return ledger_events(scratch)
-
-
-def backlog_to_vault(source: Any, plan: Import) -> dict[str, object]:
-    found = backlog_events(source)
-    return {**to_vault(found, plan), "records": len({event.record for event in found})}
 
 
 def from_vault(

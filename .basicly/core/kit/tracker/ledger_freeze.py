@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 SCHEMA = "basicly.tracker.frozen-ledger.v1"
+RETIRED = "basicly.tracker.retired-ledger.v1"
 LEDGER = Path(".basicly/ledger")
 ARCHIVE = "ledger-archive"
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -63,15 +65,24 @@ def _marker(directory: Path) -> dict[str, Any]:
     if directory.is_symlink():
         raise FreezeError("the moved ledger file must not be a symbolic link")
     try:
-        value = json.loads(directory.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        return _parsed(directory.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise FreezeError(
+            "the ledger file is not a valid moved marker; inspect the saved archive"
+        ) from exc
+
+
+def _parsed(text: str) -> dict[str, Any]:
+    try:
+        value = json.loads(text)
+    except ValueError as exc:
         raise FreezeError(
             "the ledger file is not a valid moved marker; inspect the saved archive"
         ) from exc
     if (
         not isinstance(value, dict)
         or set(value) != {"schema", "archive", "prefix", "vault_digest", "files", "notice"}
-        or value["schema"] != SCHEMA
+        or value["schema"] not in {SCHEMA, RETIRED}
         or value["archive"] != ARCHIVE
         or not isinstance(value["prefix"], str)
         or not isinstance(value["vault_digest"], str)
@@ -103,7 +114,13 @@ def check(directory: Path) -> Path | None:
             )
         return None
     marker = _marker(directory)
-    if not archive.is_dir() or archive.is_symlink():
+    gone = marker["schema"] == RETIRED
+    if gone and (archive.is_symlink() or (archive.exists() and fingerprint(archive))):
+        raise FreezeError(
+            "the retired ledger archive is back; the vault holds its history, "
+            f"so remove {LEDGER.with_name(ARCHIVE).as_posix()} again"
+        )
+    if not gone and (not archive.is_dir() or archive.is_symlink()):
         raise FreezeError(
             "the moved ledger archive is missing or unsafe; restore the complete saved archive"
         )
@@ -116,7 +133,7 @@ def check(directory: Path) -> Path | None:
         raise FreezeError(
             "the moved ledger and vault configuration differ; restore the verified configuration"
         )
-    if fingerprint(archive) != marker["files"]:
+    if not gone and fingerprint(archive) != marker["files"]:
         raise FreezeError(
             "the archived ledger changed outside the vault; "
             "stop old writers and reconcile the extra history"
@@ -256,6 +273,56 @@ def freeze(
             ) from exc
     _drop_lock(directory.with_name(ARCHIVE))
     return {"frozen": True, "archive": str(LEDGER.with_name(ARCHIVE)), "files": len(expected)}
+
+
+def retired(directory: Path) -> bool:
+    return directory.is_file() and _marker(directory)["schema"] == RETIRED
+
+
+def retires(before: str, after: str, vault: str) -> bool:
+    try:
+        old, new = _parsed(before), _parsed(after)
+    except FreezeError:
+        return False
+    return (
+        (old["schema"], new["schema"]) == (SCHEMA, RETIRED)
+        and all(old[key] == new[key] for key in ("archive", "prefix", "vault_digest", "files"))
+        and new["vault_digest"] == _hash(vault)
+    )
+
+
+def _committed(archive: Path) -> None:
+    runner = _load("git_runner")
+    try:
+        tracked = runner.run(["ls-tree", "-r", "--name-only", "HEAD", "--", "."], archive)
+        changed = runner.run(["status", "--porcelain", "--", "."], archive)
+    except runner.GitRunnerError as exc:
+        raise FreezeError("the archive is not in a git checkout; nothing was retired") from exc
+    missing = set(fingerprint(archive)) - set(tracked.splitlines())
+    if missing or changed.strip():
+        raise FreezeError("git does not hold the complete archive; commit it first, then retire it")
+
+
+def retire(directory: Path, expected: Mapping[str, str]) -> dict[str, object]:
+    source_path(directory)
+    with _transition(directory):
+        archive = check(directory)
+        if archive is None or retired(directory) or fingerprint(archive) != dict(expected):
+            raise FreezeError("the archive differs from its verified import; nothing was retired")
+        _drop_lock(archive)
+        _committed(archive)
+        marker = {
+            **_marker(directory),
+            "schema": RETIRED,
+            "notice": "The vault holds this history; use the configured vault commands.",
+        }
+        partial = directory.with_name("ledger.retiring")
+        partial.write_text(
+            json.dumps(marker, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+        )
+        partial.replace(directory)
+        shutil.rmtree(archive)
+    return {"retired": True, "files": len(expected)}
 
 
 def _drop_caches(directory: Path) -> None:

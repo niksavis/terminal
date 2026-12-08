@@ -162,7 +162,6 @@
   <button class="btn" id="new" type="button">New story</button>
 </header>
 <div id="outage" class="notice bad" role="alert" hidden></div>
-<div id="mirror" class="notice note" role="status" hidden></div>
 <main>
   <div id="list-pane">
     <div class="toolbar" id="tabs" role="toolbar" aria-label="Views"></div>
@@ -353,17 +352,9 @@ async function load() {
   if (!state.loaded && !state.ready.length && state.records.size) state.tab = "active";
   state.loaded = true;
   if (state.tab === "closed") await closedRecords();
-  drawMirror(index.mirror);
   drawCounts();
   drawList();
   if (state.query.trim()) await searchRecords(state.query);
-}
-
-function drawMirror(mirror) {
-  const node = document.getElementById("mirror");
-  node.textContent = mirror ? "This ledger mirrors " + mirror.source + " from " + mirror.export
-    + ". " + mirror.source + " stays the source of truth: sync re-imports it, and its status wins." : "";
-  node.hidden = !mirror;
 }
 
 function drawCounts() {

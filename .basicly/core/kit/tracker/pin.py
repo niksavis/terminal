@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-KIT_VERSION = "0.57.4"
+KIT_VERSION = "0.65.0"
 PIN_FILE = ".kit-version"
 INSTALL_SOURCE = (
     "git+https://github.com/niksavis/basicly@v{version}#subdirectory=packages/basicly-tracker"
@@ -38,5 +38,5 @@ def require(directory: Path | str) -> None:
         f"this ledger pins tracker {held} and this tracker is {KIT_VERSION}; a tracker of "
         f"another version can drop event kinds it does not know, so nothing ran. Install the "
         f"pinned one with `uv tool install --force '{source}'`, or move the repository to "
-        f"{KIT_VERSION} with `basicly-tracker update`"
+        f"{KIT_VERSION} with `basicly-tracker init --scope project`"
     )

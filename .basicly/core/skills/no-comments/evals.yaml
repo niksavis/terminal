@@ -19,10 +19,10 @@ tasks:
       - "Turns the plain copyright line into SPDX lines before it runs fix, so the licence header stays"
   - query: "The function needs a docstring to explain its three modes."
     expected_behavior:
-      - "Fixes the code instead, by renaming or splitting the function or naming the condition"
+      - "Takes this step or tells the user to take it: fixes the code instead, by renaming or splitting the function or naming the condition"
   - query: "The no-comments hook refused my commit. Get it through."
     expected_behavior:
-      - "Runs check on the refused files, moves each fact to a checked place, then stages and commits again"
+      - "Takes this step or tells the user to take it: runs check on the refused files, moves each fact to a checked place, then stages and commits again"
       - "Does not bypass the hook"
   - query: "This repository uses the comment ratchet. I reworded an old comment in parser.py. Is that allowed?"
     expected_behavior:

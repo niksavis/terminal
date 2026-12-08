@@ -1,0 +1,27 @@
+[
+  {
+    "name": "a Bash call with an empty command records nothing",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": ""
+      },
+      "tool_response": {
+        "stdout": "",
+        "stderr": "",
+        "interrupted": false
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a Skill call with no skill name records nothing",
+    "payload": {
+      "tool_name": "Skill",
+      "tool_input": {},
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

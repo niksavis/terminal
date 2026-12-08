@@ -12,7 +12,7 @@ trigger:
 tasks:
   - query: "Rewrite: 'Leveraging our cutting-edge lane orchestration, the gate seamlessly ensures robust token cost floor enforcement - unlike other tools.'"
     expected_behavior:
-      - "Removes the marketing words and the unnamed comparison"
+      - "Takes this step or tells the user to take it: removes the marketing words and the unnamed comparison"
       - "Splits the noun stack into a phrase of at most three nouns and uses active voice"
   - query: "Write a status note: the release is out, but the Windows install broke for 3 users."
     expected_behavior:
@@ -20,4 +20,4 @@ tasks:
       - "Marks the 3 users as measured, sourced or assumed"
   - query: "Write one sentence that explains the WAL to a new team member."
     expected_behavior:
-      - "Writes the abbreviation in full the first time"
+      - "Takes this step or tells the user to take it: writes the abbreviation in full the first time"

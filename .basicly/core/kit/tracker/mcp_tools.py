@@ -18,7 +18,12 @@ SHAPE = {
 }
 TOOLS = {
     "ready": ("Read the ranked ready set and holders.", {}, (), True),
-    "list": ("Find records in the bound project.", {"query": _string("Search text.")}, (), True),
+    "list": (
+        "Find records in the bound project. Use show for detail.",
+        {"query": _string("Words in any order.")},
+        (),
+        True,
+    ),
     "show": (
         "Read a record, its process evidence and history.",
         {
@@ -118,7 +123,7 @@ TOOLS = {
         ("record", "target"),
         False,
     ),
-    "sync": ("Share pending vault writes. Inspect failures before continuing.", {}, (), False),
+    "sync": ("Share and fetch vault writes. Inspect failures before continuing.", {}, (), False),
     "fsck": ("Check integrity without repairing or accepting rewritten history.", {}, (), True),
 }
 
@@ -186,6 +191,7 @@ def arguments(name: str, values: Any, *, vault: bool, prefix: str) -> list[str]:
     routed = vault and verb in {"claim", "unassign", "comment", "sync", "fsck"}
     argv = [verb] if routed else [verb, ".basicly/ledger"]
     argv.extend(values[key] for key in ("record", "target", "parent") if key in values)
+    argv.extend(["--summary"] if verb == "list" else [])
     for key, value in values.items():
         if key in {"record", "target", "parent"}:
             continue

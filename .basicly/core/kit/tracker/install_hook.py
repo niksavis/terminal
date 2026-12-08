@@ -153,7 +153,7 @@ def install(  # noqa: PLR0913 — one keyword per seam the host injects; a setti
     if directory is None:
         stream.write(
             f"tracker: {root} is not a git checkout, so there is no {HOOK_NAME} to wire; "
-            f"run `compact` yourself after a merge\n"
+            f"run `compact {within}` yourself after a merge\n"
         )
         return 0
     hook = directory / HOOK_NAME
@@ -197,6 +197,10 @@ def ensure_ledger(root: Path, ledger: Path, *, dry_run: bool, stream: Any) -> st
     if freeze.check(ledger) is not None:
         stream.write("tracker: preserved the frozen ledger and its archive\n")
         return within
+    join = _load("vault_join.py", "basicly_tracker_kit_vault_join")
+    if joined := join.join(ledger, dry_run=dry_run):
+        stream.write(f"tracker: {joined}\n")
+        return within
     if not ledger.is_dir():
         if dry_run:
             stream.write(f"tracker: would create the ledger {within}\n")
@@ -211,7 +215,7 @@ def pin_ledger(ledger: Path, **options: Any) -> None:
 
 
 NO_FOLD = (
-    "tracker: no post-merge reminder is wired; run `compact` explicitly outside Git hooks, "
+    "tracker: no post-merge reminder is wired; run `compact {ledger}` outside Git hooks, "
     "or pass --fold-on-merge for a read-only reminder\n"
 )
 
@@ -291,28 +295,24 @@ def _fold_script(root: Path, args: argparse.Namespace) -> str:
     if not found:
         raise SystemExit(
             "tracker: the compaction reminder names a tracker file in the repository, and "
-            f"none of {', '.join(args.tracker_at)} exists; install with --sandbox, or run "
-            "`compact` yourself after a merge"
+            f"none of {', '.join(args.tracker_at)} exists; install with --sandbox"
         )
     return found
 
 
-def _frozen_install(ledger: Path, chosen: str, end_mirror: bool) -> bool:
+def _frozen_install(ledger: Path) -> bool:
     freeze = _load("ledger_freeze.py", "basicly_tracker_kit_ledger_freeze")
     try:
         frozen = freeze.check(ledger) is not None
+        join = _load("vault_join.py", "basicly_tracker_kit_vault_join")
+        frozen = frozen or join.wanted(ledger) is not None
     except ValueError as exc:
         raise SystemExit(f"tracker: {exc}") from exc
-    if frozen and (chosen or end_mirror):
-        raise SystemExit(
-            "tracker: this ledger uses the vault; import history with migrate --to-vault"
-        )
     return frozen
 
 
 def main(argv: Any = None) -> int:
 
-    offer = _load("import_offer.py", "basicly_tracker_kit_import_offer")
     parser = argparse.ArgumentParser(
         description=("Wire claim checks and an optional read-only post-merge compaction reminder.")
     )
@@ -360,18 +360,6 @@ def main(argv: Any = None) -> int:
         help="the interpreter for the explicit kit compaction command; the default uses uv",
     )
     parser.add_argument(
-        "--import",
-        dest="import_source",
-        default="",
-        choices=offer.SOURCES,
-        help="import the backlog of this tracker; without it only a terminal answer imports",
-    )
-    parser.add_argument(
-        "--import-command",
-        default=offer.KIT_IMPORT,
-        help="the command the offer names, with {source}, {path}, {cli} and {ledger} filled in",
-    )
-    parser.add_argument(
         "--tracker-at",
         action="append",
         default=None,
@@ -386,8 +374,6 @@ def main(argv: Any = None) -> int:
     parser.add_argument(
         "--runner", default="", help="the tracker command a person types in this install"
     )
-    mirror = _load("mirror.py", "basicly_tracker_kit_mirror")
-    mirror.add_arguments(parser)
     args = parser.parse_args(None if argv is None else list(argv))
     root = Path(args.root).resolve()
     hooks = args.hooks_dir
@@ -396,32 +382,13 @@ def main(argv: Any = None) -> int:
     ledger = Path(args.ledger) if args.ledger else _HERE.parent.parent / "ledger"
     if not ledger.is_absolute():
         ledger = root / ledger
-    frozen = _frozen_install(ledger, args.import_source or args.mirror, args.end_mirror)
-    asked = offer.Install(
-        root,
-        ledger,
-        args.import_source or args.mirror,
-        args.import_command,
-        args.dry_run,
-        args.runner,
-    )
-    try:
-        backlogs = [] if frozen else offer.chosen_backlogs(asked)
-    except offer.ImportOfferError as exc:
-        raise SystemExit(f"tracker: {exc}") from exc
+    _frozen_install(ledger)
     within = ensure_ledger(root, ledger, dry_run=args.dry_run, stream=sys.stdout)
     if args.pin:
         pin_ledger(
             ledger, dry_run=args.dry_run, stream=sys.stdout, named=(root, within, args.runner)
         )
-    wanted = (
-        frozen
-        or args.dry_run
-        or mirror.claim_wanted(ledger, args.mirror, args.end_mirror, sys.stdout)
-    )
-    if not wanted:
-        _uninstall_claim(hooks_dir(root, hooks), dry_run=args.dry_run)
-    elif not args.command:
+    if not args.command:
         install_claim(
             root,
             ledger=ledger,
@@ -430,7 +397,7 @@ def main(argv: Any = None) -> int:
             layout=(args.tracker_at, args.managed, hooks),
         )
     if not args.fold_on_merge:
-        sys.stdout.write(NO_FOLD)
+        sys.stdout.write(NO_FOLD.format(ledger=within))
         wired = uninstall_fold(root, dry_run=args.dry_run, stream=sys.stdout, hooks=hooks)
     else:
         wired = install(
@@ -444,11 +411,6 @@ def main(argv: Any = None) -> int:
             script=_fold_script(root, args),
             hooks=hooks,
         )
-    terminal = sys.stdin is not None and sys.stdin.isatty()
-    try:
-        offer.offer_import(asked, backlogs, ask=input if terminal else None, stream=sys.stdout)
-    except offer.ImportOfferError as exc:
-        raise SystemExit(f"tracker: {exc}") from exc
     return wired
 
 

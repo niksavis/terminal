@@ -15,7 +15,8 @@ class _Form(argparse.ArgumentParser):
 
 
 SESSION_HELP = (
-    "the session (default: BASICLY_TRACKER_SESSION, else ORCH_SESSION_ID or CLAUDE_CODE_SESSION_ID)"
+    "the session (default: BASICLY_TRACKER_SESSION, "
+    "else the session id of orch, Codex, Copilot or Claude Code)"
 )
 
 
@@ -41,7 +42,7 @@ def comment() -> argparse.ArgumentParser:
 
 
 def sync() -> argparse.ArgumentParser:
-    parser = _form("sync", "share a vault's queue", "sync-vault")
+    parser = _form("sync", "share a vault's queue and fetch its head", "sync-vault")
     parser.add_argument("--urgent", action="store_true", help="retry until --deadline passes")
     parser.add_argument("--deadline", type=float, default=10.0, help="seconds for an urgent share")
     return parser
@@ -105,13 +106,16 @@ def protect() -> argparse.ArgumentParser:
 
 def init() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cli.py vault-init", description="push the genesis into an empty vault repository"
+        prog="cli.py vault-init",
+        description="make a vault in an empty repository, or attach this project to a vault",
     )
     parser.add_argument("verb", choices=["vault-init"], help=argparse.SUPPRESS)
-    parser.add_argument("--vault", help="the git address of an empty repository; asked if absent")
+    parser.add_argument(
+        "--vault", help="the address of an empty repository or a vault; asked if absent"
+    )
     parser.add_argument("--prefix", help="the project prefix to write into .basicly-tracker.toml")
     parser.add_argument(
-        "--yes", action="store_true", help="push after printing what will be pushed"
+        "--yes", action="store_true", help="do what the command prints without this flag"
     )
     parser.set_defaults(command="init-vault", state=None)
     return parser
@@ -131,7 +135,7 @@ FORMS: dict[str, Callable[[], argparse.ArgumentParser]] = {
     "vault-protect": protect,
 }
 VAULT_ONLY = frozenset({"vault-init", "vault-protect"})
-LEDGER_FORMS = frozenset({"comment", "claim", "unassign", "sync", "fsck"})
+LEDGER_FORMS = frozenset({"comment", "claim", "unassign", "fsck"})
 
 
 def names_a_ledger(argv: Sequence[str]) -> bool:

@@ -27,7 +27,7 @@ def _load(file_name: str, module_name: str) -> Any:
 
 
 snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
-migrate = _load("migrate.py", "basicly_tracker_kit_migrate")
+keys = _load("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 provenance = _load("provenance.py", "basicly_tracker_kit_provenance")
 label_shape = _load("label_shape.py", "basicly_tracker_kit_label_shape")
 forks = _load("forks.py", "basicly_tracker_kit_forks")
@@ -35,8 +35,8 @@ recovery = _load("recovery.py", "basicly_tracker_kit_recovery")
 events = snapshot.events
 
 
-EDGE_KINDS = frozenset({migrate.KIND_EDGE, provenance.KIND_EDGE})
-EDGE_RECORD_KEYS = tuple(sorted({migrate.EDGE_FROM, migrate.EDGE_TO, provenance.KEY_TARGET}))
+EDGE_KINDS = frozenset({events.KIND_EDGE, provenance.KIND_EDGE})
+EDGE_RECORD_KEYS = tuple(sorted({keys.EDGE_FROM, keys.EDGE_TO, provenance.KEY_TARGET}))
 
 
 BROKEN = "broken"
@@ -214,6 +214,20 @@ def _malformed_findings(malformed: Iterable[tuple[int, Any, str]]) -> list[Findi
     ]
 
 
+def _clash(one: Any) -> str:
+    values = ", ".join(one.values)
+    if one.twins:
+        return (
+            f"two tasks got this one id, with the titles {values}, and one hides the other; "
+            f"create the hidden task again, then set the title of this one with update"
+        )
+    return (
+        f"two branches set {one.key} to {values} at sequence {one.seq}, "
+        f"so the value is a tie broken by id; choose it with update, or keep the "
+        f"current value with resolve"
+    )
+
+
 def _fork_findings(ordered: Sequence[Any]) -> list[Finding]:
 
     clashes = forks.conflicts(ordered)
@@ -223,11 +237,7 @@ def _fork_findings(ordered: Sequence[Any]) -> list[Finding]:
             kind=CONFLICTING_FORK,
             severity=BROKEN,
             subject=one.record,
-            detail=(
-                f"two branches set {one.key} to {', '.join(one.values)} at sequence {one.seq}, "
-                f"so the value is a tie broken by id; choose it with update, or keep the "
-                f"current value with resolve"
-            ),
+            detail=_clash(one),
         )
         for one in clashes
     ]
@@ -286,7 +296,7 @@ def _gap_findings(gaps: Mapping[str, tuple[int, ...]], ordered: Sequence[Any]) -
     ]
 
 
-def _duplicate_id_findings(collected: Sequence[Any]) -> list[Finding]:
+def _duplicate_id_findings(collected: Sequence[Any], ledger: Path) -> list[Finding]:
 
     lines: dict[str, list[Any]] = {}
     for event in collected:
@@ -311,6 +321,7 @@ def _duplicate_id_findings(collected: Sequence[Any]) -> list[Finding]:
                     f"{len(found)} lines share this id and {len(content)} of them disagree about "
                     f"the stored event content, so the fold keeps one of "
                     f"them by canonical order rather than by evidence"
+                    f"{snapshot.repair(ledger, found)}"
                 ),
                 event_ids=(event_id,),
             )
@@ -619,7 +630,7 @@ def check(directory: Path | str) -> Report:
     findings += _malformed_findings(malformed)
     findings += _fork_findings(ordered)
     findings += _gap_findings(gaps, ordered)
-    findings += _duplicate_id_findings(sound)
+    findings += _duplicate_id_findings(sound, ledger)
     findings += _reference_findings(ordered)
     findings += _unminted_id_findings(ordered)
     findings += _withdrawal_findings(ordered)

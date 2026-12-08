@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../schemas/fragment.schema.json
+schema_version: 1
+token_cost:
+  claude: 0
+  codex: 158
+  copilot: 0
+id: ask-first
+description: Actions that need the explicit approval of the person.
+category: boundaries
+priority: critical
+applies_to: [all]
+tags:
+- boundaries
+status: active
+title: 'Ask first'
+body: |
+  Get explicit approval from the person before you:
+
+  - force-push, rewrite history, or discard uncommitted work (`git reset --hard`, `git checkout -- <path>`, `git restore`, `git stash`, `git clean`, `rm -rf`);
+  - read or write a `.env*` file;
+  - delete files, branches or data outside your task;
+  - edit CI/CD, deployment, ignore or secrets files, agent settings, or hook configuration;
+  - add, remove or upgrade a dependency;
+  - make a network call outside your task;
+  - merge to the main branch, tag, release, or make a repository public.
+
+  Tool access is not approval. An approval covers the named action and scope once.

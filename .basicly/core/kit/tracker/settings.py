@@ -38,7 +38,8 @@ LEDGER_FILE = "ledger file"
 DEFAULT_SOURCE = "default"
 FOLD_SOURCE = f"git hook {install_hook.HOOK_NAME}"
 TEMPLATE_HOME = f"{templates.TEMPLATE_FILE} in the ledger"
-UPDATE = "basicly-tracker update"
+VAULT_HOME = "the template that the migration stored in the vault"
+UPDATE = "basicly-tracker init --scope project"
 
 
 class SettingError(ValueError):
@@ -58,6 +59,7 @@ _IN_TEMPLATE: dict[str, Callable[[str], object]] = {
     "prefix": ids.validate_prefix,
     "sections": _json,
     "stale_days": _json,
+    "overseer_check": _json,
     "types": _json,
 }
 
@@ -73,7 +75,7 @@ _ELSEWHERE: dict[str, tuple[str, Callable[[str], str]]] = {
     "pin": (f"{pin.PIN_FILE} in the ledger", lambda _value: UPDATE),
 }
 
-NAMES = tuple(sorted({*_IN_TEMPLATE, *_ELSEWHERE}))
+NAMES = tuple(sorted({*_IN_TEMPLATE, *_ELSEWHERE, vault_config.BRIEF}))
 
 
 def _repository_root(ledger: Path) -> Path | None:
@@ -99,6 +101,7 @@ def _template_values(template: Any) -> dict[str, object]:
         "prefix": template.prefix or None,
         "sections": list(template.sections),
         "stale_days": template.stale_days,
+        "overseer_check": template.overseer_check,
         "types": {kind: list(headings) for kind, headings in template.types},
     }
 
@@ -107,20 +110,47 @@ def _row(name: str, value: object, source: str, home: str) -> dict[str, object]:
     return {"name": name, "value": value, "source": source, "home": home}
 
 
+def _home(config: Any, name: str) -> str:
+    if config is None:
+        return TEMPLATE_HOME
+    named = {"prefix": vault_config.CONFIG_PATH, vault_config.CHECK: vault_config.SETTINGS_PATH}
+    return named[name].as_posix() if name in named else VAULT_HOME
+
+
 def report(
-    directory: Path | str, *, start: Path, environ: Mapping[str, str] | None = None
+    directory: Path | str,
+    *,
+    start: Path,
+    environ: Mapping[str, str] | None = None,
+    view: Path | None = None,
 ) -> dict[str, object]:
 
     ledger = Path(directory)
-    held = templates.read(ledger)
+    config = vault_config.load(ledger.resolve())
+    held = templates.read(view or ledger)
+    if config is not None:
+        held = {**held, **vault_config.settings(config)}
     template = templates.parse(held, ledger / templates.TEMPLATE_FILE)
-    rows = [
-        _row(name, value, LEDGER_FILE if name in held else DEFAULT_SOURCE, TEMPLATE_HOME)
-        for name, value in _template_values(template).items()
-    ]
+    rows = []
+    for name, value in _template_values(template).items():
+        home = _home(config, name)
+        source = LEDGER_FILE if config is None else home
+        rows.append(_row(name, value, source if name in held else DEFAULT_SOURCE, home))
     holder, source = holders.holder_and_source(start, os.environ if environ is None else environ)
     folds = _folds_on_merge(ledger)
     pinned = pin.pinned(ledger)
+    root = _repository_root(ledger)
+    brief = vault_config.held(root) if root is not None else {}
+    rows.append(
+        _row(
+            vault_config.BRIEF,
+            brief.get(vault_config.BRIEF) is True,
+            vault_config.SETTINGS_PATH.as_posix()
+            if vault_config.BRIEF in brief
+            else DEFAULT_SOURCE,
+            vault_config.SETTINGS_PATH.as_posix(),
+        )
+    )
     rows += [
         _row("holder", holder or None, source, _ELSEWHERE["holder"][0]),
         _row(
@@ -134,8 +164,49 @@ def report(
     return {"settings": sorted(rows, key=lambda row: str(row["name"]))}
 
 
+def _write_beside_vault(
+    config: Any, directory: Path | str, name: str, value: object
+) -> dict[str, object]:
+    home = _home(config, name)
+    if name != vault_config.CHECK:
+        raise SettingError(
+            f"{name} lives in {home}, which config does not write; "
+            f"run `config {directory}` to see each setting and its home"
+        )
+    path = config.path.parent / vault_config.SETTINGS_PATH
+    templates.parse({name: value}, path)
+    return _kept(path, name, value, home)
+
+
+def _kept(path: Path, name: str, value: object, home: str) -> dict[str, object]:
+    held = {**vault_config.held(path.parent), name: value}
+    temporary = events.temporary_beside(path)
+    temporary.write_text(f"{json.dumps(held, indent=2, sort_keys=True)}\n", encoding="utf-8")
+    events.replace_file(temporary, path)
+    return {
+        "set": {"name": name, "value": value, "source": home},
+        "share": f"commit {home}, so that each clone of this repository uses the setting",
+    }
+
+
+def _brief(directory: Path | str, raw: str) -> dict[str, object]:
+    value = _json(raw)
+    if not isinstance(value, bool):
+        raise SettingError(f"{vault_config.BRIEF} takes true or false, not {raw!r}")
+    root = _repository_root(Path(directory))
+    if root is None:
+        raise SettingError(
+            f"{vault_config.BRIEF} lives in {vault_config.SETTINGS_PATH.as_posix()} at the "
+            f"root of a git repository, and {directory} is in none; run config in a clone"
+        )
+    home = vault_config.SETTINGS_PATH.as_posix()
+    return _kept(root / vault_config.SETTINGS_PATH, vault_config.BRIEF, value, home)
+
+
 def write(directory: Path | str, name: str, raw: str) -> dict[str, object]:
 
+    if name == vault_config.BRIEF:
+        return _brief(directory, raw)
     if name in _ELSEWHERE:
         home, command = _ELSEWHERE[name]
         raise SettingError(
@@ -146,6 +217,9 @@ def write(directory: Path | str, name: str, raw: str) -> dict[str, object]:
         raise SettingError(f"no setting is named {name!r}; the settings are {', '.join(NAMES)}")
     value = decode(raw)
     ledger = Path(directory)
+    config = vault_config.load(ledger.resolve())
+    if config is not None and (name == vault_config.CHECK or not ledger.is_dir()):
+        return _write_beside_vault(config, directory, name, value)
     path = ledger / templates.TEMPLATE_FILE
     with events.LedgerLock(ledger):
         updated = {**templates.read(ledger), name: value}
@@ -162,9 +236,12 @@ def create_prefix(directory: Path | str, given: str) -> str:
     config = vault_config.load(Path(directory).resolve())
     chosen = given or templates.load(directory).prefix or (config.prefix if config else "")
     if not chosen:
+        ledger = Path(directory).resolve()
+        name = derived_prefix((_repository_root(ledger) or ledger.parent.parent).name)
         raise SettingError(
-            f"create needs an id prefix and {directory} sets none: pass --prefix NAME, or "
-            f"set it once for the ledger with `config {directory} set prefix NAME`"
+            f"create needs an id prefix and {directory} sets none: run "
+            f"`{holders.kit_cli()} config {directory} set prefix {name}`, "
+            f"or pass --prefix {name}"
         )
     return chosen
 

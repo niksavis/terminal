@@ -8,7 +8,7 @@ TEMPLATE_FILE = "template.json"
 SCHEMA = "basicly.tracker.template.v1"
 EXTEND = "extend"
 OVERRIDE = "override"
-_KEYS = frozenset({"schema", "mode", "sections", "types", "stale_days", "prefix"})
+_KEYS = frozenset({"schema", "mode", "sections", "types", "stale_days", "prefix", "overseer_check"})
 DEFAULT_STALE_DAYS = 14
 
 
@@ -22,6 +22,7 @@ class Template(NamedTuple):
     types: tuple = ()
     stale_days: int = DEFAULT_STALE_DAYS
     prefix: str = ""
+    overseer_check: bool = False
 
     @property
     def extends(self) -> bool:
@@ -80,6 +81,9 @@ def parse(data: dict, path: Path) -> Template:
     prefix = data.get("prefix", "")
     if not isinstance(prefix, str):
         raise TemplateError(f"{path} prefix must be a string, not {prefix!r}")
+    overseer_check = data.get("overseer_check", False)
+    if not isinstance(overseer_check, bool):
+        raise TemplateError(f"{path} overseer_check must be true or false, not {overseer_check!r}")
     return Template(
         mode,
         _headings(data.get("sections", []), f"{path} sections"),
@@ -88,4 +92,5 @@ def parse(data: dict, path: Path) -> Template:
         ),
         stale_days,
         prefix,
+        overseer_check,
     )

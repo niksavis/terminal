@@ -70,8 +70,9 @@ def write(directory: Path | str, out: Path) -> dict[str, object]:
         raise ValueError(f"{out} exists; name a new sheet file")
     states = record_view.queries.folded(directory)
     rows = _owing(directory)
+    ledger = record_view.queries.vault_pending.typed_ledger(directory)
     if not rows:
-        return {"written": "", "records": [], "next": "ready"}
+        return {"written": "", "records": [], "next": f"ready {ledger}"}
     blocks = []
     for row in rows:
         fields = states[str(row["record"])].fields
@@ -84,7 +85,7 @@ def write(directory: Path | str, out: Path) -> dict[str, object]:
     return {
         "written": out.as_posix(),
         "records": [row["record"] for row in rows],
-        "next": f"fill each acceptance line in {out.as_posix()}, then: apply-sheet {directory}",
+        "next": f"fill each acceptance line in {out.as_posix()}, then: apply-sheet {ledger}",
     }
 
 

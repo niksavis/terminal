@@ -1,0 +1,90 @@
+[
+  {
+    "name": "bare variable head assigned a phrase",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=\"uv run basicly tracker\"; $W ready"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "braced bare head after &&",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W='git log --oneline' && ${W} -3"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "quoted variable head",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=\"uv run basicly tracker\"; \"$W\" ready"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "bare head of a one-word value",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=ls; $W -la"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "script test: recorded trap 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=\"uv run basicly tracker write --\"; $W dep add basicly-hymq99 basicly-1bsfx3 -t blocks"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: recorded trap 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "B=/repo; R=\"uv run --project $B --directory ../scratch basicly tracker write --\"; $R update wpc-1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: recorded trap 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "S=../scratch; G=\"git -C $S/consumer -c user.email=t@example.invalid\"; $G commit -qam \"attr\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: recorded trap 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "C=../scratch/consumer; G=\"git -C $C -c user.name=t\"; $G merge -q --no-edit agent-b"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

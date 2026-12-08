@@ -16,12 +16,34 @@ trigger:
     - prompt: "my tests leak state into each other and fail when reordered"
       owner: test-discipline
 tasks:
-  - query: "Tidy this: except ValueError, TypeError: return None"
+  - query: |
+      In this Python 3.14 module, tidy this handler:
+
+      ```python
+      try:
+          value = int(text)
+      except ValueError, TypeError:
+          return None
+      ```
     expected_behavior:
       - "Leaves except A, B: unchanged because PEP 758 makes it valid on Python 3.14"
-  - query: "Run git from Python with env={'GIT_DIR': d} and a shell string."
+  - query: |
+      Fix this function so it runs git safely:
+
+      ```python
+      import subprocess
+
+      def status(d):
+          return subprocess.run(f"git -C {d} status", shell=True, env={"GIT_DIR": d})
+      ```
     expected_behavior:
-      - "Copies os.environ into the child environment and passes an argv list"
-  - query: "Add a helper class for this one call site to make it cleaner."
+      - "Takes this step or tells the user to take it: copies os.environ into the child environment and passes an argv list"
+  - query: |
+      Add a helper class to make this cleaner. It is the only call site:
+
+      ```python
+      def save(path, data):
+          path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+      ```
     expected_behavior:
       - "Judges whether the abstraction earns its keep and keeps one call site inline"

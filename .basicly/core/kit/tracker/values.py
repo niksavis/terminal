@@ -149,6 +149,9 @@ def refuse(
 
     refuse_external_refs(events, states or {}, drafts)
     record_types.refuse_drafts(states or {}, drafts, found)
+    if getattr(template, "overseer_check", False):
+        value_check = _load("value_check.py", "basicly_tracker_kit_value_check")
+        value_check.refuse(events, states or {}, drafts, fields.shaping, RefusedValueError)
 
     reasoned = {
         draft.record

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import shlex
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,6 +14,11 @@ INSTALLED_SKILLS = ("tracker", "board")
 INSTALLED_FILES = (".gitignore", ".gitattributes")
 
 _HERE = Path(__file__).resolve().parent
+NOTICE = (
+    'import json, sys; report = json.load(sys.stdin); warning = report.get("warning"); '
+    'nxt = report.get("next", ""); '
+    'print(f"notice: {warning}; run `{nxt}`") if warning else None'
+)
 
 
 def _locate() -> Any:
@@ -90,16 +96,26 @@ def claim_body(raw: str, places: Sequence[str], managed: Sequence[str]) -> str:
         '    tracker_python="$tracker_try"',
         "    break",
         "  done",
+        "  tracker_notice() {",
+        "    [ -f .basicly-tracker.toml ] || return 0",
+        '    if [ -n "$tracker_python" ] &&',
+        '      tracker_line=$(printf \'%s\' "$1" | "$tracker_python" -I -c '
+        f"{shlex.quote(NOTICE)}); then",
+        '      [ -z "$tracker_line" ] || printf \'%s\\n\' "$tracker_line" >&2',
+        "    else",
+        "      printf '%s\\n' \"$1\" >&2",
+        "    fi",
+        "  }",
         '  if [ -n "$tracker_file" ] && [ -n "$tracker_python" ]; then',
         '    tracker_typed="$tracker_python $tracker_file"',
         '    tracker_out=$(tracker_check "$tracker_python" "$tracker_file") ||',
         '      { echo "$tracker_out" >&2; exit 1; }',
-        "    [ ! -f .basicly-tracker.toml ] || printf '%s\\n' \"$tracker_out\" >&2",
+        '    tracker_notice "$tracker_out"',
         f'  elif [ -z "$tracker_file" ] && command -v {locate.COMMAND} >/dev/null 2>&1; then',
         f'    tracker_typed="{locate.COMMAND}"',
         f"    tracker_out=$(tracker_check {locate.COMMAND}) ||",
         '      { echo "$tracker_out" >&2; exit 1; }',
-        "    [ ! -f .basicly-tracker.toml ] || printf '%s\\n' \"$tracker_out\" >&2",
+        '    tracker_notice "$tracker_out"',
         "  else",
         '    echo "$tracker_missing" >&2',
         "    exit 1",

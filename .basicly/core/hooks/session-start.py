@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess  # nosec B404
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +35,9 @@ def _repo_root() -> Path:
 
 
 def cli_command() -> list[str] | None:
-    return _engine_pin().engine_command(["session", "start"], _repo_root(), uvx_fallback=False)
+    return _engine_pin().engine_command(
+        ["session", "start"], _repo_root(), uvx_fallback=False, allow_newer=True
+    )
 
 
 def orientation() -> str | None:
@@ -84,6 +88,78 @@ def within_cap(report: str) -> str:
     return report[: HOOK_OUTPUT_CAP - len(notice)] + notice
 
 
+BRIEF_SOURCES = frozenset({"startup", "clear"})
+BRIEFS = Path(__file__).resolve().parents[1] / "kit" / "tracker" / "briefs.py"
+STATUS_TIMEOUT_S = 5.0
+FORGET = "python3 .basicly/core/hooks/session-brief.py --forget"
+BRIEF_ERRORS = (
+    AttributeError,
+    ImportError,
+    LookupError,
+    OSError,
+    RuntimeError,
+    TypeError,
+    ValueError,
+)
+
+
+def record_status(record: str) -> str:
+    try:
+        done = subprocess.run(  # nosec B603 — argv list, no shell, the kit's own cli.py
+            [sys.executable, str(BRIEFS.with_name("cli.py")), "show", ".basicly/ledger", record],
+            cwd=_repo_root(),
+            env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=STATUS_TIMEOUT_S,
+            check=False,
+        )
+        shown = json.loads(done.stdout) if done.returncode == 0 else {}
+    except OSError, ValueError, subprocess.SubprocessError:
+        return ""
+    return str(shown.get("status", "")) if isinstance(shown, dict) else ""
+
+
+def _claude() -> bool:
+    try:
+        specs = json.loads(os.environ.get("BASICLY_HOOK_SPECS", "[]"))
+        return specs[0]["manager"] == "claude"
+    except ValueError, LookupError, TypeError:
+        return False
+
+
+def brief(payload: dict) -> str:
+    session = payload.get("session_id")
+    if not _claude() or payload.get("source") not in BRIEF_SOURCES or not isinstance(session, str):
+        return ""
+    try:
+        spec = importlib.util.spec_from_file_location("basicly_hook_briefs", BRIEFS)
+        if spec is None or spec.loader is None:
+            return ""
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        cwd = payload.get("cwd")
+        root = Path(cwd) if isinstance(cwd, str) and cwd else Path.cwd()
+        shown = module.show(
+            root, session, module.Host(os.environ, time.time, record_status, FORGET)
+        )
+        return shown if isinstance(shown, str) else ""
+    except BRIEF_ERRORS:
+        return ""
+
+
+def with_brief(shown: str, report: str) -> str:
+    if not shown:
+        return report
+    shown = shown[: HOOK_OUTPUT_CAP // 2]
+    room = HOOK_OUTPUT_CAP - len(shown) - 2
+    notice = CUT_NOTICE.format(cap=HOOK_OUTPUT_CAP)
+    if len(report) > room:
+        report = report[: room - len(notice)] + notice
+    return f"{shown}\n\n{report}"
+
+
 def _refused(reason: str) -> None:
     print(f"session-start: implementation refused, {reason}", file=sys.stderr)
 
@@ -108,6 +184,7 @@ def main() -> int:
             "tracker startup supplied no persistent memory; run repository bootstrap before work"
         )
         return 2
+    report = with_brief(brief(payload), report)
     if wants_json_output(payload):
         print(json.dumps({"additionalContext": report}))
     else:

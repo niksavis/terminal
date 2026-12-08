@@ -1,52 +1,13 @@
 from __future__ import annotations
 
-import importlib.util
 import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
-from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_runner import load_cache, project_root, run_checks
 from engine_verify import cache_savings
-
-_EVENTS_SOURCE = Path(__file__).resolve().parent.parent / "kit" / "tracker" / "events.py"
-
-_LEDGER_DIR = Path(".basicly") / "ledger"
-
-
-def _kit_module(source: Path, name: str) -> Any:
-
-    if not source.is_file():
-        return None
-    spec = importlib.util.spec_from_file_location(name, source)
-    if spec is None or spec.loader is None:
-        return None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules.setdefault(name, module)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _kit_events() -> Any:
-    return _kit_module(_EVENTS_SOURCE, "basicly_tracker_kit_events")
-
-
-def _kit_freeze() -> Any:
-    return _kit_module(_EVENTS_SOURCE.with_name("ledger_freeze.py"), "basicly_tracker_kit_freeze")
-
-
-def ledger_write_in_flight(repo_root: Path) -> bool:
-    events = _kit_events()
-    if events is None:
-        return False
-    ledger = repo_root / _LEDGER_DIR
-    if ledger.is_file():
-        freeze = _kit_freeze()
-        if freeze is not None and freeze.check(ledger) is not None:
-            return False
-    return events.locking.is_held(ledger / events.LOCK_NAME)
 
 
 def _unset(sha: str) -> bool:
@@ -96,14 +57,6 @@ def _local_push(root: Path) -> int:
 
 def main() -> int:
     root = project_root()
-    if ledger_write_in_flight(Path(os.environ.get("BASICLY_CHECKOUT") or root)):
-        print(
-            "pre-push: a ledger write is in flight, so this push would race it.\n"
-            "Your commits and unstaged files are unchanged.\n"
-            "Wait for the landing to finish, then push again.",
-            file=sys.stderr,
-        )
-        return 1
     if not os.environ.get("CI"):
         return _local_push(root)
     if load_cache(root) and cache_savings(root) > 0:

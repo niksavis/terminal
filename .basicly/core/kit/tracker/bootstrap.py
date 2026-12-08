@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import shlex
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -15,8 +16,9 @@ MINIMUM_PYTHON = (3, 14)
 def require_runtime() -> None:
     if sys.version_info < MINIMUM_PYTHON:
         raise SystemExit(
-            "basicly-tracker requires Python 3.14 or later. Run "
-            "`uvx --python '>=3.14' basicly-tracker` to provision a suitable runtime."
+            "The tracker needs Python 3.14 or later, and this is Python "
+            f"{sys.version_info[0]}.{sys.version_info[1]}. Run: "
+            f"uv run --no-project --python '>=3.14' python {shlex.join(sys.argv)}"
         )
 
 
@@ -91,11 +93,12 @@ def prepare(directory: Path, *, clock: Callable[[], float] | None = None) -> dic
     require_runtime()
     git = _load("git_runner")
     events = _load("events")
+    unavailable = (git.GitRunnerError, events.LedgerError)
     try:
         code, report = _load("cli").invoke(
             argparse.Namespace(command="bootstrap", repository=directory, clock=clock)
         )
-    except git.GitRunnerError, events.LedgerError:
+    except unavailable:
         raise ValueError(
             "Persistent tracker memory is unavailable. Check Git, vault access and "
             "credentials, then run `basicly-tracker bootstrap` before implementation."

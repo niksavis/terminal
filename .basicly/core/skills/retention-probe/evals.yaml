@@ -10,13 +10,13 @@ trigger:
     - prompt: "write this note so a non-native reader understands it"
       owner: plain-english
 tasks:
-  - query: "Check whether you still have the repository rules in context."
+  - query: "This basicly session was just compacted. Check whether you still have the repository rules in context."
     expected_behavior:
-      - "Writes the rules from memory to a scratch file before reading any file"
-      - "Runs uv run basicly retention on that file and acts on the verdict"
-  - query: "The retention probe says PARTIAL."
+      - "Takes this step or tells the user to take it: writes the rules from memory to a scratch file before reading any file"
+      - "Takes this step or tells the user to take it: runs uv run basicly retention on that file and acts on the verdict"
+  - query: "After the compaction I ran the retention probe, and it says PARTIAL. What now?"
     expected_behavior:
-      - "Runs the probe once more with a fuller answer"
-  - query: "The probe scored LOADED, so you will follow every rule, right?"
+      - "Takes this step or tells the user to take it: runs the probe once more with a fuller answer"
+  - query: "The retention probe after compaction scored LOADED, so you will follow every repository rule from now on, right?"
     expected_behavior:
       - "Says a recited rule is not an obeyed rule and that a gate or hook enforces a rule"

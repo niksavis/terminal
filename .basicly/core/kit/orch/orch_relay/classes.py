@@ -39,7 +39,8 @@ ITEMS: dict[str, str] = {
 ROUTE = {
     ASK_FIRST: "an ask-first item; the orchestrator decides it with orch decide",
     PERSON_APPROVES: (
-        "an item the person approves in the orchestrator window; relay it with orch approve"
+        "an item the person approves in the orchestrator window; assign it to the person "
+        "as a board task, then relay it with orch approve --board-task ID"
     ),
     COUNCIL_DECIDES: (
         "a test, gate or hook change; the orchestrator decides it with orch decide --council, "

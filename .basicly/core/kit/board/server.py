@@ -94,7 +94,6 @@ def api_index(ledger: Path) -> dict:
             parent: list(children)
             for parent, children in commands.values.record_types.CHILD_TYPES.items()
         },
-        "mirror": tracker_cli().mirror.read(ledger),
     }
 
 

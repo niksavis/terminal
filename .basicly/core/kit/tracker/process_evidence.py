@@ -31,7 +31,6 @@ labels = _load("labels")
 evidence_checks = _load("evidence_checks")
 small_task = _load("small_task")
 conversation = _load("conversation")
-landing = _load("landing_evidence")
 small = small_task.small
 _text = evidence_checks.filled_text
 _command = evidence_checks.filled_command
@@ -56,8 +55,8 @@ SEMANTIC_FIELDS = frozenset({
     "requirements",
     "issue_type",
 })
-MANAGED_FIELDS = frozenset({REVIEW_FIELD, CONFIRMATION_FIELD, landing.FIELD})
-NO_REVIEW = "no review is recorded; run review --evidence"
+MANAGED_FIELDS = frozenset({REVIEW_FIELD, CONFIRMATION_FIELD, "landing_evidence"})
+NO_REVIEW = "no review is recorded; run `review <ledger> <record> --evidence <json>`"
 
 
 class ProcessEvidenceError(evidence_checks.NextStepsError, events.LedgerError):
@@ -401,9 +400,6 @@ def closing_owed(
     *,
     template=None,
 ) -> tuple[str, ...]:
-    held = events.fold(found).records.get(record)
-    if landing.complete(fields, criteria(fields), held.artifacts if held is not None else {}):
-        return small_task.owed(fields, len(criteria(fields))) if small(fields) else ()
     missing = (
         *readiness(found, record, fields, drafts, template=template),
         *_compact_plan(found, record, RevisionContext(fields, drafts, template)),

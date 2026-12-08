@@ -1,0 +1,87 @@
+[
+  {
+    "name": "edit of a generated instruction file",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": "AGENTS.md",
+        "old_string": "a",
+        "new_string": "b"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "write of the generated manifest",
+    "payload": {
+      "tool_name": "Write",
+      "tool_input": {
+        "file_path": ".basicly/generated-manifest.json",
+        "content": "{}"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "notebook edit of a generated file",
+    "payload": {
+      "tool_name": "NotebookEdit",
+      "tool_input": {
+        "notebook_path": ".claude/CLAUDE.md",
+        "new_source": "x"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "edit of a hand-written file",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": "README.md",
+        "old_string": "a",
+        "new_string": "b"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "write of a dotenv file",
+    "payload": {
+      "tool_name": "Write",
+      "tool_input": {
+        "file_path": ".env.generated",
+        "content": "x"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "edit without a path",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "old_string": "a",
+        "new_string": "b"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "script test: an edit of the generated AGENTS.md",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": "AGENTS.md"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  }
+]

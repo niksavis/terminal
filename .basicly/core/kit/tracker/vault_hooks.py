@@ -130,6 +130,7 @@ def status(clone: Any, *, clock: Clock) -> dict[str, object]:
     known = (clone.bare / "HEAD").is_file()
     stuck = vault_clone.unrepaired(clone, git_runner.run, HOOK_DEADLINE) if known else {}
     return {
+        "folder": str(clone.folder),
         "fetch_age_s": _age(clone.folder / vault_clone.FETCHED_NAME, clock),
         "writers": seen,
         "queued": len(queued),

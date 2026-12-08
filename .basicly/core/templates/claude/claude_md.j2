@@ -1,1 +1,3 @@
-{% from "common/baseline.j2" import render %}{{ render(header, fragments) }}
+{% from "common/baseline.j2" import render %}{% set own = namespace(items=[]) %}{% for fragment in fragments %}{% if 'all' not in fragment.applies_to %}{% set own.items = own.items + [fragment] %}{% endif %}{% endfor %}{{ header }}@../AGENTS.md
+{% if own.items %}
+{{ render("", own.items) }}{% endif %}

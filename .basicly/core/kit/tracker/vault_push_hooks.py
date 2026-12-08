@@ -103,6 +103,7 @@ class Target:
     hooks: Path
     expected: str
     override: bool
+    owned: bool
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,7 @@ def _script(target: Target, snapshot: Path) -> bytes:
         target.root.as_posix(),
         "--expected-remote",
         target.expected,
+        *(["--owned"] if target.owned else []),
     ]
     return (HOOK_PREFIX + "exec " + shlex.join(argv) + ' "$@"\n').encode("utf-8")
 
@@ -217,7 +219,8 @@ def _target(repository: Path, owned: bool) -> Target:
             "An unrelated pre-push hook already exists. "
             "Preserve it before installing vault protection."
         )
-    return Target(root, gitdir, hooks, expected, bool(current and current_path.resolve() != hooks))
+    override = bool(current and current_path.resolve() != hooks)
+    return Target(root, gitdir, hooks, expected, override, owned)
 
 
 def _install(repository: Path, owned: bool) -> dict[str, object]:

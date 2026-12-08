@@ -21,10 +21,8 @@ Name the file that the child creates:
 
 | Output | Scope entry |
 | --- | --- |
-| changelog fragment | `changelog.d/<parent-id>.<n>.<category>.md` |
-| config fragment | `basicly.d/<parent-id>.<n>.toml` |
 | projected skill | `.claude/skills/<name>/SKILL.md` |
 
-`<n>` is the parent's highest existing child number plus the child's position in the plan; read the existing children with `basicly tracker show PARENT-ID` first.
+Do not name the child's changelog fragment or config fragment: the engine adds them to its scope, and a child has no id before it exists.
 A glob such as `changelog.d/*.md` or `.claude/skills/**` collides with every other child that matches it.
 If a glob matches more than a few files, say why in the plan.

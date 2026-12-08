@@ -73,9 +73,9 @@ def _open(roots: Sequence[Path], name: str) -> bool:
     return False
 
 
-def _exempt(command: str, repo: str, purpose: str | None, named: str) -> str:
+def _exempt(purpose: str | None, named: str, command: str, refusal: str) -> str:
     if purpose is None:
-        raise RefusedError(NO_GOAL.format(command=command, repo=repo, daily=DAILY))
+        raise RefusedError(refusal)
     if not RECORD_ID.fullmatch(named):
         raise RefusedError(
             f"{command} refuses --purpose {purpose} without --purpose-record: name the open "
@@ -85,6 +85,14 @@ def _exempt(command: str, repo: str, purpose: str | None, named: str) -> str:
 
 
 def check(command: str, args: argparse.Namespace, cwd: Path) -> str:
+    return _gate(command, args, cwd, None)
+
+
+def spend(command: str, args: argparse.Namespace, cwd: Path, refusal: str) -> str:
+    return _gate(command, args, cwd, refusal)
+
+
+def _gate(command: str, args: argparse.Namespace, cwd: Path, refusal: str | None) -> str:
     if not args.repo:
         raise RefusedError(NO_REPO.format(command=command))
     workspace = log.repo_root(cwd)
@@ -93,9 +101,10 @@ def check(command: str, args: argparse.Namespace, cwd: Path) -> str:
     target = record.find(tracker)
     notes = tracker.notes(target)
     day = log.utc_now().date().isoformat()
-    if any(goal.repo == repo for goal in goals.of_day(notes, day)):
+    if refusal is None and any(goal.repo == repo for goal in goals.of_day(notes, day)):
         return ""
-    purpose = _exempt(command, repo, args.purpose, args.purpose_record.strip())
+    refused = refusal or NO_GOAL.format(command=command, repo=repo, daily=DAILY)
+    purpose = _exempt(args.purpose, args.purpose_record.strip(), command, refused)
     spent = used(notes, day)
     if len(spent) >= DAILY:
         events = ", ".join(event for event, _ in spent)

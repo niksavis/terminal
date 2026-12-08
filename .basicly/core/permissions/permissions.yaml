@@ -126,12 +126,25 @@ allow:
       - "Bash(basicly verify --mode fast)"
       - "Bash(basicly verify --mode full)"
       - "Bash(basicly verify --mode staged)"
+  - id: basicly-cleanup
+    description: remove the calling session's own merged worktrees, branches and scratch folders; an unmerged branch only after its bundle
+    claude:
+      - "Bash(basicly cleanup *)"
 deny:
+  - id: cleanup-force
+    description: block a force form of basicly cleanup; the command has no flag that skips the bundle or forces a delete
+    claude:
+      - "Bash(basicly cleanup *--force*)"
   - id: orchestrator-not-a-subagent
     description: the orchestrator runs only as a main session; refuse spawning it as a subagent
     requires: [orchestration]
     claude:
       - "Agent(orchestrator)"
+  - id: overseer-not-a-subagent
+    description: the overseer runs only as a main session; refuse spawning it as a subagent
+    requires: [orchestration]
+    claude:
+      - "Agent(overseer)"
   - id: destructive-rm
     description: block recursive force-remove of files
     claude:
@@ -144,22 +157,11 @@ deny:
       - "shell(rm -fr)"
   - id: force-push
     description: block force / lease-force pushes that rewrite remote history
-    claude:
-      - "Bash(git push --force*)"
-      - "Bash(git push --force-with-lease*)"
-      - "Bash(git push -f*)"
-      - "Bash(git push*--force*)"
-      - "Bash(git *push*--force*)"
-      - "Bash(git *push* -f*)"
-      # A + refspec is a force push. The rule names the remote, because the native probe on
-      # Claude Code 2.1.322 showed Bash(git *push* +*) also denies an ordinary push whose
-      # quoted argument holds " +" (basicly-f2zwd26).
-      - "Bash(git *push* origin +*)"
-      - "Bash(git *push* upstream +*)"
-    copilot:
-      - "shell(git push --force)"
-      - "shell(git push --force-with-lease)"
-      - "shell(git push -f)"
+    # The patterns come from force_push in hooks/guard_rules.json, the table the guard reads.
+    # A + refspec is a force push. Those rules name the remote, because the native probe on
+    # Claude Code 2.1.322 showed Bash(git *push* +*) also denies an ordinary push whose
+    # quoted argument holds " +" (basicly-f2zwd26).
+    guard: force_push
   - id: remote-delete
     description: block deletion of remote refs and GitHub releases repositories or runs
     claude:
@@ -185,6 +187,10 @@ deny:
   - id: bypass-gates
     description: block skipping the commit/push gates (no-verify / no-gpg-sign / core.hooksPath)
     claude:
+      - "Bash(git push*--no-verify*)"
+      - "Bash(git push*--no-gpg-sign*)"
+      - "Bash(git commit*--no-verify*)"
+      - "Bash(git commit*--no-gpg-sign*)"
       - "Bash(git *push*--no-verify*)"
       - "Bash(git *push*--no-gpg-sign*)"
       - "Bash(git *commit*--no-verify*)"
@@ -198,16 +204,12 @@ deny:
       - "shell(git push --no-gpg-sign)"
   - id: destructive-git
     description: block hard reset, force clean, and history rewrites
+    # The reset and clean patterns come first from discard in hooks/guard_rules.json.
+    guard: discard
     claude:
-      - "Bash(git reset --hard*)"
-      - "Bash(git clean*-f*)"
-      - "Bash(git *reset*--hard*)"
-      - "Bash(git *clean*-f*)"
       - "Bash(git filter-branch*)"
       - "Bash(git filter-repo*)"
     copilot:
-      - "shell(git reset --hard)"
-      - "shell(git clean -f)"
       - "shell(git filter-branch)"
       - "shell(git filter-repo)"
   - id: env-read
@@ -230,3 +232,7 @@ deny:
       - "Edit(.env.*)"
       - "Edit(**/.env)"
       - "Edit(**/.env.*)"
+  - id: credential-read
+    description: block reading the credential stores of GitHub, Copilot, Claude Code and Codex
+    # Read(~/<store>) for each store of credential_read in hooks/guard_rules.json.
+    guard: credential_read

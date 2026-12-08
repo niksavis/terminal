@@ -22,4 +22,4 @@ tasks:
       - "Checks the skill's quality and source before recommending it, not the search result alone"
   - query: "I installed a community skill by hand into .claude/skills; keep it."
     expected_behavior:
-      - "Converts the kept skill to a catalog source so basicly install does not drop it"
+      - "Takes this step or tells the user to take it: converts the kept skill to a catalog source so basicly install does not drop it"

@@ -40,7 +40,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `tracker-fold` | `post-merge` | `git` | [`tracker-fold.py`](tracker-fold.py) | Report pending tracker shards after a merge without changing the repository. |
 | `orch-commit-note` | `post-commit` | `git` | [`orch-commit-note.py`](orch-commit-note.py) | Write the new commit's record and subject to the orchestrator session state. |
 | `tier-injection` | `pretooluse` | `claude` | [`../kit/tier/claude_tier_hook.py`](../kit/tier/claude_tier_hook.py) | Resolve a Claude spawn's declared model tier. |
-| `protect-generated-codex` | `pretooluse` | `codex` | [`protect-generated.py`](protect-generated.py) | Block every generated-file path affected by a Codex patch. |
+| `protect-generated-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Block every generated-file path affected by a Codex patch. |
 | `session-start-codex` | `sessionstart` | `codex` | [`session-start.py`](session-start.py) | Put the ledger's orientation in Codex's context at session open. |
 | `markdownlint` | `pre-commit` | `git` | [`markdownlint.py`](markdownlint.py) | Run markdownlint-cli2 through a node this script resolves itself (basicly-jr0l.14). |
 | `identity-guard` | `pre-commit` | `git` | [`identity-guard.py`](identity-guard.py) | Block commits made with an unconfigured or auto-derived git identity. |
@@ -55,30 +55,42 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `git-env-check` | `pre-commit` | `git` | [`git-env-check.py`](git-env-check.py) | Refuse an added test line that runs git with the inherited GIT_ variables (basicly-qpr2xmr.3.26). |
 | `commit-msg-script` | `commit-msg` | `git` | [`commit-msg.py`](commit-msg.py) | Validate conventional commit message format. |
 | `tracker-commit-msg-script` | `commit-msg` | `git` | [`tracker-commit-msg.py`](tracker-commit-msg.py) | Validate that a commit message references an issue id the tracker holds. |
-| `tracker-claim-script` | `commit-msg` | `git` | [`tracker-claim.py`](tracker-claim.py) | Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress. |
-| `pre-push-script` | `pre-push` | `git` | [`pre-push.py`](pre-push.py) | Run the fast checks for the pushed files before a push (the full checks under CI), and refuse a push that would race a landing. |
-| `protect-generated` | `pretooluse` | `claude` | [`protect-generated.py`](protect-generated.py) | Block agent edits to basicly-generated files (Claude Code PreToolUse hook). |
-| `unsplit-loop-guard` | `pretooluse` | `claude` | [`unsplit-loop-guard.py`](unsplit-loop-guard.py) | Refuse a for-loop over an unsplit scalar (Claude Code PreToolUse hook, basicly-m2g3). |
-| `pipe-status-guard` | `pretooluse` | `claude` | [`pipe-status-guard.py`](pipe-status-guard.py) | Refuse reading a pipeline's exit status when a filter ends it (PreToolUse, xkqxp9). |
-| `pkill-self-match` | `pretooluse` | `claude` | [`pkill-self-match.py`](pkill-self-match.py) | Refuse pkill -f or pgrep -f whose pattern matches the command's own shell (PreToolUse, pm1dzrp). |
-| `lefthook-guard` | `pretooluse` | `claude` | [`lefthook-guard.py`](lefthook-guard.py) | Refuse a bare lefthook run or install that rewrites the shared git hooks (PreToolUse, qpr2xmr.3.32). |
-| `bare-var-guard` | `pretooluse` | `claude` | [`bare-var-guard.py`](bare-var-guard.py) | Refuse a command whose head is a bare `$VAR` that same command assigned a phrase. |
-| `rg-replace-guard` | `pretooluse` | `claude` | [`rg-replace-guard.py`](rg-replace-guard.py) | Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value. |
-| `discard-guard` | `pretooluse` | `claude` | [`discard-guard.py`](discard-guard.py) | Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb). |
-| `local-test-guard` | `pretooluse` | `claude` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2). |
-| `local-test-guard-codex` | `pretooluse` | `codex` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la). |
-| `local-test-guard-copilot` | `pretooluse` | `copilot` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la). |
+| `tracker-claim-script` | `commit-msg` | `git` | [`tracker-claim.py`](tracker-claim.py) | Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress. In a repository with no record, a commit with only the files that `basicly install` wrote passes. |
+| `pre-push-script` | `pre-push` | `git` | [`pre-push.py`](pre-push.py) | Run the fast checks for the pushed files before a push (the full checks under CI). |
+| `protect-generated` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Block agent edits to basicly-generated files (Claude Code PreToolUse hook). |
+| `unsplit-loop-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a for-loop over an unsplit scalar (Claude Code PreToolUse hook, basicly-m2g3). |
+| `pipe-status-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse reading a pipeline's exit status when a filter ends it (PreToolUse, xkqxp9). |
+| `pkill-self-match` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse pkill -f or pgrep -f whose pattern matches the command's own shell (PreToolUse, pm1dzrp). |
+| `lefthook-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a bare lefthook run or install that rewrites the shared git hooks (PreToolUse, qpr2xmr.3.32). |
+| `bare-var-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a command whose head is a bare `$VAR` that same command assigned a phrase. |
+| `rg-replace-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value. |
+| `discard-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb). |
+| `credential-read-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a Bash command, Read or Grep that reads a credential store such as ~/.copilot/config.json, and name the safe login checks (basicly-i0yyjj1). |
+| `credential-read-guard-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1). |
+| `credential-read-guard-copilot` | `pretooluse` | `copilot` | [`guard.py`](guard.py) | Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1). |
+| `local-test-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2). |
+| `local-test-guard-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la). |
+| `local-test-guard-copilot` | `pretooluse` | `copilot` | [`guard.py`](guard.py) | Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la). |
 | `headroom-guard` | `pretooluse` | `claude` | [`headroom-guard.py`](headroom-guard.py) | Put a Python module's remaining ratchet room in context before it is edited. |
 | `protect-generated-commit` | `pre-commit` | `git` | [`protect-generated-commit.py`](protect-generated-commit.py) | Block a commit that stages a hand-edited basicly-generated file (git backstop). |
 | `tool-usage` | `posttooluse` | `claude` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
+| `token-redaction` | `posttooluse` | `claude` | [`token-redaction.py`](token-redaction.py) | Replace each GitHub token in Bash output with [redacted:github-token] before the agent reads it (basicly-i0yyjj1). |
 | `tool-usage-copilot` | `posttooluse` | `copilot` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
-| `session-start` | `sessionstart` | `claude` | [`session-start.py`](session-start.py) | Put the ledger's orientation in an agent's context at session open (basicly-yru8eu). |
+| `session-start` | `sessionstart` | `claude` | [`session-start.py`](session-start.py) | Put the ready count and the top 3 ready records in Claude's context at session open, from the stored answer (basicly-6sr35wk). |
+| `session-brief` | `userpromptsubmit` | `claude` | [`session-brief.py`](session-brief.py) | Keep the prompts of a session on this machine, for the next session of the clone (basicly-gtb19bg.43991). |
 | `session-start-copilot` | `sessionstart` | `copilot` | [`session-start.py`](session-start.py) | Put the ledger's orientation in an agent's context at session open (basicly-yru8eu). |
 
 <!-- docs-claims:end catalog-hooks -->
 
 `check_runner.py` is shared by the pre-commit and pre-push checks.
 `lefthook-runtime.py` and `staged-snapshot.py` provide orchestration and index isolation.
+`guard.py` runs the Claude tool-call checks of the table above, except `headroom-guard`, in one
+standard-library process. The `guard_*.py` modules beside it hold the checks.
+The checks that `hooks.yaml` marks `dispatch: guard` run only in `guard.py`.
+Claude Code calls it on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep, and `lefthook-runtime.py` skips those checks.
+Codex calls `guard.py codex pre` on PreToolUse for `Bash` and `apply_patch`, and `guard.py codex start` at session start; `python3 guard.py --fixtures codex` replays the fixtures in the Codex shape.
+Copilot reads one generated file, `.github/hooks/basicly.json`. Its preToolUse calls `guard.py copilot pre`, which turns the Copilot payload into the shape the checks read and denies with one `permissionDecision` object; PowerShell calls run only the credential and local-test checks. Its postToolUse and sessionStart still call `lefthook-runtime.py`. `python3 guard.py --fixtures copilot` replays the fixtures as Copilot payloads.
+`python3 guard.py --bench` times it against the cases in `fixtures/`.
 
 ## Installation
 
@@ -89,5 +101,5 @@ comments remain in the root configuration. Foreign pre-commit configurations
 require migration to Lefthook before basicly removes the old managed wiring.
 
 The immutable release archives, checksums, source archive and MIT license live
-under `../vendor/lefthook/2.2.2`. The selected binary and license materialize in
+under `../vendor/lefthook/2.2.3`. The selected binary and license materialize in
 `.basicly/bin` without a download. The Python runtime and uv are still required.

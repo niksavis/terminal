@@ -86,8 +86,8 @@ def _digest(paths: tuple[Path, ...], template: Any) -> str:
     return digest.hexdigest()
 
 
-def present(clone: Any, want: Any, *, clock: Callable[[], float]) -> Path:
-    base = vault_view.present(clone, want, clock=clock)
+def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = True) -> Path:
+    base = vault_view.present(clone, want, clock=clock, wait=wait)
     template = vault_view.templates.read(base)
     queue = clone.folder / vault_queue.QUEUE_NAME
     key = _digest((clone.folder / vault_view.vault_clone.EVENTS_NAME, queue), template)
@@ -110,6 +110,11 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float]) -> Path:
         vault_view.vault_clone.durable(folder / PENDING_NAME, json.dumps(sorted(unshared)) + "\n")
         vault_view.vault_clone.durable(marker, key)
     return folder
+
+
+def typed_ledger(directory: Path | str) -> str:
+    viewed = (Path(directory) / PENDING_NAME).is_file()
+    return ".basicly/ledger" if viewed else Path(directory).as_posix()
 
 
 def records(directory: Path | str) -> set[str]:

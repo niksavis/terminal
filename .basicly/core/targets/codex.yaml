@@ -11,7 +11,8 @@ tone: terse_directive
 # ancestor file in a consumer's tree spends the same budget. Codex truncates past it with
 # no warning in the TUI, /stats, exec or the VS Code extension (openai/codex#13386, open,
 # no maintainer response), so the failure is invisible and the margin is the whole defence.
-# 24576 is 75% of the limit, leaving 8 KiB for ancestors.
+# The light core (E1-S1) caps this file at 6144 bytes, 19% of the limit, leaving the rest
+# for ancestors; see targets/claude.yaml.
 #
 # The line cap is the adherence instrument and stays at 320. Measured 2026-09-12 by
 # `.scripts/retention_eval.py`: this file at 266 lines returned 92% of its own rules with a
@@ -22,7 +23,7 @@ tone: terse_directive
 # `basicly skills-build` already writes. Guidance that is not needed every session belongs
 # there rather than here.
 max_lines_warning: 320
-max_size_warning: 24576
+max_size_warning: 6144
 max_size_unit: bytes
 outputs:
   agents_baseline:

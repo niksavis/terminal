@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from orch_lessons import log
@@ -16,7 +17,7 @@ DONE = re.compile(
 HEADER = f"{'type':<12} {'records':>7} {'mean %':>7} {'max %':>6} {'crossed reset':>13}"
 
 
-def _texts(entry: dict[str, object]) -> list[str]:
+def texts(entry: dict[str, object]) -> list[str]:
     found = entry.get("comments", [])
     if not isinstance(found, list):
         return []
@@ -24,14 +25,29 @@ def _texts(entry: dict[str, object]) -> list[str]:
     return [t for t in texts if isinstance(t, str)]
 
 
-def gather(tracker: record.Tracker) -> dict[str, list[float | None]]:
+def entries(tracker: record.Tracker) -> list[object]:
     shown = json.loads(tracker.runner([*tracker.base, "list", tracker.ledger, "--query", QUERY]))
-    entries = shown.get("records", []) if isinstance(shown, dict) else []
+    found = shown.get("records", []) if isinstance(shown, dict) else []
+    return found if isinstance(found, list) else []
+
+
+def once(cwd: Path, tracker: record.Tracker | None = None) -> Callable[[], list[object]]:
+    held: list[list[object]] = []
+
+    def fetch() -> list[object]:
+        if not held:
+            held.append(entries(tracker or record.Tracker(log.repo_root(cwd))))
+        return held[0]
+
+    return fetch
+
+
+def gather(found: list[object]) -> dict[str, list[float | None]]:
     per_type: dict[str, list[float | None]] = {}
-    for entry in entries:
+    for entry in found:
         if not isinstance(entry, dict):
             continue
-        matches = [m for t in _texts(entry) if (m := DONE.match(t)) is not None]
+        matches = [m for t in texts(entry) if (m := DONE.match(t)) is not None]
         if not matches:
             continue
         newest = matches[-1]
@@ -55,9 +71,12 @@ def table(per_type: dict[str, list[float | None]]) -> list[str]:
     return rows
 
 
-def lines(cwd: Path, tracker: record.Tracker | None = None) -> list[str]:
+def lines(
+    cwd: Path,
+    tracker: record.Tracker | None = None,
+    fetch: Callable[[], list[object]] | None = None,
+) -> list[str]:
     try:
-        found = tracker or record.Tracker(log.repo_root(cwd))
-        return table(gather(found))
+        return table(gather((fetch or once(cwd, tracker))()))
     except (RefusedError, OSError, ValueError) as error:
         return [f"cost per record type: not read ({error})"]
