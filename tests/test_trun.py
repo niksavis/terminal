@@ -256,13 +256,18 @@ def stop(pid: int) -> None:
 
 
 def gone_or_zombie(pid: int) -> bool:
-    state = subprocess.run(
-        ["ps", "-o", "stat=", "-p", str(pid)],
+    listing = subprocess.run(
+        ["ps", "-A", "-o", "pgid=,stat="],
         capture_output=True,
         text=True,
-        check=False,
-    ).stdout.strip()
-    return not state or state.startswith("Z")
+        check=True,
+    ).stdout
+    states = [
+        fields[1]
+        for fields in (line.split() for line in listing.splitlines())
+        if len(fields) == 2 and fields[0] == str(pid)
+    ]
+    return all(state.startswith("Z") for state in states)
 
 
 def wait_until_gone(pid: int, seconds: float) -> None:
@@ -659,3 +664,34 @@ def test_stop_accepts_eperm_only_for_a_gone_or_zombie_group(
         live.wait()
         zombie.wait()
     stop(zombie.pid)
+
+
+@pytest.mark.skipif(ON_WINDOWS, reason="process groups and ps are POSIX")
+def test_stop_refuses_eperm_while_a_group_member_lives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(_pid: int, _sig: int) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    leader = subprocess.Popen(["sh", "-c", "sleep 30 & exit 0"], start_new_session=True)
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            state = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(leader.pid)],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            if state.startswith("Z"):
+                break
+            time.sleep(0.05)
+        assert state.startswith("Z"), state
+        monkeypatch.setattr(os, "killpg", refuse)
+        with pytest.raises(PermissionError):
+            stop(leader.pid)
+    finally:
+        monkeypatch.undo()
+        stop(leader.pid)
+        leader.wait()
+    assert gone_or_zombie(leader.pid)
