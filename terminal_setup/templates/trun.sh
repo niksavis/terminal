@@ -67,7 +67,17 @@ whole_number TRUN_MAX_BYTES "$max_bytes"
 max_bytes=$((10#$max_bytes))
 side_bytes=$((max_bytes / 2))
 
-state_home=${XDG_STATE_HOME:-$HOME/.local/state}
+state_home=${XDG_STATE_HOME:-}
+case "$state_home" in
+  /*) ;;
+  *) state_home="" ;;
+esac
+if [ -z "$state_home" ]; then
+  case "${HOME:-}" in
+    /*) state_home="$HOME/.local/state" ;;
+    *) refuse "set HOME or XDG_STATE_HOME to an absolute folder; neither is one, so trun has no place for its logs" ;;
+  esac
+fi
 runs="$state_home/terminal/runs"
 mkdir -p "$runs" || refuse "cannot create $runs"
 run_id="$(date -u +%Y%m%dT%H%M%SZ)-$$-$RANDOM"
@@ -80,7 +90,7 @@ log="$runs/$run_id.log"
 } > "$runs/$run_id.cmd"
 
 set -m
-bash --noprofile --norc -c 'trap "" HUP; exec bash --noprofile --norc -c "$1"' trun "$command" < /dev/null > "$log" 2>&1 &
+bash --noprofile --norc -c 'trap "" HUP; exec bash --noprofile --norc -c -- "$1"' trun "$command" < /dev/null > "$log" 2>&1 &
 pid=$!
 set +m
 

@@ -265,6 +265,53 @@ def test_rule4_refuses_a_wrong_limit_by_name(work: Path, state: Path) -> None:
         assert "hi" not in result.stdout, name
 
 
+def test_rule6_ignores_a_relative_xdg_state_home(work: Path, tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    environment["XDG_STATE_HOME"] = "relstate"
+    environment["HOME"] = str(home)
+    result = subprocess.run(
+        [str(BASH), str(TRUN), "echo kept"],
+        cwd=work,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert saved_path(result).is_relative_to(home / ".local" / "state" / "terminal" / "runs")
+    assert list(work.iterdir()) == []
+
+
+def test_rule6_refuses_by_name_with_no_home_and_no_state_home(work: Path) -> None:
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("GIT_") and key not in ("HOME", "XDG_STATE_HOME")
+    }
+    result = subprocess.run(
+        [str(BASH), str(TRUN), "echo hi"],
+        cwd=work,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert "HOME" in result.stderr
+    assert "XDG_STATE_HOME" in result.stderr
+    assert "unbound" not in result.stderr
+    assert list(work.iterdir()) == []
+
+
+def test_rule1_runs_a_command_that_starts_with_a_dash(work: Path, state: Path) -> None:
+    result = run_trun(work, state, "--", "-x")
+    assert "option requires an argument" not in result.stdout
+    assert lines_of(result)[-1] == "exit 127"
+
+
 def test_rule5_first_line_states_the_result(work: Path, state: Path) -> None:
     result = run_trun(work, state, "echo out; exit 3")
     saved = saved_path(result)
