@@ -12,7 +12,7 @@ from unittest import mock
 
 import pytest
 
-from terminal_setup import agents, cli, status, terminal_command
+from terminal_setup import agents, cli, configs, status, terminal_command
 from terminal_setup.cli import build_parser
 from terminal_setup.platform import SETUP_ARCHIVES, OperatingSystem
 
@@ -1198,3 +1198,22 @@ def test_the_trun_skill_tells_agents_the_timeout_and_folder_rules() -> None:
     assert "folder" in skill
     assert "taskkill /T /F /PID" in skill
     assert "kill -- -" in skill
+
+
+def test_the_wsl_trun_skill_needs_trun_in_wsl(tmp_path: Path) -> None:
+    runner = RecordingRunner(reporter=CapturingReporter())
+    platform_info = replace(_windows_platform(), home=tmp_path)
+
+    with (
+        mock.patch("terminal_setup.configs._is_windows_host", return_value=True),
+        mock.patch("terminal_setup.configs._to_wsl_path", return_value="/mnt/c/skill.md"),
+    ):
+        configs.deploy_claude_trun_skill(runner, platform_info)
+
+    wsl_scripts = [
+        " ".join(command) for command in runner.commands if "skills/trun" in " ".join(command)
+    ]
+    assert len(wsl_scripts) == 1
+    assert "command -v trun" in wsl_scripts[0]
+    assert '[ -x "$HOME/.local/bin/trun" ]' in wsl_scripts[0]
+    assert "trun is not installed in WSL; skipping the trun skill." in wsl_scripts[0]

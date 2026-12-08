@@ -739,6 +739,7 @@ def test_setup_skips_the_run_checks_when_nothing_changed(
         mock.patch("terminal_setup.cli.agents.report_daemon_lag"),
         mock.patch("terminal_setup.cli.agents.installed_agents", return_value=()),
         mock.patch("terminal_setup.cli.terminal_command.deploy_terminal_command"),
+        mock.patch("terminal_setup.cli.terminal_command.deploy_trun_command"),
         mock.patch("terminal_setup.cli.prerequisites.herdr_installed", return_value=False),
         mock.patch("terminal_setup.cli.prerequisites.ensure_node"),
         mock.patch("terminal_setup.cli.prerequisites.wezterm_location", return_value=None),
