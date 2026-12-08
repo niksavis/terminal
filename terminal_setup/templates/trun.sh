@@ -82,17 +82,17 @@ runs="$state_home/terminal/runs"
 mkdir -p "$runs" || refuse "cannot create $runs"
 run_id="$(date -u +%Y%m%dT%H%M%SZ)-$$-$RANDOM"
 log="$runs/$run_id.log"
-{
-  printf 'description: %s\n' "$description"
-  printf 'folder: %s\n' "$PWD"
-  printf 'async_after: %s\n' "$async_after"
-  printf 'command: %s\n' "$command"
-} > "$runs/$run_id.cmd"
-
 set -m
 bash --noprofile --norc -c 'trap "" HUP; exec bash --noprofile --norc -c -- "$1"' trun "$command" < /dev/null > "$log" 2>&1 &
 pid=$!
 set +m
+{
+  printf 'description: %s\n' "$description"
+  printf 'folder: %s\n' "$PWD"
+  printf 'async_after: %s\n' "$async_after"
+  printf 'pid: %s\n' "$pid"
+  printf 'command: %s\n' "$command"
+} > "$runs/$run_id.cmd"
 
 ticks=$((async_after * 10))
 tick=0
