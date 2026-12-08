@@ -1,0 +1,1 @@
+- **trun runs one command for a coding agent.** `trun -d DESCRIPTION -a SECONDS COMMAND` runs the command with `bash -c` in the current folder, moves it to the background after `async_after` seconds (default 120) with its pid and log, prints the first and last 400 lines of the merged output, and saves the full output under `XDG_STATE_HOME/terminal/runs` (term-6lamu4).
