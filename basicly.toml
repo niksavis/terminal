@@ -58,9 +58,6 @@ rank1_floor = 0.85
 # for pending ledger shards and never folds, stages or commits.
 fold_on_merge = true
 
-[landing]
-workflows = ["quality-gates.yml", "basicly-gates.yml", "quality-gates-macos.yml"]
-
 [worktree]
 base_branch = "main"
 concurrency = 5
