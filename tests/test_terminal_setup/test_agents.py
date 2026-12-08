@@ -622,6 +622,7 @@ def test_setup_writes_the_windows_agents_command_and_the_wsl_copy(tmp_path: Path
     bin_dir = tmp_path / ".local" / "bin"
     assert (bin_dir / "agents.ps1").read_text(encoding="utf-8") == _rendered("agents.ps1")
     assert (bin_dir / "agents.cmd").read_bytes() == _rendered("agents.cmd").encode()
+    assert (bin_dir / "agents").read_text(encoding="utf-8") == agents.render_git_bash_shim("agents")
     staged = tmp_path / ".local" / "share" / "terminal" / "agents"
     assert staged.read_text(encoding="utf-8") == _rendered("agents")
     assert any(

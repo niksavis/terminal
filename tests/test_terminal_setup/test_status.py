@@ -393,6 +393,9 @@ def test_setup_writes_the_windows_terminal_command_and_the_wsl_copy(tmp_path: Pa
     assert (bin_dir / "terminal.cmd").read_bytes() == terminal_command.render_terminal_command(
         "terminal.cmd"
     ).encode()
+    assert (bin_dir / "terminal").read_text(encoding="utf-8") == agents.render_git_bash_shim(
+        "terminal"
+    )
     staged = tmp_path / ".local" / "share" / "terminal" / "terminal"
     assert any(str(staged) in command and command[-1] == "terminal" for command in runner.commands)
 
@@ -1245,3 +1248,50 @@ def test_windows_status_prints_the_trun_and_img_zoom_rows(
         if line.split() and line.split()[0] in {"trun", "img-zoom"}
     }
     assert rows == {"trun": "ok", "img-zoom": "missing"}
+
+
+def _git_bash_fakes(folder: Path, *names: str) -> None:
+    folder.mkdir()
+    scripts = {
+        "cygpath": '#!/bin/sh\n[ "$1" = -w ] || exit 9\nprintf "W:%s\\n" "$2"\n',
+        "pwsh": '#!/bin/sh\necho "pwsh $*"\nexit 7\n',
+        "powershell": '#!/bin/sh\necho "powershell $*"\nexit 5\n',
+    }
+    for name in names:
+        (folder / name).write_text(scripts[name], encoding="utf-8")
+        (folder / name).chmod(0o755)
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or shutil.which("bash") is None, reason="runs the shim with bash"
+)
+@pytest.mark.parametrize(
+    ("fakes", "runner_name", "code"),
+    [(("cygpath", "pwsh"), "pwsh", 7), (("cygpath", "powershell"), "powershell", 5)],
+)
+def test_the_git_bash_shim_runs_the_ps1_next_to_it(
+    tmp_path: Path, fakes: tuple[str, ...], runner_name: str, code: int
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    shim = bin_dir / "terminal"
+    shim.write_text(agents.render_git_bash_shim("terminal"), encoding="utf-8")
+    _git_bash_fakes(tmp_path / "fakes", *fakes)
+    dirname = shutil.which("dirname")
+    assert dirname is not None
+    (tmp_path / "fakes" / "dirname").symlink_to(dirname)
+    environment = {"PATH": str(tmp_path / "fakes")}
+
+    result = subprocess.run(
+        [shutil.which("bash") or "bash", str(shim), "status", "--wsl"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == code, result.stderr
+    assert result.stdout.strip() == (
+        f"{runner_name} -NoProfile -ExecutionPolicy Bypass "
+        f"-File W:{bin_dir}/terminal.ps1 status --wsl"
+    )
