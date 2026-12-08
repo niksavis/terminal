@@ -2,6 +2,23 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.27.2 - 2026-12-08
+
+Delta: v0.27.1..v0.27.2
+
+### Highlights
+
+- **`terminal` and `agents` work in Git Bash on Windows.** Setup also writes a small bash script for each in `~/.local/bin` on Windows. It runs the same `terminal.ps1` and `agents.ps1` as pwsh and cmd, so the commands behave the same in every Windows shell (term-onn3aj).
+- **The `cli-tools` skill that setup installs has a new rule.** Before a scripted replacement at several places, state the expected count, compare it afterwards and stop on a mismatch. The repository now uses basicly v0.65.0 (term-bl3p4k).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-8xyvw9) (446e437)
+- chore(basicly): install the released kit (term-bl3p4k) (ba3b442)
+- chore(basicly): remove the landing section from the basicly config (term-ph4wia) (cc78d90)
+- test(setup): give the git bash shim test only its fake commands (term-onn3aj) (6615bdd)
+- fix(setup): run terminal and agents from git bash on windows (term-onn3aj) (f217b34)
+
 ## v0.27.1 - 2026-12-08
 
 Delta: v0.27.0..v0.27.1
