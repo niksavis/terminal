@@ -28,6 +28,7 @@ class Runner:
     state_variable: str
     state_parts: tuple[str, ...]
     stop_hint: str
+    tree_stop_hint: str
     missing_command_exit: int
     echo: str
     sleep_then_echo: str
@@ -53,6 +54,7 @@ BASH_RUNNER = Runner(
     state_variable="XDG_STATE_HOME",
     state_parts=("terminal", "runs"),
     stop_hint="kill -- -{pid}",
+    tree_stop_hint="kill -- -{pid}",
     missing_command_exit=127,
     echo="echo {text}",
     sleep_then_echo="sleep {seconds}; echo {text}",
@@ -75,6 +77,7 @@ PWSH_RUNNER = Runner(
     state_variable="LOCALAPPDATA",
     state_parts=("terminal", "runs"),
     stop_hint="Stop-Process -Id {pid}",
+    tree_stop_hint="taskkill /T /F /PID {pid}",
     missing_command_exit=1,
     echo="Write-Output {text}",
     sleep_then_echo="Start-Sleep -Seconds {seconds}; Write-Output {text}",
@@ -330,6 +333,21 @@ def test_rule3_moves_a_slow_command_to_the_background(
         stop(pid)
         wait_until_gone(pid, 10)
         assert not alive(pid)
+    finally:
+        stop(pid)
+
+
+def test_rule3_background_and_help_name_the_whole_tree_stop(
+    runner: Runner, work: Path, state: Path
+) -> None:
+    help_text = run_trun(runner, work, state, "--help")
+    assert runner.tree_stop_hint.format(pid="N") in help_text.stdout
+    result = run_trun(runner, work, state, "-a", "0", runner.sleep_long, timeout=30)
+    match = LAST_BACKGROUND.match(lines_of(result)[-1])
+    assert match, result.stdout
+    pid = int(match.group(1))
+    try:
+        assert runner.tree_stop_hint.format(pid=pid) in result.stdout
     finally:
         stop(pid)
 

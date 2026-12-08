@@ -14,7 +14,9 @@ PATH" or "[trun] background pid N | log PATH". Then come at most 400 lines and
 12000 bytes from the head and the same from the tail of the merged output,
 with one marker line for what is left out. The full output is saved under
 LOCALAPPDATA\terminal\runs. The last line is "exit N" or "background pid N
-log PATH". Stop a background run with Stop-Process -Id N.
+log PATH". Stop a background run with Stop-Process -Id N; that stops the pwsh
+that runs the command, not the programs it started. Stop the whole tree with
+taskkill /T /F /PID N.
   TRUN_LINES      lines from the head and from the tail (default 400)
   TRUN_MAX_BYTES  bytes from the head and the tail together (default 24000)
 Inside Claude Code, set the Bash tool timeout above async_after and keep
@@ -171,7 +173,7 @@ if ([Console]::IsOutputRedirected) {
 if (-not $shell.WaitForExit([int]($asyncSeconds * 1000))) {
     Write-Line "[trun] background pid $runPid | log $log"
     Write-Line "[trun] still running after $asyncSeconds s; moved to the background"
-    Write-Line "[trun] read: Get-Content -Tail 50 $log   stop: Stop-Process -Id $runPid"
+    Write-Line "[trun] read: Get-Content -Tail 50 $log   stop: Stop-Process -Id $runPid   stop the whole tree: taskkill /T /F /PID $runPid"
     Write-Line "background pid $runPid log $log"
     exit 0
 }
