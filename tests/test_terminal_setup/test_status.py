@@ -1119,3 +1119,82 @@ def test_terminal_update_status_prints_no_table_when_every_row_is_ok(
         cli.print_status(runner, _windows_platform(), FAKE)
 
     assert "==> " not in capsys.readouterr().out
+
+
+def test_setup_writes_the_trun_command_on_linux(tmp_path: Path) -> None:
+    runner = RecordingRunner(reporter=CapturingReporter())
+    platform_info = replace(_windows_platform(), os=OperatingSystem.LINUX, home=tmp_path)
+
+    with mock.patch.object(terminal_command, "is_running_in_wsl", return_value=False):
+        terminal_command.deploy_trun_command(runner, platform_info)
+
+    target = tmp_path / ".local" / "bin" / "trun"
+    template = Path(terminal_command.__file__).parent / "templates" / "trun.sh"
+    assert target.read_text(encoding="utf-8") == template.read_text(encoding="utf-8")
+    if sys.platform != "win32":
+        assert os.access(target, os.X_OK)
+
+
+def test_setup_refuses_another_trun_command_by_name(tmp_path: Path) -> None:
+    runner = RecordingRunner(reporter=CapturingReporter())
+    platform_info = replace(_windows_platform(), os=OperatingSystem.LINUX, home=tmp_path)
+
+    with (
+        mock.patch.object(terminal_command, "is_running_in_wsl", return_value=False),
+        mock.patch.object(runner, "which", return_value="/usr/bin/trun"),
+        pytest.raises(RuntimeError, match="another trun command is on PATH at /usr/bin/trun"),
+    ):
+        terminal_command.deploy_trun_command(runner, platform_info)
+
+    assert not (tmp_path / ".local" / "bin" / "trun").exists()
+
+
+def test_setup_writes_the_windows_trun_command_and_the_wsl_copy(tmp_path: Path) -> None:
+    runner = RecordingRunner(reporter=CapturingReporter())
+    platform_info = replace(_windows_platform(), home=tmp_path)
+
+    with (
+        mock.patch.object(terminal_command, "is_running_in_wsl", return_value=False),
+        mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=False),
+        mock.patch("terminal_setup.prerequisites._add_to_process_path"),
+    ):
+        terminal_command.deploy_trun_command(runner, platform_info)
+
+    bin_dir = tmp_path / ".local" / "bin"
+    templates = Path(terminal_command.__file__).parent / "templates"
+    assert (bin_dir / "trun.ps1").read_text(encoding="utf-8") == (templates / "trun.ps1").read_text(
+        encoding="utf-8"
+    )
+    shim = (bin_dir / "trun.cmd").read_bytes().decode()
+    assert "\r\n" in shim
+    assert 'pwsh -NoProfile -ExecutionPolicy Bypass -File "%~dp0trun.ps1" %*' in shim
+    assert "powershell -NoProfile" not in shim
+    staged = tmp_path / ".local" / "share" / "terminal" / "trun"
+    assert any(str(staged) in command and command[-1] == "trun" for command in runner.commands)
+
+
+def test_the_trun_shim_names_pwsh_7_when_it_is_missing() -> None:
+    shim = terminal_command.render_trun_command("trun.cmd")
+    assert "trun needs pwsh 7" in shim
+    assert "winget install Microsoft.PowerShell" in shim
+    assert "exit /b 2" in shim
+
+
+def test_status_lists_trun_and_its_skill_on_each_side() -> None:
+    assert "trun" in cli.SHELL_TOOLS
+    assert "trun" in cli.NO_VERSION
+    assert "~/.claude/skills/trun/SKILL.md" in cli.WSL_REPORT_FILES
+    assert "trun" in cli.WINDOWS_REPORT_COMMANDS
+
+
+def test_the_trun_skill_tells_agents_the_timeout_and_folder_rules() -> None:
+    skill = (Path(terminal_command.__file__).parent / "templates" / "trun-skill.md").read_text(
+        encoding="utf-8"
+    )
+    assert skill.startswith("---\nname: trun\ndescription: ")
+    assert "async_after" in skill
+    assert "590" in skill
+    assert "timeout" in skill
+    assert "folder" in skill
+    assert "taskkill /T /F /PID" in skill
+    assert "kill -- -" in skill

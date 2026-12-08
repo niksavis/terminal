@@ -352,6 +352,7 @@ def deploy_all(  # noqa: PLR0913
     if include_claude:
         deploy_claude_statusline(runner, platform, nerdfont=claude_nerdfont)
         deploy_claude_img_zoom_skill(runner, platform)
+        deploy_claude_trun_skill(runner, platform)
         attempt(
             runner,
             "install the basicly cli-tools skills",
@@ -751,6 +752,35 @@ def deploy_claude_img_zoom_skill(runner: Runner, platform: PlatformInfo) -> None
             wsl_exec_command(distro, ["sh", "-c", script]), label="install the img-zoom skill"
         )
     _deploy_img_zoom_skill_native(runner, platform, source)
+
+
+_TRUN_SKILL = "trun"
+
+
+def _native_trun_present(runner: Runner, platform: PlatformInfo) -> bool:
+    if runner.which("trun"):
+        return True
+    local_bin = platform.home / ".local" / "bin"
+    return (local_bin / "trun").exists() or (local_bin / "trun.cmd").exists()
+
+
+def deploy_claude_trun_skill(runner: Runner, platform: PlatformInfo) -> None:
+    source = template_path("trun-skill.md")
+    if _is_windows_host(platform):
+        distro = _wsl_distro(platform)
+        wsl_source = _to_wsl_path(runner, distro, source)
+        script = _claude_skill_wsl_install_script(wsl_source, _TRUN_SKILL)
+        runner.run(wsl_exec_command(distro, ["sh", "-c", script]), label="install the trun skill")
+    claude_dir = platform.home / ".claude"
+    if not claude_dir.is_dir():
+        runner.reporter.info(
+            "Claude Code not detected (~/.claude missing); skipping the trun skill."
+        )
+        return
+    if not _native_trun_present(runner, platform):
+        runner.reporter.info("trun is not installed here; skipping the trun skill.")
+        return
+    runner.copy(source, claude_dir / "skills" / _TRUN_SKILL / "SKILL.md")
 
 
 CLI_TOOLS_SKILL = "cli-tools"
