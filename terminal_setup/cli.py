@@ -260,6 +260,7 @@ SHELL_TOOLS = (
     "node",
 )
 WINDOWS_REPORT_COMMANDS = ("trun",)
+WINDOWS_STATUS_UNVERSIONED = {"img-zoom": "img-zoom.exe", "trun": "trun.cmd"}
 WSL_REPORT_FILES = (
     "~/.local/bin/fd",
     "~/.local/bin/bat",
@@ -801,6 +802,12 @@ def _status_windows(
         )
         managed = info[2].startswith("machine-wide")
         items.append(tool_status.Installed(command, info[0], version, managed))
+    for command, file_name in WINDOWS_STATUS_UNVERSIONED.items():
+        path = runner.which(command)
+        local = platform_info.home / ".local" / "bin" / file_name
+        if path is None and local.exists():
+            path = str(local)
+        items.append(tool_status.Installed(command, path or "", ""))
     return items
 
 

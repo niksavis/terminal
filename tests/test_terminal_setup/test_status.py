@@ -1217,3 +1217,28 @@ def test_the_wsl_trun_skill_needs_trun_in_wsl(tmp_path: Path) -> None:
     assert "command -v trun" in wsl_scripts[0]
     assert '[ -x "$HOME/.local/bin/trun" ]' in wsl_scripts[0]
     assert "trun is not installed in WSL; skipping the trun skill." in wsl_scripts[0]
+
+
+def test_windows_status_prints_the_trun_and_img_zoom_rows(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    runner = RecordingRunner(reporter=CapturingReporter())
+    monkeypatch.setenv(cli.STATUS_SIDE_ENV, "windows")
+    platform_info = replace(_windows_platform(), home=tmp_path)
+    local_bin = tmp_path / ".local" / "bin"
+    local_bin.mkdir(parents=True)
+    (local_bin / "trun.cmd").write_text("@echo off\n", encoding="utf-8")
+
+    with (
+        mock.patch.object(cli, "is_running_in_wsl", return_value=False),
+        mock.patch.object(cli, "_windows_tool_info", return_value=None),
+        mock.patch.object(runner, "which", return_value=None),
+    ):
+        cli.print_status(runner, platform_info, FAKE)
+
+    rows = {
+        line.split()[0]: line.split()[-1]
+        for line in capsys.readouterr().out.splitlines()
+        if line.split() and line.split()[0] in {"trun", "img-zoom"}
+    }
+    assert rows == {"trun": "ok", "img-zoom": "missing"}
