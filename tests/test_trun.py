@@ -695,3 +695,39 @@ def test_stop_refuses_eperm_while_a_group_member_lives(
         stop(leader.pid)
         leader.wait()
     assert gone_or_zombie(leader.pid)
+
+
+def fake_msys(tmp_path: Path) -> Path:
+    fakes = tmp_path / "fakes"
+    fakes.mkdir()
+    (fakes / "uname").write_text("#!/bin/sh\necho MINGW64_NT-10.0-26300\n", encoding="utf-8")
+    (fakes / "cygpath").write_text(
+        '#!/bin/sh\n[ "$1" = -u ] || exit 9\nprintf "%s\\n" "$2"\n', encoding="utf-8"
+    )
+    for fake in fakes.iterdir():
+        fake.chmod(0o755)
+    return fakes
+
+
+def test_rule6_bash_in_git_bash_keeps_logs_with_the_pwsh_runner(work: Path, tmp_path: Path) -> None:
+    if ON_WINDOWS or BASH is None:
+        pytest.skip("trun.sh is the runner on Linux, WSL and macOS")
+    local = tmp_path / "localappdata"
+    environment = clean_environment()
+    environment["XDG_STATE_HOME"] = str(tmp_path / "xdg")
+    environment["LOCALAPPDATA"] = str(local)
+    environment["PATH"] = f"{fake_msys(tmp_path)}{os.pathsep}{environment['PATH']}"
+    result = call(BASH_RUNNER, work, environment, "echo kept")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert saved_path(result).is_relative_to(local / "terminal" / "runs")
+    assert list(work.iterdir()) == []
+
+
+def test_rule6_bash_outside_git_bash_ignores_localappdata(work: Path, tmp_path: Path) -> None:
+    if ON_WINDOWS or BASH is None:
+        pytest.skip("trun.sh is the runner on Linux, WSL and macOS")
+    environment = clean_environment()
+    environment["XDG_STATE_HOME"] = str(tmp_path / "xdg")
+    environment["LOCALAPPDATA"] = str(tmp_path / "localappdata")
+    result = call(BASH_RUNNER, work, environment, "echo kept")
+    assert saved_path(result).is_relative_to(tmp_path / "xdg" / "terminal" / "runs")

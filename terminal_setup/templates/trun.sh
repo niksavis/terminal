@@ -73,6 +73,13 @@ case "$state_home" in
   /*) ;;
   *) state_home="" ;;
 esac
+case "$(uname -s 2>/dev/null)" in
+  MINGW* | MSYS* | CYGWIN*)
+    if [ -n "${LOCALAPPDATA:-}" ]; then
+      state_home=$(cygpath -u "$LOCALAPPDATA") || refuse "cannot read LOCALAPPDATA ($LOCALAPPDATA) as a folder"
+    fi
+    ;;
+esac
 if [ -z "$state_home" ]; then
   case "${HOME:-}" in
     /*) state_home="$HOME/.local/state" ;;

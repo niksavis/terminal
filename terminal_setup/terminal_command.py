@@ -107,11 +107,12 @@ def deploy_trun_command(runner: Runner, platform: PlatformInfo) -> None:
         return
     _refuse_other(
         runner.which("trun") or "",
-        (bin_dir / "trun.cmd", bin_dir / "trun.ps1"),
+        (bin_dir / "trun.cmd", bin_dir / "trun.ps1", bin_dir / "trun"),
         "trun",
     )
     for name in ("trun.ps1", "trun.cmd"):
         runner.write_text(bin_dir / name, render_trun_command(name))
+    write_executable(runner, bin_dir / "trun", render_trun_command("trun"))
     _add_to_user_path(runner, bin_dir)
     probe = _run_shell_read(runner, _TRUN_WSL_REFUSE, wsl_distro=_wsl_distro(platform))
     if probe.returncode == _WSL_OTHER:

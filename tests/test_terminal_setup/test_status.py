@@ -1165,6 +1165,9 @@ def test_setup_writes_the_windows_trun_command_and_the_wsl_copy(tmp_path: Path) 
     assert (bin_dir / "trun.ps1").read_text(encoding="utf-8") == (templates / "trun.ps1").read_text(
         encoding="utf-8"
     )
+    assert (bin_dir / "trun").read_text(encoding="utf-8") == (templates / "trun.sh").read_text(
+        encoding="utf-8"
+    )
     shim = (bin_dir / "trun.cmd").read_bytes().decode()
     assert "\r\n" in shim
     assert 'pwsh -NoProfile -ExecutionPolicy Bypass -File "%~dp0trun.ps1" %*' in shim

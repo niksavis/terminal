@@ -5,7 +5,7 @@ description: Runs one shell command with a clean shell, a background switch, a c
 
 # trun
 
-`trun` runs one command in a new shell in the current folder: `bash -c` on Linux, WSL and macOS, and pwsh 7 on Windows. Nothing the command changes, such as the folder, a variable or an alias, stays for the next call.
+`trun` runs one command in a new shell in the current folder: `bash -c` on Linux, WSL and macOS and in Git Bash on Windows, and pwsh 7 when you call it from pwsh or cmd on Windows. Nothing the command changes, such as the folder, a variable or an alias, stays for the next call.
 
 ## Commands
 
@@ -22,7 +22,7 @@ trun -- "-command-that-starts-with-a-dash"
 
 - The first line states the result: `[trun] exit N | L lines, B bytes | saved PATH`, or `[trun] background pid N | log PATH`.
 - Then at most 400 lines and 12,000 bytes from the head and the same from the tail of the merged stdout and stderr, with one marker line that names what was left out. `TRUN_LINES` and `TRUN_MAX_BYTES` change the limits.
-- The full output is always saved: under `XDG_STATE_HOME/terminal/runs`, or `LOCALAPPDATA\terminal\runs` on Windows. Read it with `tail`, `rg` or `Get-Content` instead of running the command again.
+- The full output is always saved: under `XDG_STATE_HOME/terminal/runs`, or `LOCALAPPDATA\terminal\runs` on Windows, from Git Bash too. Read it with `tail`, `rg` or `Get-Content` instead of running the command again.
 - The last line is `exit N` or `background pid N log PATH`.
 
 ## Background runs
