@@ -28,14 +28,20 @@ function Stop-WithRefusal([string]$Reason) {
 }
 
 function Write-Raw([byte[]]$Bytes, [int]$Count) {
-    if ($Count -gt 0) {
-        $script:Stdout.Write($Bytes, 0, $Count)
+    if ($Count -le 0) {
+        return
+    }
+    $text = [Text.Encoding]::UTF8.GetString($Bytes, 0, $Count)
+    if ($text.EndsWith("`n")) {
+        $text = $text.Substring(0, $text.Length - 1)
+    }
+    foreach ($line in $text.Split("`n")) {
+        Write-Output $line.TrimEnd("`r")
     }
 }
 
 function Write-Line([string]$Text) {
-    $bytes = [Text.Encoding]::UTF8.GetBytes($Text + "`n")
-    $script:Stdout.Write($bytes, 0, $bytes.Length)
+    Write-Output $Text
 }
 
 function Get-WholeNumber([string]$Name, [string]$Value) {
@@ -158,14 +164,15 @@ $record = @(
 ) -join "`n"
 [IO.File]::WriteAllText((Join-Path $runs "$runId.cmd"), $record + "`n", [Text.UTF8Encoding]::new($false))
 
-$script:Stdout = [Console]::OpenStandardOutput()
+if ([Console]::IsOutputRedirected) {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+}
 
 if (-not $shell.WaitForExit([int]($asyncSeconds * 1000))) {
     Write-Line "[trun] background pid $runPid | log $log"
     Write-Line "[trun] still running after $asyncSeconds s; moved to the background"
     Write-Line "[trun] read: Get-Content -Tail 50 $log   stop: Stop-Process -Id $runPid"
     Write-Line "background pid $runPid log $log"
-    $script:Stdout.Flush()
     exit 0
 }
 $shell.WaitForExit()
@@ -197,9 +204,6 @@ try {
             $got += $n
         }
         Write-Raw $all $got
-        if ($got -gt 0 -and $all[$got - 1] -ne 10) {
-            Write-Line ''
-        }
     } else {
         $headSize = [int][Math]::Min($totalBytes, [long]$sideBytes)
         $head = [byte[]]::new($headSize)
@@ -270,23 +274,16 @@ try {
         $tailUsed = $ends - $tailFrom
 
         Write-Raw $head $headUsed
-        if ($headPartial -eq 1) {
-            Write-Line ''
-        }
         $shown = $headFull + $tailFull + $headPartial + $tailPartial
         $omittedBytes = $totalBytes - $headUsed - $tailUsed
         Write-Line "[trun] $($totalLines - $shown) lines, $omittedBytes bytes omitted; full output: $log"
         $tailBytes = [byte[]]::new($tailUsed)
         [Array]::Copy($tail, $tailFrom, $tailBytes, 0, $tailUsed)
         Write-Raw $tailBytes $tailUsed
-        if ($tailUsed -gt 0 -and $tailBytes[$tailUsed - 1] -ne 10) {
-            Write-Line ''
-        }
     }
 } finally {
     $stream.Dispose()
 }
 Write-Line "[trun] output saved: $log"
 Write-Line "exit $status"
-$script:Stdout.Flush()
 exit $status

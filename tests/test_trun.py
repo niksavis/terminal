@@ -467,6 +467,30 @@ def test_rule5_first_line_states_the_result(runner: Runner, work: Path, state: P
         stop(pid)
 
 
+def test_rule5_pwsh_output_reaches_the_pipeline(work: Path, state: Path) -> None:
+    if not ON_WINDOWS or PWSH is None:
+        pytest.skip("trun.ps1 is the runner on Windows and needs pwsh 7")
+    script = TEMPLATES / "trun.ps1"
+    environment = clean_environment()
+    environment["LOCALAPPDATA"] = str(state)
+    result = subprocess.run(
+        [
+            str(PWSH),
+            "-NoProfile",
+            "-Command",
+            f"$o = & '{script}' 'Write-Output hi'; 'count=' + $o.Count; 'last=' + $o[-1]",
+        ],
+        cwd=work,
+        env=environment,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert result.stdout.splitlines() == ["count=4", "last=exit 0"]
+
+
 def test_rule5_last_line_states_the_exit_code(runner: Runner, work: Path, state: Path) -> None:
     for code in (0, 1, 7):
         result = run_trun(runner, work, state, runner.exit_with.format(code=code))
