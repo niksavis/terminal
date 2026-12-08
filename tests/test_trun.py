@@ -29,6 +29,8 @@ class Runner:
     state_parts: tuple[str, ...]
     stop_hint: str
     tree_stop_hint: str
+    tree_stop_argv: tuple[str, ...]
+    spawn_grandchild: str
     missing_command_exit: int
     echo: str
     sleep_then_echo: str
@@ -55,6 +57,8 @@ BASH_RUNNER = Runner(
     state_parts=("terminal", "runs"),
     stop_hint="kill -- -{pid}",
     tree_stop_hint="kill -- -{pid}",
+    tree_stop_argv=("kill", "--", "-{pid}"),
+    spawn_grandchild="sleep 40 & echo child=$!; wait",
     missing_command_exit=127,
     echo="echo {text}",
     sleep_then_echo="sleep {seconds}; echo {text}",
@@ -78,6 +82,11 @@ PWSH_RUNNER = Runner(
     state_parts=("terminal", "runs"),
     stop_hint="Stop-Process -Id {pid}",
     tree_stop_hint="taskkill /T /F /PID {pid}",
+    tree_stop_argv=("taskkill", "/T", "/F", "/PID", "{pid}"),
+    spawn_grandchild=(
+        "$p = Start-Process ping -ArgumentList '-n', '40', '127.0.0.1' -PassThru -NoNewWindow; "
+        "'child=' + $p.Id; $p.WaitForExit()"
+    ),
     missing_command_exit=1,
     echo="Write-Output {text}",
     sleep_then_echo="Start-Sleep -Seconds {seconds}; Write-Output {text}",
@@ -350,6 +359,39 @@ def test_rule3_background_and_help_name_the_whole_tree_stop(
         assert runner.tree_stop_hint.format(pid=pid) in result.stdout
     finally:
         stop(pid)
+
+
+def test_rule3_the_tree_stop_ends_a_grandchild(runner: Runner, work: Path, state: Path) -> None:
+    result = run_trun(runner, work, state, "-a", "0", runner.spawn_grandchild, timeout=30)
+    match = LAST_BACKGROUND.match(lines_of(result)[-1])
+    assert match, result.stdout
+    pid = int(match.group(1))
+    log = Path(match.group(2))
+    child = 0
+    try:
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            found = re.search(r"child=(\d+)", log.read_text(encoding="utf-8", errors="replace"))
+            if found:
+                child = int(found.group(1))
+                break
+            time.sleep(0.2)
+        assert child, log.read_text(encoding="utf-8", errors="replace")
+        assert alive(child)
+        assert runner.tree_stop_hint.format(pid=pid) in result.stdout
+        subprocess.run(
+            [part.format(pid=pid) for part in runner.tree_stop_argv],
+            capture_output=True,
+            check=False,
+        )
+        wait_until_gone(child, 10)
+        assert not alive(child)
+        wait_until_gone(pid, 10)
+        assert not alive(pid)
+    finally:
+        stop(pid)
+        if child and alive(child):
+            stop(child)
 
 
 def test_rule3_async_after_zero_starts_in_the_background_at_once(
