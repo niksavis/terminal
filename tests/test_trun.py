@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 import os
 import re
 import shutil
@@ -247,8 +246,28 @@ def stop(pid: int) -> None:
             check=False,
         )
         return
-    with contextlib.suppress(ProcessLookupError):
+    try:
         os.killpg(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+    except PermissionError:
+        if not gone_or_zombie(pid):
+            raise
+
+
+def gone_or_zombie(pid: int) -> bool:
+    listing = subprocess.run(
+        ["ps", "-A", "-o", "pgid=,stat="],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    states = [
+        fields[1]
+        for fields in (line.split() for line in listing.splitlines())
+        if len(fields) == 2 and fields[0] == str(pid)
+    ]
+    return all(state.startswith("Z") for state in states)
 
 
 def wait_until_gone(pid: int, seconds: float) -> None:
@@ -611,3 +630,68 @@ def test_rule6_bash_refuses_by_name_with_no_home_and_no_state_home(work: Path) -
     assert "XDG_STATE_HOME" in result.stderr
     assert "unbound" not in result.stderr
     assert list(work.iterdir()) == []
+
+
+@pytest.mark.skipif(ON_WINDOWS, reason="process groups and ps are POSIX")
+def test_stop_accepts_eperm_only_for_a_gone_or_zombie_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(_pid: int, _sig: int) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    zombie = subprocess.Popen(["true"], start_new_session=True)
+    live = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            state = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(zombie.pid)],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            if state.startswith("Z"):
+                break
+            time.sleep(0.05)
+        assert state.startswith("Z"), state
+        monkeypatch.setattr(os, "killpg", refuse)
+        stop(zombie.pid)
+        with pytest.raises(PermissionError):
+            stop(live.pid)
+    finally:
+        monkeypatch.undo()
+        live.kill()
+        live.wait()
+        zombie.wait()
+    stop(zombie.pid)
+
+
+@pytest.mark.skipif(ON_WINDOWS, reason="process groups and ps are POSIX")
+def test_stop_refuses_eperm_while_a_group_member_lives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(_pid: int, _sig: int) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    leader = subprocess.Popen(["sh", "-c", "sleep 30 & exit 0"], start_new_session=True)
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            state = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(leader.pid)],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            if state.startswith("Z"):
+                break
+            time.sleep(0.05)
+        assert state.startswith("Z"), state
+        monkeypatch.setattr(os, "killpg", refuse)
+        with pytest.raises(PermissionError):
+            stop(leader.pid)
+    finally:
+        monkeypatch.undo()
+        stop(leader.pid)
+        leader.wait()
+    assert gone_or_zombie(leader.pid)
