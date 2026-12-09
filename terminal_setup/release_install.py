@@ -20,6 +20,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
@@ -43,6 +44,7 @@ PROBE_TIMEOUT = 5
 PROBE_DEADLINE = 8
 LOOKUP_TIMEOUT = 20
 LOOKUP_DEADLINE = 45
+BATCH_WORKERS = 8
 _PREFETCHED: dict[str, str] = {}
 _UNREACHED: dict[str, Exception] = {}
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
@@ -497,7 +499,8 @@ def run_batch(jobs: list[object], *, offline: bool = False) -> list[str]:
     ]
     with prefetched([repo for repo in repos if REPO.fullmatch(repo)]) as reason:
         if not reason:
-            return [_batch_line(job) for job in jobs]
+            with ThreadPoolExecutor(max_workers=BATCH_WORKERS) as pool:
+                return list(pool.map(_batch_line, jobs))
         return [f"{OFFLINE}\t\t{_one_line(offline_message(reason))}"] + [
             _unreached_line(job) if isinstance(job, dict) else _batch_line(job) for job in jobs
         ]

@@ -405,6 +405,35 @@ def test_batch_looks_up_each_tag_once_and_reports_every_tool_in_order(
     assert release_install._UNREACHED == {}
 
 
+def test_batch_downloads_the_tools_at_the_same_time(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    together = threading.Barrier(3, timeout=5)
+
+    def download(_repo: str, binary: str, *_args: object, **_kwargs: object) -> str:
+        try:
+            together.wait()
+        except threading.BrokenBarrierError:
+            return f"{binary} ran alone"
+        return f"installed {binary}"
+
+    monkeypatch.setattr(release_install, "latest_tag", lambda _repo: "v1.2.0")
+    monkeypatch.setattr(release_install, "unreachable_reason", lambda *_probe: "")
+    monkeypatch.setattr(release_install, "run", download)
+    jobs = [
+        {"repo": f"owner/tool{index}", "binary": f"tool{index}", "patterns": ["x"]}
+        for index in range(3)
+    ]
+
+    assert release_install.main(["--batch", json.dumps(jobs)]) == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "ok\ttool0\tinstalled tool0",
+        "ok\ttool1\tinstalled tool1",
+        "ok\ttool2\tinstalled tool2",
+    ]
+
+
 def test_an_unreachable_github_skips_every_tool_with_one_message_and_no_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
