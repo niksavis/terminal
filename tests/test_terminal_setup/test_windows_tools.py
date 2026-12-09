@@ -434,6 +434,7 @@ MEASURED_ASSETS = {
     "sd": "sd-v1.1.0-x86_64-pc-windows-msvc.zip",
     "delta": "delta-0.20.1-x86_64-pc-windows-msvc.zip",
     "typos": "typos-v1.51.1-{a}-pc-windows-msvc.zip",
+    "gitleaks": "gitleaks_8.30.1_windows_{x}.zip",
     "just": "just-1.58.0-{a}-pc-windows-msvc.zip",
     "xh": "xh-v0.26.2-x86_64-pc-windows-msvc.zip",
     "shellcheck": "shellcheck-v0.11.0.zip",
@@ -446,23 +447,26 @@ MEASURED_ASSETS = {
 @pytest.mark.parametrize("tool", [*WINDOWS_TOOLS, STARSHIP], ids=lambda tool: tool.command)
 @pytest.mark.parametrize(
     ("machine", "arch"),
-    [("AMD64", ("x86_64", "amd64", "x86_64")), ("ARM64", ("aarch64", "arm64", "arm64"))],
+    [
+        ("AMD64", ("x86_64", "amd64", "x86_64", "x64")),
+        ("ARM64", ("aarch64", "arm64", "arm64", "arm64")),
+    ],
 )
 def test_each_tool_selects_its_windows_asset(
-    tool: windows_tools.WindowsTool, machine: str, arch: tuple[str, str, str]
+    tool: windows_tools.WindowsTool, machine: str, arch: tuple[str, str, str, str]
 ) -> None:
     template = MEASURED_ASSETS[tool.command]
     names = {
-        template.format(a=arch[0], w=arch[1], l=arch[2]),
-        template.format(a="x86_64", w="amd64", l="x86_64"),
+        template.format(a=arch[0], w=arch[1], l=arch[2], x=arch[3]),
+        template.format(a="x86_64", w="amd64", l="x86_64", x="x64"),
         f"{tool.command}-linux-x86_64.tar.gz",
-        template.format(a=arch[0], w=arch[1], l=arch[2]) + ".sha256",
+        template.format(a=arch[0], w=arch[1], l=arch[2], x=arch[3]) + ".sha256",
     }
     assets = [{"name": name} for name in sorted(names)]
 
     selected = release_install.select_asset(assets, list(tool.patterns), machine)
 
-    assert selected["name"] == template.format(a=arch[0], w=arch[1], l=arch[2])
+    assert selected["name"] == template.format(a=arch[0], w=arch[1], l=arch[2], x=arch[3])
 
 
 def test_the_command_line_accepts_only_keep_or_replace() -> None:
@@ -477,16 +481,19 @@ def test_the_command_line_accepts_only_keep_or_replace() -> None:
 @pytest.mark.parametrize("tool", [*WINDOWS_TOOLS, STARSHIP], ids=lambda tool: tool.command)
 @pytest.mark.parametrize(
     ("machine", "arch"),
-    [("AMD64", ("x86_64", "amd64", "x86_64")), ("ARM64", ("aarch64", "arm64", "arm64"))],
+    [
+        ("AMD64", ("x86_64", "amd64", "x86_64", "x64")),
+        ("ARM64", ("aarch64", "arm64", "arm64", "arm64")),
+    ],
 )
 def test_each_windows_tool_installs_when_the_api_is_rate_limited(
     tool: windows_tools.WindowsTool,
     machine: str,
-    arch: tuple[str, str, str],
+    arch: tuple[str, str, str, str],
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    name = MEASURED_ASSETS[tool.command].format(a=arch[0], w=arch[1], l=arch[2])
+    name = MEASURED_ASSETS[tool.command].format(a=arch[0], w=arch[1], l=arch[2], x=arch[3])
     binary = f"{tool.command}.exe"
     content = b"executable"
     payload = content

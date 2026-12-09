@@ -435,6 +435,8 @@ def test_ensure_wsl_tools_installs_agent_first_baseline() -> None:
     script = install_script_commands[0][-1]
     for package in expected_packages:
         assert package in script
+    assert "gitleaks" not in script
+    assert "gitleaks/gitleaks" in _release_repos(runner.commands)
 
     lazygit_release_commands = [
         command
@@ -481,6 +483,7 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "just",
             "git-delta",
             "typos-cli",
+            "gitleaks",
             "uv",
         ],
         PackageManager.PACMAN: [
@@ -547,7 +550,8 @@ def test_a_native_linux_host_installs_yq_from_the_mikefarah_release(
     ensure_host_cli_extras(cast(Runner, runner), make_platform(OperatingSystem.LINUX, manager))
 
     assert "yq" not in _installed_packages(runner.commands, manager)
-    assert _release_repos(runner.commands) == ["mikefarah/yq"]
+    assert "gitleaks" not in _installed_packages(runner.commands, manager)
+    assert _release_repos(runner.commands) == ["mikefarah/yq", "gitleaks/gitleaks"]
 
 
 def test_a_no_sudo_linux_host_still_installs_the_yq_release() -> None:
@@ -557,7 +561,7 @@ def test_a_no_sudo_linux_host_still_installs_the_yq_release() -> None:
         cast(Runner, runner), make_platform(OperatingSystem.LINUX, PackageManager.APT), no_sudo=True
     )
 
-    assert _release_repos(runner.commands) == ["mikefarah/yq"]
+    assert _release_repos(runner.commands) == ["mikefarah/yq", "gitleaks/gitleaks"]
 
 
 def test_a_homebrew_host_keeps_the_yq_formula() -> None:
@@ -568,6 +572,7 @@ def test_a_homebrew_host_keeps_the_yq_formula() -> None:
     )
 
     assert "yq" in _installed_packages(runner.commands, PackageManager.HOMEBREW)
+    assert "gitleaks" in _installed_packages(runner.commands, PackageManager.HOMEBREW)
     assert _release_repos(runner.commands) == []
 
 

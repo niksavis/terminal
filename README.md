@@ -55,6 +55,7 @@ All options are in the [User guide](docs/user-guide.md#cli-options). To update l
 | ast-grep, sd | Search and replace code safely | ✓ | ✓ | ✓ |
 | jq, yq, xh | JSON, YAML and HTTP from the command line | ✓ | ✓ | ✓ |
 | typos, shellcheck | Find spelling mistakes and shell script bugs | ✓ | ✓ | ✓ |
+| gitleaks | Find secrets before a commit | ✓ | ✓ | ✓ |
 | lazygit, delta | Review diffs and stage changes | ✓ | ✓ | ✓ |
 | just | Project commands | ✓ | ✓ | ✓ |
 | git-lfs, direnv | Large files in git, per-folder environment | ✗ | ✓ | ✓ |

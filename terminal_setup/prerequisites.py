@@ -492,6 +492,11 @@ RELEASE_TOOLS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "just": ("casey/just", "just", _RUST_ASSETS),
     "git-delta": ("dandavison/delta", "delta", _RUST_ASSETS),
     "typos": ("crate-ci/typos", "typos", _RUST_ASSETS),
+    "gitleaks": (
+        "gitleaks/gitleaks",
+        "gitleaks",
+        (r"gitleaks_[0-9.]+_linux_{arch}\.tar\.gz",),
+    ),
     "fzf": ("junegunn/fzf", "fzf", (r"fzf-[0-9.]+-linux_{arch}\.tar\.gz",)),
     "jq": ("jqlang/jq", "jq", (r"jq-linux-{arch}",)),
     "yq": ("mikefarah/yq", "yq", (r"yq_linux_{arch}",)),
@@ -681,7 +686,7 @@ def attempt(runner: Runner, label: str, action: Callable[[], object]) -> bool:
 
 
 def _install_apt_fallback(runner: Runner, package: str, *, wsl_distro: str | None = None) -> bool:
-    if package in {"ast-grep", "typos", "just", "xh", "git-delta"}:
+    if package in {"ast-grep", "typos", "just", "xh", "git-delta", "gitleaks"}:
         _install_release_tool(runner, package, update=False, wsl_distro=wsl_distro)
         return True
 
@@ -787,7 +792,7 @@ def _split_wsl_packages_by_install_path(
     apt_packages: list[str] = []
     fallback_packages: list[str] = []
     for package in packages:
-        if package == "lazygit":
+        if package in {"lazygit", "gitleaks"}:
             fallback_packages.append(package)
             continue
         if _apt_package_available(runner, package, wsl_distro=distro):
@@ -941,6 +946,7 @@ _RECONCILE_BINARIES = (
     "just",
     "delta",
     "typos",
+    "gitleaks",
     "fzf",
     "jq",
     "yq",
@@ -1814,6 +1820,7 @@ def ensure_wsl_tools(  # noqa: PLR0913
         "just",
         "git-delta",
         "typos",
+        "gitleaks",
         "uv",
     ]
 
@@ -2023,6 +2030,7 @@ def ensure_host_cli_extras(
             "just",
             "git-delta",
             "typos-cli",
+            "gitleaks",
             "uv",
         ],
         PackageManager.PACMAN: [
@@ -2076,6 +2084,11 @@ def ensure_host_cli_extras(
             )
     if platform.os == OperatingSystem.LINUX:
         attempt(runner, "install yq", partial(_install_release_tool, runner, "yq", update=False))
+        attempt(
+            runner,
+            "install gitleaks",
+            partial(_install_release_tool, runner, "gitleaks", update=False),
+        )
     if platform.package_manager == PackageManager.APT:
         _link_debian_renamed_tools(runner, None)
     attempt(runner, "install lazygit", partial(_install_lazygit_release, runner, no_sudo=no_sudo))
