@@ -503,6 +503,7 @@ RELEASE_TOOLS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "duckdb",
         (r"duckdb-cli-linux-{arch}-musl\.tar\.gz", r"duckdb-cli-linux-{arch}\.tar\.gz"),
     ),
+    "gh": ("cli/cli", "gh", (r"gh_[0-9.]+_linux_{arch}\.tar\.gz",)),
     "fzf": ("junegunn/fzf", "fzf", (r"fzf-[0-9.]+-linux_{arch}\.tar\.gz",)),
     "jq": ("jqlang/jq", "jq", (r"jq-linux-{arch}",)),
     "yq": ("mikefarah/yq", "yq", (r"yq_linux_{arch}",)),
@@ -701,6 +702,7 @@ def _install_apt_fallback(runner: Runner, package: str, *, wsl_distro: str | Non
         "gitleaks",
         "hyperfine",
         "duckdb",
+        "gh",
     }:
         _install_release_tool(runner, package, update=False, wsl_distro=wsl_distro)
         return True
@@ -807,7 +809,7 @@ def _split_wsl_packages_by_install_path(
     apt_packages: list[str] = []
     fallback_packages: list[str] = []
     for package in packages:
-        if package in {"lazygit", "gitleaks", "duckdb"}:
+        if package in {"lazygit", "gitleaks", "duckdb", "gh"}:
             fallback_packages.append(package)
             continue
         if _apt_package_available(runner, package, wsl_distro=distro):
@@ -964,6 +966,7 @@ _RECONCILE_BINARIES = (
     "gitleaks",
     "hyperfine",
     "duckdb",
+    "gh",
     "fzf",
     "jq",
     "yq",
@@ -1840,6 +1843,7 @@ def ensure_wsl_tools(  # noqa: PLR0913
         "gitleaks",
         "hyperfine",
         "duckdb",
+        "gh",
         "uv",
     ]
 
@@ -2053,6 +2057,7 @@ def ensure_host_cli_extras(
             "gitleaks",
             "hyperfine",
             "duckdb",
+            "gh",
             "uv",
         ],
         PackageManager.PACMAN: [
@@ -2117,6 +2122,11 @@ def ensure_host_cli_extras(
             runner,
             "install duckdb",
             partial(_install_release_tool, runner, "duckdb", update=False),
+        )
+        attempt(
+            runner,
+            "install gh",
+            partial(_install_release_tool, runner, "gh", update=False),
         )
     if platform.package_manager == PackageManager.APT:
         _link_debian_renamed_tools(runner, None)

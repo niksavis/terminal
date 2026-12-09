@@ -75,6 +75,15 @@ ASSETS_SEEN_2026_09_25 = {
         "duckdb-shared-libs-linux-amd64-musl.tar.gz",
         "duckdb-static-libs-linux-amd64-musl.tar.gz",
     ),
+    "gh": (
+        "gh_2.106.1_checksums.txt",
+        "gh_2.106.1_linux_386.tar.gz",
+        "gh_2.106.1_linux_amd64.deb",
+        "gh_2.106.1_linux_amd64.tar.gz",
+        "gh_2.106.1_linux_arm64.tar.gz",
+        "gh_2.106.1_linux_armv6.tar.gz",
+        "gh_2.106.1_macOS_amd64.zip",
+    ),
     "gitleaks": (
         "gitleaks_8.30.1_checksums.txt",
         "gitleaks_8.30.1_linux_armv7.tar.gz",
@@ -111,6 +120,7 @@ EXPECTED_X86_64 = {
     "typos": "typos-v1.50.2-x86_64-unknown-linux-musl.tar.gz",
     "gitleaks": "gitleaks_8.30.1_linux_x64.tar.gz",
     "duckdb": "duckdb-cli-linux-amd64-musl.tar.gz",
+    "gh": "gh_2.106.1_linux_amd64.tar.gz",
     "hyperfine": "hyperfine-v2.0.0-x86_64-unknown-linux-musl.tar.gz",
     "fzf": "fzf-0.74.4-linux_amd64.tar.gz",
     "jq": "jq-linux-amd64",
