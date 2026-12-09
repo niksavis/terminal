@@ -168,6 +168,7 @@ jobs:
       - name: Check that gitleaks runs and terminal status shows its version on both sides
         shell: pwsh
         run: |
+          $env:PATH = (Join-Path $env:LOCALAPPDATA 'Programs\terminal-tools\bin') + [IO.Path]::PathSeparator + $env:PATH
           & (Join-Path $env:LOCALAPPDATA 'Programs\terminal-tools\bin\gitleaks.exe') --version
           if ($LASTEXITCODE -ne 0) { throw "gitleaks --version failed with exit code $LASTEXITCODE" }
           $rows = @(& (Join-Path $env:USERPROFILE '.local\bin\terminal.cmd') status | Where-Object { ($_.Trim() -split '\s+')[0] -eq 'gitleaks' })
