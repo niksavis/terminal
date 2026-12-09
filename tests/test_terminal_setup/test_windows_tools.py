@@ -5,6 +5,7 @@ import io
 import os
 import subprocess
 import sys
+import threading
 import zipfile
 from email.message import Message
 from pathlib import Path, PureWindowsPath
@@ -405,6 +406,9 @@ def test_ensure_windows_tools_covers_every_tool_and_starship_on_request(
     monkeypatch.setattr(
         windows_tools, "ensure_tool", lambda _r, _p, tool, **_k: seen.append(tool.command)
     )
+    monkeypatch.setattr(
+        windows_tools, "_download", lambda _p, tool, **_k: seen.append(tool.command) or ""
+    )
     monkeypatch.setattr(release_install, "latest_tag", lambda repo: looked_up.append(repo) or "")
     monkeypatch.setattr(release_install, "unreachable_reason", lambda *_probe: "")
     monkeypatch.setattr(windows_tools, "replace_winget_wezterm", lambda *_a, **_k: None)
@@ -419,7 +423,7 @@ def test_ensure_windows_tools_covers_every_tool_and_starship_on_request(
     )
 
     expected = [tool.command for tool in WINDOWS_TOOLS] + (["starship"] if include_starship else [])
-    assert seen == expected
+    assert sorted(seen) == sorted(expected)
     tools = [*WINDOWS_TOOLS, *([STARSHIP] if include_starship else [])]
     assert sorted(looked_up) == sorted({tool.repo for tool in tools})
 
@@ -530,3 +534,82 @@ def test_each_windows_tool_installs_when_the_api_is_rate_limited(
     )
     assert f"installed {binary} 2.0.0" in message
     assert (tmp_path / binary).read_bytes() == content
+
+
+def _batch_setup(
+    monkeypatch: pytest.MonkeyPatch, copies: dict[str, list[str]], download: object
+) -> FakeRunner:
+    monkeypatch.setattr(windows_tools, "all_copies", lambda command, _p: copies.get(command, []))
+    monkeypatch.setattr(windows_tools, "_download", download)
+    monkeypatch.setattr(release_install, "latest_tag", lambda _repo: "v1.0.0")
+    monkeypatch.setattr(release_install, "unreachable_reason", lambda *_probe: "")
+    monkeypatch.setattr(windows_tools, "replace_winget_wezterm", lambda *_a, **_k: None)
+    monkeypatch.setattr(windows_tools, "_add_to_user_path", lambda *_a: None)
+    return FakeRunner()
+
+
+def test_windows_batch_downloads_a_missing_tool_and_keeps_a_machine_wide_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    machine_wide = "C:/Program Files/fd/fd.exe"
+    copies = {tool.command: [machine_wide] for tool in WINDOWS_TOOLS if tool.command != "rg"}
+    downloaded: list[str] = []
+
+    def download(_platform: PlatformInfo, tool: windows_tools.WindowsTool, **_k: object) -> str:
+        downloaded.append(tool.command)
+        return f"installed {tool.command} 1.0.0"
+
+    runner = _batch_setup(monkeypatch, copies, download)
+
+    ensure_windows_tools(
+        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+    )
+
+    assert downloaded == ["rg"]
+    assert runner.failures == []
+    messages = [text for _kind, text in runner.reporter.messages]
+    assert "installed rg 1.0.0" in messages
+    kept = [text for text in messages if machine_wide in text and "machine-wide" in text]
+    assert len(kept) == len(WINDOWS_TOOLS) - 1
+
+
+def test_windows_batch_downloads_missing_tools_at_the_same_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    together = threading.Barrier(3, timeout=5)
+
+    def download(_platform: PlatformInfo, tool: windows_tools.WindowsTool, **_k: object) -> str:
+        if tool.command in {"rg", "fd", "bat"}:
+            try:
+                together.wait()
+            except threading.BrokenBarrierError:
+                raise RuntimeError(f"{tool.command} ran alone") from None
+        return f"installed {tool.command} 1.0.0"
+
+    runner = _batch_setup(monkeypatch, {}, download)
+
+    ensure_windows_tools(
+        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+    )
+
+    assert runner.failures == []
+    infos = [text for kind, text in runner.reporter.messages if text.startswith("installed ")]
+    assert infos == [f"installed {tool.command} 1.0.0" for tool in WINDOWS_TOOLS]
+
+
+def test_windows_batch_reports_a_failed_download_and_goes_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def download(_platform: PlatformInfo, tool: windows_tools.WindowsTool, **_k: object) -> str:
+        if tool.command == "fd":
+            raise RuntimeError("fd: checksum mismatch")
+        return f"installed {tool.command} 1.0.0"
+
+    runner = _batch_setup(monkeypatch, {}, download)
+
+    ensure_windows_tools(
+        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+    )
+
+    assert runner.failures == ["install fd on Windows"]
+    assert any("checksum mismatch" in text for _kind, text in runner.reporter.messages)
