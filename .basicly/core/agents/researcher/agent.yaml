@@ -9,7 +9,7 @@ tier: high
 tools: [Read, Grep, Glob, Bash, WebFetch, WebSearch]
 claude:
   effort: high
-  skills: [root-cause, falsify-first, interface-facts]
+  skills: [root-cause, falsify-first, interface-facts, clean-room]
 slots:
   role:
     - text: |

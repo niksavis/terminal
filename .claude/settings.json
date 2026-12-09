@@ -126,15 +126,6 @@
             "command": "g=\"${CLAUDE_PROJECT_DIR}/.basicly/core/hooks/guard.py\"; if [ ! -f \"$g\" ]; then echo \"guard: $g is missing; run basicly install\" >&2; exit 1; fi; if [ \"$OS\" = Windows_NT ] && command -v py >/dev/null 2>&1; then set -- py -3.14; elif command -v python3 >/dev/null 2>&1; then set -- python3; elif command -v python >/dev/null 2>&1; then set -- python; else echo \"guard: no Python found (tried py -3.14, python3, python); install Python 3.14 or later\" >&2; exit 1; fi; \"$@\" \"$g\" claude project; c=$?; if [ \"$c\" -ne 0 ] && [ \"$c\" -ne 2 ]; then echo \"guard: $* exited $c; guard.py needs Python 3.14 or later\" >&2; fi; exit \"$c\""
           }
         ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv run --no-project --no-python-downloads python \"${CLAUDE_PROJECT_DIR}/.basicly/core/kit/tier/claude_tier_hook.py\""
-          }
-        ]
       }
     ],
     "PostToolUse": [

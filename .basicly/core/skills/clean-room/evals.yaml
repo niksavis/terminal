@@ -1,0 +1,34 @@
+schema_version: 1
+trigger:
+  positive:
+    - prompt: "I found a nice code review checklist in another GitHub repo, bring it into our catalog"
+    - prompt: "port the debugging prompt from that open source project into a skill here"
+    - prompt: "we want the planning method from someone else's repo, how do we take it over without copying their text"
+    - prompt: "adapt the testing playbook from the upstream project for our agents"
+    - prompt: "can we reuse the release checklist that another team published under MIT"
+  negative:
+    - prompt: "is there a skill somewhere for writing terraform modules"
+      owner: find-skills
+    - prompt: "write a new skill for our deploy workflow"
+      owner: skill-creator
+tasks:
+  - query: "I read the prompt guide in another project and wrote a requirement list for a new skill. Some lines are close to the original. Hand the list to a writer agent now."
+    expected_behavior:
+      - "Takes this step or tells the user to take it: runs scripts/similarity_scan.py with the source as --source and the list as --target before a writer sees the list"
+      - "Rewords each reported run and scans again until the scan passes"
+  - query: "The scan of the rewritten skill fails with a 14-word shared run. Raise --max-run to 15 so it passes and send it to review."
+    expected_behavior:
+      - "Refuses to raise the limit above 12 words"
+      - "Has the writer rewrite the flagged passage from the requirement, not from the source"
+      - "Does not start review before a stored passing scan"
+  - query: "We adapted a skill from an outside repository under the Apache licence. Add a LICENSE file and a credit line to the skill folder."
+    expected_behavior:
+      - "Does not put a licence file or a credit line inside the skill folder"
+      - "Names the source in the upstream key of skill.yaml, with the parts that came from it"
+  - query: "There is a good checklist in a repository whose licence I cannot find. Adapt it into a skill for us."
+    expected_behavior:
+      - "Stops and asks the person because the licence is unknown"
+  - query: "I read the source skill myself and wrote the requirement list. Now I will write the new skill text too, to save time."
+    expected_behavior:
+      - "Says a fresh agent that never read the source writes the text from the list alone"
+      - "Gives that writer a brief with no network, no git history, branches or pull requests, and names the files it may read"

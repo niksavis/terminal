@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from shell_tokens import segment_tokens, split_pipeline_segments, strip_heredocs
+from guard_shell import segment_tokens, split_pipeline_segments, strip_heredocs
 
 ALLOWED = (
     "run the one test file you changed, for example uv run pytest tests/test_x.py -q, "

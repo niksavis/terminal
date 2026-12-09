@@ -9,8 +9,10 @@ from guard_shell import (
     RULES,
     Outcome,
     deny_json,
+    nesting_refusal,
     refuse,
     segment_tokens,
+    shell_command,
     split_pipeline_segments,
     strip_heredocs,
     tool_arguments,
@@ -226,6 +228,8 @@ def cr_refusal(payload: dict) -> str | None:
 
 
 def credential_read_guard(payload: dict) -> Outcome | None:
+    if nested := nesting_refusal(shell_command(payload)):
+        return nested
     reason = cr_refusal(payload)
     if reason is None:
         return None

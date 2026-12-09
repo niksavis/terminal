@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../schemas/skill.schema.json
+schema_version: 1
+token_cost:
+  listing: 70
+name: clean-room
+invocation: model
+description: "Brings an idea from another project into this repository without its words: source facts, a fit test, a requirement list, a separate writer and a similarity scan. Use when a task adopts, ports or adapts a skill, prompt, method, checklist, document or code idea from outside."
+instructions: |
+  # Clean Room
+
+  Bring outside material into this repository as new text. The material can be a skill, a prompt, a method, a checklist, a document or a code idea from another project. One person reads the source. A different agent writes the new text from a list of requirements. A script proves that the new text does not copy the source.
+
+  This skill is not for a new package dependency. A dependency has its own ask-first rule.
+
+  ## Rules
+
+  - **Research before you adopt.** Record the repository, the pinned commit, the licence and the problem that the material solves. Stop and ask the person when the licence is unknown or does not allow adaptation.
+  - **Search the catalog first.** Run `uv run basicly catalog list skill` and read the close matches. Extend an existing skill when it covers the job.
+  - **Adopt only what helps.** Run our own tasks with the idea and without it. An agent that wrote neither version grades the runs. Keep only what the numbers show helps.
+  - **No source words in the requirement list.** The reader of the source writes each requirement in their own words.
+  - **The writer never reads the source.** Its brief allows no network, no git history, no branches and no pull requests. The brief names the only repository files that the writer may read.
+  - **Never loosen a scan limit.** The limits are a longest shared run of 12 words, shingles of 8 words and a shared share of 0.02. These are the defaults of the scan script.
+  - **Scan before review.** Review starts only after a passing scan is stored.
+  - **Credit lives in one place.** Name the source only in the `upstream` key of `skill.yaml`, with the parts that came from it. The build writes the credit into `THIRD_PARTY_NOTICES.md`. Never put a licence file or a credit line inside a skill folder.
+
+  ## Steps
+
+  1. **Record the source.** Write the repository, the pinned commit, the licence and the problem into the tracker record.
+  2. **Search.** Check the catalog for a skill that already covers the material. Report what you found.
+  3. **Fit test.** Run our own tasks in two arms, with the idea and without it. A fresh agent that wrote neither version grades both arms. Report the numbers. Stop when the idea does not help.
+  4. **Write the requirement list.** Copy the template [requirement list](references/requirement-list.md). Fill in each section with numbered behaviours and facts in your own words.
+  5. **Scan the list.** Run [the scan script](scripts/similarity_scan.py) before anyone else sees the list:
+
+     ```sh
+     python3 -B -S ${CLAUDE_SKILL_DIR}/scripts/similarity_scan.py --source SOURCE --target LIST
+     ```
+
+     Reword every run that the script reports. Scan again. Repeat until the script exits 0.
+  6. **Brief a separate writer.** Start a fresh agent that has never read the source. Give it the list and no other description of the material. Give it no network access, no git history, no branches and no pull requests. Name the only repository files it may read.
+  7. **Scan the result.** Run the scan on the new text with `--json .basicly/core/clean-room/SKILL--SOURCE.json`. Use the default limits. When the scan fails, the writer rewrites the flagged passage from the requirement, not from the source. Scan again until it passes. `catalog lint` refuses an `upstream` entry without a stored passing scan.
+  8. **Review.** Review starts after the stored scan passes.
+  9. **Compare.** Run graded runs of the new text against the old version, or against no skill. Do this before the change lands.
+  10. **Credit.** Add the `upstream` key to `skill.yaml`. Name the source and the parts that came from it.
+  11. **Keep the trail.** Put into the tracker record: the source facts, the requirement list, both scans, the brief of the writer and the comparison numbers.
+
+  ## Done
+
+  The work is done when all of these hold:
+
+  - the tracker record holds the source facts, the list, both scans, the brief and the numbers;
+  - the stored scan of the new text passes with the default limits;
+  - the graded comparison shows that the new text helps;
+  - the `upstream` key names the source, and the skill folder holds no licence file and no credit line.
+
+  Report each command you ran and its result.
+
+  ## Common failures
+
+  - **Source words in the brief.** The writer then copies them. Scan the list before the writer sees it.
+  - **The scan runs after review.** Then a reviewer approves copied text. Scan first and store the result.
+  - **The writer read the source.** Then the text is not clean. Start a new writer that has not read it.
+  - **A loosened limit.** A higher limit hides a copied run. Rewrite the passage instead.
+  - **Credit in the skill folder.** A licence file or a credit line there is a second copy of the credit. Use the `upstream` key only.

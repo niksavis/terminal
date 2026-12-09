@@ -13,6 +13,7 @@ from guard_shell import (
     Outcome,
     deny_json,
     flat,
+    nesting_refusal,
     refuse,
     segment_tokens,
     split_pipeline_segments,
@@ -291,6 +292,8 @@ def local_test_guard(payload: dict) -> Outcome | None:
     command = lt_command(payload)
     if command is None:
         return None
+    if nested := nesting_refusal(command):
+        return nested
     cwd = lt_directory(command, Path(str(payload.get("cwd") or ".")))
     changed = remembered(lambda: lt_changed_files(cwd))
     found = lt_refusal(command, changed, lambda: lt_planned_files(cwd))
