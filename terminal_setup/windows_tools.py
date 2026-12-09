@@ -43,6 +43,7 @@ WINDOWS_TOOLS = (
     WindowsTool("typos", "crate-ci/typos", (MSVC,)),
     WindowsTool("hyperfine", "sharkdp/hyperfine", (MSVC,)),
     WindowsTool("gitleaks", "gitleaks/gitleaks", (r"gitleaks_[0-9.]+_windows_{arch}\.zip",)),
+    WindowsTool("duckdb", "duckdb/duckdb", (r"duckdb-cli-windows-{arch}\.zip",)),
     WindowsTool("just", "casey/just", (MSVC,)),
     WindowsTool("xh", "ducaale/xh", (MSVC,)),
     WindowsTool("shellcheck", "koalaman/shellcheck", (r"shellcheck-v[0-9.]+\.zip",)),
