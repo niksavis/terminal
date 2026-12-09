@@ -59,6 +59,15 @@ jobs:
         run: |
           export PATH="${HOME}/.local/bin:${PATH}"
           terminal status
+      - name: Check that gitleaks runs and terminal status shows its version
+        shell: bash
+        run: |
+          export PATH="${HOME}/.local/bin:${PATH}"
+          gitleaks --version
+          states="$(terminal status | awk '$1 == "gitleaks" {print $NF}')"
+          echo "gitleaks states: ${states}"
+          test -n "${states}" || { echo "terminal status lists no gitleaks row"; exit 1; }
+          if printf '%s\n' "${states}" | grep -Evq '^(ok|update)$'; then echo "terminal status shows gitleaks without a version"; exit 1; fi
 
   linux-container:
     runs-on: ubuntu-latest
@@ -156,6 +165,15 @@ jobs:
         run: |
           & (Join-Path $env:USERPROFILE '.local\bin\terminal.cmd') status
           if ($LASTEXITCODE -ne 0) { throw "terminal status failed with exit code $LASTEXITCODE" }
+      - name: Check that gitleaks runs and terminal status shows its version on both sides
+        shell: pwsh
+        run: |
+          & (Join-Path $env:LOCALAPPDATA 'Programs\terminal-tools\bin\gitleaks.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw "gitleaks --version failed with exit code $LASTEXITCODE" }
+          $rows = @(& (Join-Path $env:USERPROFILE '.local\bin\terminal.cmd') status | Where-Object { ($_.Trim() -split '\s+')[0] -eq 'gitleaks' })
+          $rows
+          if ($rows.Count -lt 2) { throw 'terminal status does not list gitleaks on both sides' }
+          foreach ($row in $rows) { if (($row.Trim() -split '\s+')[-1] -notin @('ok', 'update')) { throw "gitleaks has no version: $row" } }
       - name: Check that the setup copy replaced the winget ripgrep
         if: steps.winget.outcome == 'success'
         shell: powershell
