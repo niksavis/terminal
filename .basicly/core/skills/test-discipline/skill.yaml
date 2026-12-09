@@ -4,6 +4,21 @@ token_cost:
   listing: 95
 name: test-discipline
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/regression-first.md
+        from: tdd
+      - file: references/refactoring.md
+        from: poteto-mode/playbooks/refactoring.md
+      - file: references/idempotent-operations.md
+        from: principle-make-operations-idempotent
+      - text: Assert on behavior, not internals
+        from: principle-test-behavior-not-implementation
+      - text: Pin the behavior before a refactor
+        from: tdd
+      - text: Run a state-changing operation twice in its test
+        from: principle-make-operations-idempotent
 description: "Rules for writing and judging tests: isolated, order-independent, asserting what the caller sees, a failing regression test before a bug fix, and a behavior pin before code is restructured. Use whenever a task writes, fixes or judges a test, including a test for a bug before its fix, a refactor or restructure that must keep what the code does, or a rerun-safe operation."
 instructions: |
   # Test Discipline

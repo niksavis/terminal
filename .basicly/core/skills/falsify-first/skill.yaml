@@ -4,6 +4,15 @@ token_cost:
   listing: 60
 name: falsify-first
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - text: Check a number this session produced before anyone acts on it.
+        from: [benchmark-checklist, principle-explain-the-number]
+      - text: When two fixes that share one premise fail the same gate, test the premise
+        from: principle-attack-the-premise
+      - section: Check a number this session produced
+        from: [benchmark-checklist, principle-explain-the-number]
 description: "Tries to break a claim, invariant, root cause, coverage claim or measured number with a concrete counterexample. Use before one enters a plan, design, gate or report, or after two fixes on one premise failed."
 covers:
   work_types: [feature, epic]

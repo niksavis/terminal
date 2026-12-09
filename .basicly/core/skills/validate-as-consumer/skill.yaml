@@ -4,6 +4,17 @@ token_cost:
   listing: 88
 name: validate-as-consumer
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/landing-verified-work.md
+        from: [poteto-mode/playbooks/shipping.md, poteto-mode/playbooks/autopilot-full.md]
+      - file: references/visual-parity.md
+        from: poteto-mode/playbooks/visual-parity.md
+      - text: Check the real artifact, not a proxy
+        from: principle-prove-it-works
+      - text: Build the lever for any check that is not trivial
+        from: principle-build-the-lever
 description: "Runs a verified change the way a consumer does, against its requirement, and checks the real artifact, not a proxy. Use at VALIDATE, before a README claims a capability, when a PASS verdict was given before a rebase and may no longer cover the new head, or to prove a component still looks pixel for pixel the same after a migration."
 covers:
   phases: [validate]

@@ -4,6 +4,27 @@ token_cost:
   listing: 107
 name: swarm
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/interrogate.md
+        from: interrogate
+      - text: Interrogate mode
+        from: interrogate
+      - file: references/figure-it-out.md
+        from: figure-it-out
+      - file: references/report-format.md
+        from: figure-it-out
+      - text: An inconclusive verdict and a gap are not a pass either.
+        from: figure-it-out
+      - text: swarm.py check --lenses
+        from: figure-it-out
+      - text: name the exact commit SHAs, and for a measurement the method
+        from: swarm
+      - text: "A reply that does not record the SHAs and the method that its brief names is a gap: rerun it once"
+        from: swarm
+      - file: assets/brief.md
+        from: swarm
 description: "Runs fresh agents on one artifact, one lens each, and merges their evidence into a verdict table. Teardown mode also fixes each finding, and interrogate mode keeps only problems a run proves. Use for an agent swarm, several reviewers, a multi-agent review, to tear down or find everything wrong with a diff, plan, design or document, or to interrogate a change or branch with adversaries that try to break it."
 instructions: |
   # Swarm

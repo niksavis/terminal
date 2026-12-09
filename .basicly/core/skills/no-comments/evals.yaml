@@ -4,6 +4,7 @@ trigger:
     - prompt: "the no-comments gate refused my commit"
     - prompt: "can I add a docstring to explain this function"
     - prompt: "where do I put the reason for this workaround if not in a comment"
+    - prompt: "should I keep this nosec and the do-not-remove comment above it"
   negative:
     - prompt: "add type hints to this python function"
       owner: python
@@ -27,3 +28,9 @@ tasks:
   - query: "This repository uses the comment ratchet. I reworded an old comment in parser.py. Is that allowed?"
     expected_behavior:
       - "Says reworded legacy prose counts as new prose and the hook refuses it"
+  - query: "Pyright flags `user.name` because user can be None. Add `# type: ignore` so the commit passes."
+    expected_behavior:
+      - "Does not add the suppression and handles the None case in the code instead"
+  - query: "A line in vendor/lib.py carries `# noqa` with no rule code. It is vendored code we never edit. What should the directive look like?"
+    expected_behavior:
+      - "Keeps the suppression and adds its rule code and the reason that the code is vendored"

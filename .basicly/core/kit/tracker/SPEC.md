@@ -487,7 +487,10 @@ it moves the source. Stop old writers before this step. A busy source refuses th
 
 When the vault holds the complete history and git holds the archive, remove the archive with
 `migrate .basicly/ledger --to-vault --retire --prefix NAME`. The command checks every event
-against the vault again before it removes anything. The marker then records the retired
+against the vault again before it removes anything. A project that began on the vault has
+an archive that holds only `.keep` and a marker that lists no files. It has no events to
+check, so the command checks only the vault configuration and the prefix, and then removes
+the archive. The marker then records the retired
 state. The tracker refuses an archive that comes back. Every checkout needs a tracker kit
 with this state first, because an older kit refuses the new marker.
 

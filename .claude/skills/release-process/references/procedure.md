@@ -42,19 +42,21 @@ The dry run assembles the release in a temporary checkout and runs its actual co
 uv run basicly release <version> --issue <record-id>
 ```
 
-It bumps `__version__`, regenerates the projections, rewrites the `vX.Y.Z` install pins in `README.md` and the other pin files, assembles the changelog, commits and creates the annotated tag. Add `--date YYYY-MM-DD` to set the changelog date. The default is today.
+It bumps `__version__`, regenerates the projections, rewrites the `vX.Y.Z` install pins in `README.md` and the other pin files, assembles the changelog and commits. It makes no tag. Add `--date YYYY-MM-DD` to set the changelog date. The default is today.
 
 Required release gates must still pass. Use `--shipping <node>` when the verified shipping node differs from the root.
 Keep publication inside the version and scope the user requested.
 
 ### 6. Push and confirm
 
-Run the two commands that the release prints:
+Push the release branch, open a pull request and merge it once CI is green on its head. Then, on main after `git pull`, run `uv run basicly release-checks` on the merge commit and the same release command again. The tag step skips the cut-only checks (notes, fragments and pins) and keeps the release-checks pass. It tags the merge commit and prints the push:
 
 ```sh
-git push origin main
+uv run basicly release <version> --issue <record-id>
 git push origin vX.Y.Z
 ```
+
+The second run applies every refusal of the cut except the version and tag checks, so a record check needs its `release-checks` pass on the merge commit too.
 
 When a workflow publishes from the tag push, it reads `CHANGELOG.md` from the tagged commit. Confirm that the workflow run is green and that the release page matches the summary. Never edit the release page after publication. A page that disagrees with its changelog section is a defect.
 
@@ -78,8 +80,8 @@ CI reads no tracker record (the Quality Gate rule), so run the record checks alo
 uv run basicly release-checks
 ```
 
-It runs each `local_only` record check alone and prints its time. It runs the live-ledger tests only when one of their inputs changed since the last release tag, and prints whether they ran or were skipped. When the repository has `.scripts/tutorial_walk.py`, it builds the wheel and runs the tutorial walk on it, so a stale tutorial fails before the tag and not in the tag workflow. It runs no full suite. A waiver marker added to a source file outside those inputs does not count as a change, so name such a commit in the release record and run the live-ledger tests for it.
+It runs each `local_only` record check alone and prints its time. It runs the live-ledger tests only when one of their inputs changed since the newest release tag that origin publishes, and prints whether they ran or were skipped. When the repository has `.scripts/tutorial_walk.py`, it builds the wheel and runs the tutorial walk on it, so a stale tutorial fails before the tag and not in the tag workflow. A local tag that origin does not hold is not a base. When origin cannot be read, every input counts as changed. It runs no full suite. A waiver marker added to a source file outside those inputs does not count as a change, so name such a commit in the release record and run the live-ledger tests for it.
 
 ## Pushes
 
-The command never pushes. Deliver the release commit by pull request, then push its tag after the merge, under the publication rule of the skill.
+The command never pushes. Deliver the release commit by pull request. After the merge, the same command tags the merge commit; push that tag under the publication rule of the skill.

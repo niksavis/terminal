@@ -4,6 +4,11 @@ token_cost:
   listing: 46
 name: work-tracker
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/decision-trail.md
+        from: show-me-your-work
 description: "Reads, files, claims and closes records in the work tracker and notes each decision. Use to plan work, check what is ready, file a bug, or claim a record before work starts."
 instructions: |
   # Work Tracker

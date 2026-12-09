@@ -1,23 +1,15 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Adapted from vercel-labs/skills skills/find-skills at 3694740352eeef5cdd689af694c485f1ff62eec3
-# (MIT, LICENSE.txt). Modified by basicly 2026-10-02: the installed catalog is searched first,
-# every install and network call waits for the user, installs stay at project level, and a
-# kept skill becomes a skill.yaml source.
 schema_version: 1
 token_cost:
   listing: 40
 name: find-skills
 invocation: model
-license: MIT
-metadata:
-  source: vercel-labs/skills skills/find-skills
-  source-commit: 3694740352eeef5cdd689af694c485f1ff62eec3
-  modified-by: basicly 2026-10-02
+upstream:
+  - source: vercel-skills
+    whole: find-skills
 description: "Searches the catalog, then skills.sh, for an existing community skill out there, and installs one only after the user agrees. Use when asking: is there a skill for this?"
 instructions: |
   # Find Skills
-
-  > Modified by basicly on 2026-10-02 from vercel-labs/skills find-skills at 3694740 (MIT, see `LICENSE.txt`).
 
   Classify the request before searching. Use discovery when the user asks to find or create a skill.
   For an implementation request, complete the authorized task with available skills and tools.

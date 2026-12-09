@@ -4,6 +4,11 @@ token_cost:
   listing: 64
 name: hill-climb
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/metric-climb.md
+        from: [poteto-mode/playbooks/hillclimb.md, poteto-mode/playbooks/perf-issue.md]
 description: "Improves a plan, design, code or skill in rounds graded by fresh reviewers until a script says stop, or code against one metric with keep-or-revert attempts. Use when asked to hill-climb, iterate to a better version or improve something in rounds."
 instructions: |
   # Hill Climb
