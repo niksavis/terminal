@@ -13,7 +13,7 @@ from orch_lessons.log import RefusedError
 from orch_relay import record
 from orch_state import relay_guard, store
 
-from orch_pace import budget, context, costs, plan, share, snapshot
+from orch_pace import budget, context, costs, pace_notes, plan, share, snapshot
 
 Clock = Callable[[], int]
 MOMENTS = ("start", "done")
@@ -42,6 +42,7 @@ def add_parsers(groups: argparse._SubParsersAction) -> None:
     note.add_argument("record")
     note.add_argument("moment", choices=MOMENTS)
     note.set_defaults(by="manual")
+    actions.add_parser("import")
 
 
 def now_s() -> int:
@@ -129,10 +130,10 @@ def show(
             ranks = priorities(cwd, tracker)
             lines.append(plan.stop_line(found.projected, members(cwd, environ, ranks), keep))
     lines += context.lines(root)
-    fetch = costs.once(cwd, tracker)
+    fetch = costs.once(cwd, environ)
     if five is not None:
-        lines.append(share.line(cwd, int(plan.number(five, "resets_at")), root, tracker, fetch))
-    lines += costs.lines(cwd, tracker, fetch)
+        lines.append(share.line(cwd, int(plan.number(five, "resets_at")), root, environ, fetch))
+    lines += costs.lines(cwd, environ, fetch)
     return "\n".join(lines)
 
 
@@ -256,39 +257,50 @@ def note(
     tracker: record.Tracker | None = None,
 ) -> str:
     by = getattr(args, "by", "manual")
-    comment = getattr(args, "comment", None)
+    path = pace_notes.location(cwd, environ)
+    if path is None:
+        raise RefusedError(f"no orch state folder keeps pace notes here; set {store.ROOT_ENV}")
     _, _, windows = fresh(environ, now)
     five = windows["five_hour"]
     used, resets = float(five["used_percentage"]), int(five["resets_at"])  # type: ignore[arg-type, call-overload]
     head = f"five_hour={used:.1f} resets_at={resets}"
     if args.moment == "start":
         text = f"{START_MARK} {head}{working(cwd, environ)} by={by}"
-        write = comment or (tracker or record.Tracker(log.repo_root(cwd))).comment
-        write(args.record, text)
-        return f"noted on {args.record}: {text}"
-    found = tracker or record.Tracker(log.repo_root(cwd))
-    shown = json.loads(found.runner([*found.base, "show", found.ledger, args.record]))
-    notes = shown.get("comment_log", []) if isinstance(shown, dict) else []
+        pace_notes.add(path, args.record, text)
+        return f"noted for {args.record} in {path}: {text}"
     starts = [
-        m
-        for n in notes
-        if isinstance(n, dict) and isinstance(n.get("text"), str)
-        for m in [START_NOTE.match(n["text"])]
-        if m is not None
+        m for t in pace_notes.texts(path, args.record) if (m := START_NOTE.match(t)) is not None
     ]
     if not starts:
         raise RefusedError(
             f"{args.record} has no {START_MARK} note; run: orch pace note {args.record} start"
         )
     began = starts[-1]
+    found = tracker or record.Tracker(log.repo_root(cwd))
+    shown = json.loads(found.runner([*found.base, "show", found.ledger, args.record]))
     fields = shown.get("fields", {}) if isinstance(shown, dict) else {}
     kind = fields.get("issue_type", "") if isinstance(fields, dict) else ""
     same = abs(resets - int(began["resets"])) <= snapshot.CYCLE_APART_S
     change = f"{used - float(began['used']):.1f}" if same else "unknown_crossed_reset"
     kind = kind or "unknown"
     text = f"{DONE_MARK} {head} change={change} type={kind}{working(cwd, environ)} by={by}"
-    found.comment(args.record, text)
-    return f"noted on {args.record}: {text}"
+    labels = fields.get("labels", "") if isinstance(fields, dict) else ""
+    shown_labels = ",".join(map(str, labels)) if isinstance(labels, list) else str(labels or "")
+    pace_notes.add(path, args.record, text, shown_labels)
+    return f"noted for {args.record} in {path}: {text}"
+
+
+def import_notes(cwd: Path, environ: dict[str, str], tracker: record.Tracker | None = None) -> str:
+    path = pace_notes.location(cwd, environ)
+    if path is None:
+        raise RefusedError(f"no orch state folder keeps pace notes here; set {store.ROOT_ENV}")
+    found = tracker or record.Tracker(log.repo_root(cwd))
+    listed: list[object] = []
+    for mark in pace_notes.MARKS:
+        shown = json.loads(found.runner([*found.base, "list", found.ledger, "--query", mark]))
+        records = shown.get("records", []) if isinstance(shown, dict) else []
+        listed += records if isinstance(records, list) else []
+    return f"imported {pace_notes.imported(path, listed)} pace note(s) into {path}"
 
 
 def quick(argv: list[str]) -> str:
@@ -303,7 +315,7 @@ def auto(cwd: Path, environ: dict[str, str], args: argparse.Namespace) -> bool:
         repo = log.repo_root(cwd)
         if not (repo / VAULT_CONFIG).is_file():
             return False
-        tracker = None if getattr(args, "comment", None) else record.Tracker(repo, quick)
+        tracker = record.Tracker(repo, quick) if args.moment == "done" else None
         note(args, cwd, environ, now_s(), tracker)
     except RefusedError, OSError, ValueError, KeyError, TypeError:
         return False
@@ -317,4 +329,6 @@ def run(
         return None
     if args.action == "note":
         return note(args, cwd, environ, clock())
+    if args.action == "import":
+        return import_notes(cwd, environ)
     return show(environ, clock(), cwd)

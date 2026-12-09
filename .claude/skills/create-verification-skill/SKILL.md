@@ -6,65 +6,65 @@ description: Writes a project-local verify-APP skill with launch, doctor, drive,
 
 # Create a verification skill
 
-A serious project needs a scripted way to drive the real app and prove behavior: launch it, use a feature as a user does, and keep the evidence. This skill writes that as a project-local skill, `verify-<app>`, fitted to the repository. Write it for the next agent, not for a person. That agent reads it cold, in the middle of a task, and has never seen the app.
+A mature project should be able to start its real app from a script, act on it the way a user does, and keep proof of the result. This skill produces that ability as a skill inside the project, named `verify-<app>` and shaped to this repository. The reader of that skill is the next agent, not a person. It arrives mid-task, has never run the app, and has only the skill to go on.
 
-## 1. Ask the repository, not the person
+## 1. Learn the app from the repository
 
-Answer these from the code. Ask the person only what you cannot observe.
+Find these answers in the code. Ask the person only for facts that the code cannot show.
 
-- **Surface:** what does a user touch? A web UI, a CLI or TUI, a desktop app, an API, a mobile app or a library. When there are several, pick the main one and name the others.
-- **Run:** how does the app start locally? Prefer the repository's own documented command: package scripts, a Makefile or the README. Note ports, environment variables, seed data and authentication.
-- **Drive:** how can an agent use it from a script? Use an existing harness first: Playwright or Cypress specs, expect scripts, PTY helpers, endpoints that curl can call, a debug port. Only then pick a generic recipe: a browser over CDP for web and Electron, a tmux or PTY session for a CLI or TUI, plain HTTP for a service.
-- **Observe:** what evidence can a run keep? Screenshots, terminal transcripts, response bodies, logs, exit codes and database state.
-- **Isolate:** can two instances run side by side, with their own ports, data directories and profiles? If not, the generated skill says so and refuses to drive an instance it did not start.
+- **Surface:** where does a user interact with the product? It can be a web page, a command line or terminal UI, a desktop program, an API, a phone app or a library. If there is more than one, choose the main one and list the rest.
+- **Run:** what starts it on this machine? Use the command that the repository documents, in its package scripts, Makefile or README. Write down ports, environment variables, seed data and login needs.
+- **Drive:** how can a script operate it? Reuse a harness the repository already has, such as Playwright or Cypress specs, expect scripts, PTY helpers, endpoints you can call with curl, or a debug port. Fall back to a general method only when none exists: a browser through CDP for web and Electron apps, a tmux or PTY session for terminal programs, and plain HTTP for a service.
+- **Observe:** what can a run keep as proof? Screenshots, terminal transcripts, response bodies, logs, exit codes and database rows.
+- **Isolate:** can two copies run at once, each with its own ports, data folder and profile? If they cannot, the new skill must say so and must refuse to operate a copy that it did not start itself.
 
-When the checkout does not build or start as it is, fix that first, or report it exactly, before you write the skill. A skill written against a broken base teaches wrong steps. When an unrelated missing file blocks the start, such as a sample config, the generated skill may create it, marked as verification scaffolding, and remove it in cleanup.
+If the checkout does not build or start in its current state, repair that first, or report exactly what fails, and only then write the skill. Steps written against a broken checkout are wrong steps. If an unrelated missing file stops the start, such as a sample config, the new skill may create that file, mark it as verification scaffolding, and delete it during cleanup.
 
-Installing a tool, adding a dependency and a network call follow the repository's ask-first list. The generated skill names each such step and who approves it.
+Installing a tool, adding a dependency and calling the network all follow the ask-first list of the repository. The new skill lists each such step and says who must approve it.
 
 ## 2. Write the skill
 
-Write the skill where the repository keeps its project skills:
+Put the skill in the place where this repository keeps its own skills:
 
-- When the repository projects its skills from a catalog, as basicly does from `.basicly/core/skills/`, write the catalog source and run the projection. The projected copies are generated files.
-- Otherwise write `.claude/skills/verify-<app>/SKILL.md` for Claude Code, and the same file under `.agents/skills/` for Codex.
+- If the repository builds its skills from a catalog, the way basicly does from `.basicly/core/skills/`, write the catalog source and run the projection. The projected copies are generated files.
+- If it does not, write `.claude/skills/verify-<app>/SKILL.md` for Claude Code, and a copy under `.agents/skills/` for Codex.
 
-The skill has front matter with `name: verify-<app>` and a description that names the app, the surface and when to use it. Without front matter the skill never loads. It has these sections, each based on what step 1 found, with no placeholder left:
+Give the skill front matter with `name: verify-<app>` and a description naming the app, its surface and the situation in which to use the skill. A skill without front matter is never loaded. Fill each of the following sections from what step 1 found, and leave no placeholder:
 
-- **Launch:** the exact command that starts the app for verification, and how to tell that it is ready, such as a log line or a prompt. Launch reaches a usable state from an empty data directory, with migrations and seed data. Ready means usable, not only that a process answers: a database health check can pass while its init scripts still run. Include teardown. A short-lived CLI or TUI has no server: launch builds the binary or installs dependencies once, then starts each drive in its own PTY or tmux session.
-- **Doctor:** one read-only check that says whether this instance is worth driving: the process is up, the version or build is right, the port is ours and authentication is valid. An agent runs it first whenever something looks wrong.
-- **Drive:** the harness recipe with real selectors and commands from this repository, not examples. Prefer stable handles, such as ARIA labels, data attributes, prompt strings and route paths, over coordinates and tab order.
-- **Evidence:** what a proof keeps and where. The proof uses the real user path, not internal setters or test-only endpoints. It keeps the action and the resulting state, not only the last screen. It checks side effects, such as files written, rows inserted or messages sent, beside what is visible. It uses mocks only where a production boundary already isolates the external system. When the safe path is a dry run or a test mode, observe what it skips (files, network, git refs) instead of trusting its name. Some dry runs still use the network or open a browser.
-- **Cleanup:** how to stop what the run started. Never kill by process name; kill what you started. Cleanup removes instances and scratch state, never the evidence. Proof files survive cleanup, in a place the skill names.
-- **Helpers:** each script the skill ships is executable, and the skill shows how to call it. A helper that the reader must reverse-engineer is not a helper.
+- **Launch:** the precise command that brings the app up for a verification run, and the signal that it is ready, such as a log line or a prompt. From an empty data folder, launch must reach a state that a user can work in, migrations and seed data included. Ready means usable, which is more than a process that answers: a database can pass its health check while its setup scripts are still running. Add the teardown. A terminal program that exits after each command has no server. For it, launch builds the binary or installs the dependencies once, and each drive then starts in a fresh PTY or tmux session.
+- **Doctor:** a single check that writes nothing and tells whether this instance can be trusted: the process runs, the version or build is the expected one, the port belongs to this run, and the login works. An agent runs it first whenever a result looks odd.
+- **Drive:** the harness steps, with the actual selectors and commands of this repository rather than samples. Use handles that stay stable, such as ARIA labels, data attributes, prompt text and route paths, in preference to screen positions or tab order.
+- **Evidence:** what each proof records, and where it is stored. A proof goes through the path a real user takes, not through internal setters or endpoints that exist only for tests. It records the action together with the state that followed, not only the final screen. Beside what is visible, it checks side effects, for example files written, rows added or messages sent. A mock is allowed only at a seam where production code already separates the outside system. If the safe route is a test mode or a dry run, check what that mode really leaves out (files, network, git refs) rather than believing its name. Some dry runs still reach the network or open a browser.
+- **Cleanup:** how to stop everything that the run started. Stop processes by the ids the run recorded, never by a name match. Cleanup deletes the started instances and the scratch data, and it keeps the evidence, in a folder the skill names.
+- **Helpers:** every script that comes with the skill can be executed, and the skill shows the call. If the reader has to work out how a helper is meant to be used, the helper has failed.
 
 ## 3. Start the feature map
 
-Create `features/README.md` in the skill folder, and one file for each user-facing feature you can find. Start with the top 3 to 5, from routes, commands, menus or docs. Follow the shape of [the example map](references/feature-map.md) and its feature files, [create a note](references/feature-create-note.md) and [search notes](references/feature-search.md): a README index and one file per feature.
+In the skill folder, create `features/README.md` and a separate file for each feature a user can reach. Begin with the 3 to 5 most important ones, found through routes, commands, menus or docs. Use [the example map](references/feature-map.md) with its feature files, [add an item](references/feature-create-note.md) and [find items](references/feature-search.md), as the model: one README index, and one file for each feature.
 
-- Each feature file says, from the user's side, what the feature is, how to reach it, how to drive it with the harness, and what visible end state proves that it works.
-- Its four H2 sections are `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>` and `Gotchas`.
-- When the seed data lacks a precondition that a journey needs, the journey reports a failure, and the reason goes under `Gotchas`. Never weaken the journey to make it pass.
-- The map is the repository's maintained source for verification. A proof that drives one convenient entry point is incomplete when the map lists others.
+- A feature file describes, as the user sees it, what the feature does, the ways to reach it, the harness steps that operate it, and the visible final state that shows it works.
+- It has four H2 sections. `Sub-features` comes first, then `How to get to it (user POV)`, then `Driving it with <harness>`, and `Gotchas` last.
+- If the seeded data misses something a journey depends on, that journey fails, and `Gotchas` records why. Never change the journey so that it passes.
+- The map is the place where this repository keeps its verification knowledge up to date. When the map names several entry points, a proof through just the handiest one does not cover the feature.
 
-## 4. Prove the generated skill before you hand it over
+## 4. Run the new skill before the handover
 
-Run its own instructions once, end to end: launch, doctor, drive one mapped feature, keep the evidence, clean up. One feature is enough; the map lets later runs cover the rest.
+Follow the new skill once from start to end: launch, doctor, operate one feature from the map, keep the evidence, and clean up. A single feature is enough, because later runs can use the map for the others.
 
-- After cleanup, confirm that the evidence still exists at the named place. A cleanup that deletes the proof fails this step.
-- Fix what fails. Run the generated cleanup after every failed attempt too, so broken attempts leave no processes or ports behind.
-- A generated skill that never ran is a draft, not a deliverable.
-- When you proved it in a stand-in for the real target, such as a container for a fresh machine or a local stack for a remote one, list each setup step that the stand-in did and the target will not. Those steps stay unverified until a run on the real target covers them.
+- After the cleanup, check that the evidence is still in its named folder. If cleanup removed the proof, this step has failed.
+- Repair whatever fails. Run the cleanup of the new skill after each failed try as well, so that no process or port is left behind.
+- A new skill that has not run yet is still a draft and cannot be handed over.
+- If you ran it in a stand-in instead of the real target, such as a container in place of a new machine or a local stack in place of a remote one, name each setup step that only the stand-in performed. Each of them counts as unverified until a run on the real target repeats it.
 
 ## 5. Keep the map current
 
-Tell the person that the map needs upkeep as the app changes. When the catalog has `maintain-verification-skill`, point to it. Suggest a schedule only when asked.
+Tell the person that the map must change when the app changes. If the catalog holds `maintain-verification-skill`, refer to it. Propose a schedule only when the person asks for one.
 
 ## Formal verification
 
-When a promise of the code needs every case checked, not only the cases a test lists, such as a race, a retry, a state machine, a parser or an invariant, write a formal verify skill instead. Read [formal verification](references/formal-verification.md).
+Some promises of the code need every case covered, not just the cases a test names: a race, a retry, a state machine, a parser or an invariant. For those, write a formal verify skill instead, as [formal verification](references/formal-verification.md) describes.
 
 ## Limits
 
-- Not `validate-as-consumer`, which checks one change against its requirement. This skill writes the reusable harness that such a check can drive.
-- It writes one skill and its map. It does not change the app, except for scaffolding that cleanup removes.
+- This is not `validate-as-consumer`, which checks one change against its requirement. This skill builds the reusable harness that such a check can use.
+- It writes one skill and its map. It leaves the app unchanged, apart from scaffolding that the cleanup removes.

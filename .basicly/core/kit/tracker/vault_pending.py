@@ -93,7 +93,7 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
     key = _digest((clone.folder / vault_view.vault_clone.EVENTS_NAME, queue), template)
     folder = clone.folder / ("pending.all" if want.all_projects else "pending-" + want.prefix)
     vault_view.vault_clone.private(folder)
-    with events.LedgerLock(folder):
+    with events.LedgerLock(folder, timeout_s=vault_view.VIEW_LOCK_WAIT_S):
         marker = folder / KEY_NAME
         if marker.is_file() and marker.read_text(encoding="utf-8") == key:
             return folder

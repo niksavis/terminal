@@ -1,0 +1,54 @@
+{
+  "threshold": {
+    "max_run_words": 12,
+    "shingle_words": 8,
+    "max_share": 0.02,
+    "python_imports_ignored": true
+  },
+  "passed": true,
+  "target_sha256": "f2627020fbdcbe291a55d6db95e20f661dbdc6be3181c4502a11305545c2f1b4",
+  "files": [
+    {
+      "file": ".basicly/core/skills/session-finish/evals.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/session-finish/references/clean-handoff.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/session-finish/references/reflect.md",
+      "longest_run": 9,
+      "share": 0.0059,
+      "runs": [],
+      "over": false,
+      "run_words": [
+        9
+      ]
+    },
+    {
+      "file": ".basicly/core/skills/session-finish/references/usage-reports.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/session-finish/skill.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    }
+  ]
+}

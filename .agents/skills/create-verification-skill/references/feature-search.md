@@ -1,47 +1,47 @@
-# Search notes
+# Find items
 
-> An example map for a made-up app, Notes, with its own made-up harness, `control-notes`.
+> This is an invented example. Pantry is a made-up kitchen stock app, and `pantry-drive` is its made-up test driver.
 
-Search lets a user find notes by title or body text, inspect a matching note, and distinguish no matches from an unavailable search.
+A user filters the stock by name or by note text, opens a hit, and can tell "no item matches" apart from "the filter is broken".
 
 ## Sub-features
 
-- `search-open` opens search from each supported browser entry point.
-- `search-match` returns title and body matches without changing note data.
-- `search-open-result` opens a result in the note editor.
-- `search-empty` shows a complete empty state for a query with no matches.
-- `search-clear` removes the query and restores the recent-notes view.
-- `search-cli` returns the same matching notes from the terminal.
+- `find-open`: each page entry point shows the filter box.
+- `find-hit`: a filter returns items whose name or note matches, and changes no data.
+- `find-open-hit`: a hit opens the detail view of that item.
+- `find-none`: a filter with no hits shows a full "nothing found" state.
+- `find-reset`: clearing the filter brings back the normal list.
+- `find-cli`: the terminal returns the same hits.
 
 ## How to get to it (user POV)
 
-- Choose the `Search` button in the browser toolbar.
-- Press `/` in the browser while focus is outside an editable field.
-- Run `notes search <query>` in a terminal.
+- The `Find` button in the top bar of the page.
+- The `f` key, when no text field on the page has focus.
+- The command `pantry find <text>` in a terminal.
 
-## Driving it with control-notes
+## Driving it with pantry-drive
 
 Preconditions:
 
-- Notes is healthy at `http://127.0.0.1:4173`.
-- The disposable data directory contains `Quarterly plan` with body text `Draft budget`.
-- `control-notes doctor` reports the expected URL and data directory.
+- Pantry answers on `http://127.0.0.1:5310`.
+- The throwaway data folder holds `Rolled oats` with the note `breakfast`.
+- `pantry-drive check` prints the expected address and data folder.
 
-- **Toolbar entry.** Choose the `Search` button. Run `control-notes browser click --role button --name "Search"`. A dialog named `Search notes` appears with focus in its searchbox.
-- **Keyboard entry.** Close the dialog, focus the page, and press `/`. Run `control-notes browser press --key "/"`. The same dialog appears and the page does not insert a slash.
-- **Title match.** Type `quarterly`. Run `control-notes browser fill --role searchbox --name "Search notes" --value "quarterly"`. The `Search results` list contains `Quarterly plan` and does not contain `Grocery list`.
-- **Body match.** Replace the query with `budget`. Run `control-notes browser fill --role searchbox --name "Search notes" --value "budget"`. The result `Quarterly plan` remains visible with a body-match excerpt.
-- **Open result.** Choose `Quarterly plan`. Run `control-notes browser click --role link --name "Quarterly plan"`. The dialog closes and the editor heading reads `Quarterly plan`.
-- **Empty state.** Reopen search and enter `volcano`. Run `control-notes browser fill --role searchbox --name "Search notes" --value "volcano"`. A status named `No matching notes` appears after search completes.
-- **Clear query.** Choose `Clear search`. Run `control-notes browser click --role button --name "Clear search"`. The searchbox is empty and the `Recent notes` region replaces the result list.
-- **CLI match.** Search from the terminal. Run `control-notes cli -- notes search "quarterly" --format json`. Exit code `0` and stdout contain one object whose title is `Quarterly plan`.
-- **CLI miss.** Search for an absent value. Run `control-notes cli -- notes search "volcano" --format json`. Exit code `0` and stdout are `[]`.
-- **Proof.** Capture the populated result state. Run `control-notes browser snapshot --aria --path artifacts/search/results.aria.txt` and `control-notes browser screenshot --path artifacts/search/results.png`. Both artifacts identify Notes, the query, and `Quarterly plan`.
+- **Button.** Press `Find`. Run `pantry-drive web click --role button --name "Find"`. A panel named `Find items` opens, and its search field has focus.
+- **Shortcut.** Close the panel, click the page background and press `f`. Run `pantry-drive web press --key "f"`. The same panel opens, and no letter appears on the page.
+- **Name hit.** Type `oats`. Run `pantry-drive web fill --role searchbox --name "Find items" --value "oats"`. The `Hits` list shows `Rolled oats` and does not show `Olive oil`.
+- **Note hit.** Change the text to `breakfast`. Run `pantry-drive web fill --role searchbox --name "Find items" --value "breakfast"`. `Rolled oats` is still listed, with the matching part of its note.
+- **Open a hit.** Press `Rolled oats`. Run `pantry-drive web click --role link --name "Rolled oats"`. The panel closes, and the detail view is titled `Rolled oats`.
+- **No hits.** Open the panel again and type `saffron`. Run `pantry-drive web fill --role searchbox --name "Find items" --value "saffron"`. Once the filter has run, a status reads `Nothing found`.
+- **Reset.** Press `Clear`. Run `pantry-drive web click --role button --name "Clear"`. The search field is empty, and the `All items` list is back in place of the hits.
+- **Terminal hit.** Run `pantry-drive sh -- pantry find "oats" --json`. The exit code is `0`, and the output is a list with one item, named `Rolled oats`.
+- **Terminal miss.** Run `pantry-drive sh -- pantry find "saffron" --json`. The exit code is `0`, and the output is `[]`.
+- **Proof.** Keep the panel open with the `oats` hits. Run `pantry-drive web snapshot --a11y --out artifacts/find/hits.a11y.txt` and `pantry-drive web screenshot --out artifacts/find/hits.png`. Both files show Pantry, the filter text and `Rolled oats`.
 
 ## Gotchas
 
-- Pressing `/` while the editor or searchbox has focus inserts text instead of opening search.
-- Results update after a short debounce. Wait for the results list or empty status, not a fixed sleep.
-- Archived notes are excluded unless the user enables `Include archived`.
-- The CLI defaults to human-readable output. Use `--format json` for stable assertions.
-- Opening a result changes browser state. Reopen search before proving another query.
+- With focus in the item form or the search field, the `f` key types a letter and opens nothing.
+- The hits refresh a moment after the last key press. Wait for the hits list or the `Nothing found` status, never for a fixed time.
+- Items marked used up are hidden unless `Show used up` is on.
+- The terminal prints a table unless you pass `--json`. Use `--json` for checks that must not drift.
+- Opening a hit changes the page. Open the panel again before you check the next filter.

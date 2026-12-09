@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -40,6 +41,16 @@ def files(paths: list[Path]) -> list[Path]:
         else:
             raise SystemExit(f"similarity_scan: no such file or folder: {path}")
     return found
+
+
+def digest(targets: list[Path]) -> str:
+    hasher = hashlib.sha256()
+    for target in targets:
+        for path in files([target]):
+            name = path.name if target.is_file() else path.relative_to(target).as_posix()
+            body = path.read_bytes().replace(b"\r\n", b"\n")
+            hasher.update(name.encode("utf-8") + b"\0" + body + b"\0")
+    return hasher.hexdigest()
 
 
 def words(path: Path) -> list[str]:
@@ -97,6 +108,7 @@ def scan(
             "python_imports_ignored": True,
         },
         "passed": not any(item["over"] for item in report),
+        "target_sha256": digest(targets),
         "files": report,
     }
 

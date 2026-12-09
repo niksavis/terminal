@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from orch_lessons import log
 from orch_lessons.log import RefusedError
-from orch_relay import record
+
+from orch_pace import pace_notes
 
 QUERY = "[pace done]"
 DONE = re.compile(
@@ -25,18 +24,12 @@ def texts(entry: dict[str, object]) -> list[str]:
     return [t for t in texts if isinstance(t, str)]
 
 
-def entries(tracker: record.Tracker) -> list[object]:
-    shown = json.loads(tracker.runner([*tracker.base, "list", tracker.ledger, "--query", QUERY]))
-    found = shown.get("records", []) if isinstance(shown, dict) else []
-    return found if isinstance(found, list) else []
-
-
-def once(cwd: Path, tracker: record.Tracker | None = None) -> Callable[[], list[object]]:
+def once(cwd: Path, environ: Mapping[str, str] | None = None) -> Callable[[], list[object]]:
     held: list[list[object]] = []
 
     def fetch() -> list[object]:
         if not held:
-            held.append(entries(tracker or record.Tracker(log.repo_root(cwd))))
+            held.append(pace_notes.entries(pace_notes.location(cwd, environ or {})))
         return held[0]
 
     return fetch
@@ -73,10 +66,10 @@ def table(per_type: dict[str, list[float | None]]) -> list[str]:
 
 def lines(
     cwd: Path,
-    tracker: record.Tracker | None = None,
+    environ: Mapping[str, str] | None = None,
     fetch: Callable[[], list[object]] | None = None,
 ) -> list[str]:
     try:
-        return table(gather((fetch or once(cwd, tracker))()))
+        return table(gather((fetch or once(cwd, environ))()))
     except (RefusedError, OSError, ValueError) as error:
         return [f"cost per record type: not read ({error})"]

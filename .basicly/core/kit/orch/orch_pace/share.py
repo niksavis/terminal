@@ -1,17 +1,13 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from orch_lessons.log import RefusedError
 from orch_state import overseer
 
 from orch_pace import costs, snapshot
-
-if TYPE_CHECKING:
-    from orch_relay import record
 
 DONE = re.compile(
     r"^\[pace done\] five_hour=[0-9.]+ resets_at=(?P<resets>[0-9]+)"
@@ -46,7 +42,7 @@ def line(
     cwd: Path,
     resets: int,
     root: Path | None,
-    tracker: record.Tracker | None = None,
+    environ: Mapping[str, str] | None = None,
     fetch: Callable[[], list[object]] | None = None,
 ) -> str:
     cap = overseer.rules_value(root, KEY) if root is not None else ""
@@ -55,7 +51,7 @@ def line(
     except ValueError:
         return f"{HEAD}: no {KEY} in {overseer.RULES} front matter"
     try:
-        total, names = spent((fetch or costs.once(cwd, tracker))(), resets)
+        total, names = spent((fetch or costs.once(cwd, environ))(), resets)
     except (RefusedError, OSError, ValueError) as error:
         return f"{HEAD}: not read ({error})"
     state = "over its share; the Overseer starts no new record" if total > share else "within"

@@ -1,42 +1,42 @@
 # Formal verification
 
-A test checks the cases that someone thought to write. Formal verification checks every case in a stated scope: every order of steps in a model, every input up to a bound, or every input. Use it where a bug costs the most and tests reach the least. This reference finds that part of the repository, verifies one property of it, and writes a project-local verify skill that lets the next agent check a change against that property. Write that skill for an agent who reads it cold, in the middle of a change. The person must be able to trust the result without learning the verification language.
+Tests cover only the cases that their author wrote down. Formal verification covers all cases inside a declared scope: each ordering of the steps in a model, each input up to a limit, or each possible input. It pays off most where a defect is expensive and ordinary tests seldom get to it. With this reference you find such a spot in the repository, verify one property there, and leave a verify skill in the project. That skill lets the next agent check its own change against the property. The next agent opens it in the middle of other work, knowing nothing about it. The person must be able to rely on the result without learning the verification tool.
 
-## Choose the target from the code
+## Find the target in the code
 
-Answer from the codebase. Ask the person only what you cannot observe. When the person named an area or a bug, start there.
+Get the answers from the repository. Ask the person only for what the code cannot show you. If the person pointed at an area or a defect, begin with it.
 
-A good target is a promise that the code makes, where a break harms users and tests rarely reach the case that breaks it. Choose the strongest target in the repository, not the one that is easiest to verify.
+Look for a guarantee that the code gives its users, where a failure hurts them and where the tests seldom produce the failing case. Take the most important guarantee you find, not the easiest one to verify.
 
-## Let the question choose the tool
+## The question picks the tool
 
-Pick the tool that answers the question at the lowest cost: a model checker, a proof assistant, an SMT-backed verifier or another tool.
+Use the cheapest tool that settles the question: a model checker, a proof assistant, a verifier built on an SMT solver, or something else.
 
-- **Steps in a bad order** usually suit a model checker over a small model of the design. TLA+ is the default for that, in any language.
-- **The code itself for every input,** such as memory safety, overflow or a data-structure invariant, usually suits a verifier that runs on the code.
-- **No verifier for this language:** say so, and test the real code with generated inputs, not a hand-written model of the function.
-- **A property that must hold at every size,** where a bound is not enough, can need a proof.
+- **Steps that can run in a harmful order** fit a model checker that runs over a small model of the design. TLA+ is the usual choice here, whatever language the code is in.
+- **Facts about the code for all inputs,** for example memory safety, overflow or an invariant of a data structure, fit a verifier that reads the code itself.
+- **The language has no verifier:** state that, and run the real code on generated inputs instead of a model of the function that you wrote by hand.
+- **A property that must hold for any size,** where a limit on the size does not answer the question, may need a proof.
 
-Prefer a tool that the developers of the repository can install and run, and tell the person why you chose it. Installing a verifier (TLC, Java, a prover) asks the person first.
+Choose a tool that the maintainers can install and run themselves, and explain your choice to the person. Ask the person before you install a verifier, such as TLC, Java or a prover.
 
-## What makes it good
+## Signs of a good verification
 
-- **True to the code.** Every part of the model or proof points to code that a reviewer can open. One indivisible step in the verification is one indivisible step in the code. Names come from this repository.
-- **Able to fail.** A check that you never saw fail proves nothing. Show each property failing on a broken variant of the code it guards, such as a removed check or a reordered step.
-- **Findings stay findings.** When the current code breaks the property, report it with the counterexample in the code's terms. Do not weaken the property or the model until it passes. Do not change product code unless the person asks.
-- **Honest about scope.** Say what is verified, under which bounds and assumptions, and what is left out. A pass covers the model or the bound, not the whole system.
-- **Readable without the tool.** State the property and the harm in one plain sentence each. Tell a counterexample as a short sequence of steps in the code's words.
-- **Cheap to rerun.** One command, a pinned tool version, and a run short enough that the next agent uses it on every relevant change.
-- **Kept in step with the code.** Record which files and functions each check covers, and the commit at which you last confirmed that the verification describes them.
+- **It matches the code.** A reviewer can follow each part of the model or proof to the code it stands for. Each atomic step in the verification is an atomic step in the code. The names are the names that this repository uses.
+- **It can fail.** A check that has never failed in front of you proves nothing. For each property, break the guarded code on purpose, for example delete a check or swap two steps, and show the failure.
+- **A finding is reported, not hidden.** If the code as it is now breaks the property, report that with the counterexample, told in the terms of the code. Never loosen the property or the model to get a pass. Leave the product code alone unless the person asks for a fix.
+- **Its scope is stated.** Name what is verified, with which limits and assumptions, and what is outside it. A pass speaks for the model or the limit only, never for the whole system.
+- **A reader needs no tool knowledge.** Give the property in one plain sentence and the harm in another. Tell a counterexample as a few steps in the words of the code.
+- **A rerun costs little.** It is one command, with a pinned tool version, fast enough that the next agent runs it on each change that matters.
+- **It stays aligned with the code.** For each check, list the files and functions it covers. Also record the last commit where you saw that the verification and the code agree.
 
 ## Write the verify skill
 
-Write a project-local skill with frontmatter that names the area and says when to use it. From the skill alone, the next agent must be able to tell whether a change touches the verified code, run the check, tell a real bug from a modeling error, and update the verification when a change is intended. Put the coverage record and the sync commit in the skill. Tell the next agent to move the sync commit forward only after it confirms that the verification describes the code at the new commit. Use the real commands, paths and nouns of this repository, and leave no placeholders.
+Write a skill inside the project. Its frontmatter names the area and says when an agent uses the skill. The skill by itself must let the next agent decide whether its change touches the verified code, run the check, separate a real defect from a fault in the model, and update the verification after a deliberate change. Keep the coverage notes and the last confirmed commit in the skill. The next agent may advance that commit only once it has seen that the verification agrees with the code at the newer commit. Write the real commands, paths and names of this repository, with no placeholders.
 
-## Prove it before you hand it over
+## Test the skill before the handover
 
-Follow the generated skill once, as the next agent would, on a scratch change that breaks the property in the real code. It must catch the break. Then drop the scratch change and confirm that the check is back where it started: passing, or failing only on the findings that you report. A verify skill that never ran is a draft. When the skill misses the break or a step does not run, fix the skill or the verification, not the scratch change.
+Act as the next agent once. Make a throwaway edit to the real code so that the property no longer holds, and follow the new skill. The skill must report the break. Then revert the throwaway change and confirm that the check is in its original state again: green, or red only on the findings that you report. Until such a run, the verify skill is only a draft. When the skill does not notice the break, or one of its steps fails to run, repair the skill or the verification, never the throwaway change.
 
-## Hand over
+## Hand it over
 
-Tell the person what you verified, which tool you used and why, the bounds, what the check found in plain words, how to run it and what it does not cover. Suggest a second target only when you found a close one. For upkeep after later changes, point to `maintain-verification-skill` and its formal verification reference.
+Tell the person what you verified, the tool and the reason for it, the limits, what the check found in plain words, the command to run it, and what it leaves out. Propose another target only if you saw one nearby. For later upkeep, point to `maintain-verification-skill` and its formal verification reference.
