@@ -434,6 +434,7 @@ MEASURED_ASSETS = {
     "sd": "sd-v1.1.0-x86_64-pc-windows-msvc.zip",
     "delta": "delta-0.20.1-x86_64-pc-windows-msvc.zip",
     "typos": "typos-v1.51.1-{a}-pc-windows-msvc.zip",
+    "hyperfine": "hyperfine-v2.0.0-{a}-pc-windows-msvc.zip",
     "gitleaks": "gitleaks_8.30.1_windows_{x}.zip",
     "just": "just-1.58.0-{a}-pc-windows-msvc.zip",
     "xh": "xh-v0.26.2-x86_64-pc-windows-msvc.zip",

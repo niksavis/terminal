@@ -43,6 +43,7 @@ FAKE = status.Lookups(release=_fake_release, node=lambda major: f"v{major}.2.0")
         ("jq-1.8.1", "1.8.1"),
         ("yq (https://github.com/mikefarah/yq/) version v4.54.3", "4.54.3"),
         ("gitleaks version 8.30.1", "8.30.1"),
+        ("hyperfine 2.0.0", "2.0.0"),
         ("fdfind 10.3.0", "10.3.0"),
         ("tmux 3.6", "3.6"),
         ("ShellCheck - shell script analysis tool", ""),
