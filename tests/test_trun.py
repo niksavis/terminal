@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -438,6 +439,39 @@ def test_rule3_a_background_command_finishes_into_its_log(
     log = Path(match.group(2))
     wait_until_gone(pid, 20)
     assert log.read_text(encoding="utf-8").splitlines() == ["finished"]
+
+
+def test_rule3_a_background_run_outlives_a_killed_caller_group(
+    runner: Runner, work: Path, state: Path
+) -> None:
+    if runner.name != "bash":
+        pytest.skip("process groups and SIGHUP are POSIX")
+    environment = clean_environment()
+    environment[runner.state_variable] = str(state)
+    caller = subprocess.Popen(
+        [str(BASH), "-c", 'exec "$@"', "caller", *runner.argv, "-a", "0", "sleep 2; echo finished"],
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        start_new_session=True,
+    )
+    out, _ = caller.communicate(timeout=30)
+    match = LAST_BACKGROUND.match(out.splitlines()[-1])
+    assert match, out
+    pid = int(match.group(1))
+    log = Path(match.group(2))
+    try:
+        for signal_number in (signal.SIGHUP, signal.SIGKILL):
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(caller.pid, signal_number)
+        assert alive(pid)
+        wait_until_gone(pid, 20)
+        assert log.read_text(encoding="utf-8").splitlines() == ["finished"]
+    finally:
+        stop(pid)
 
 
 def test_rule4_merges_stdout_and_stderr_in_order(runner: Runner, work: Path, state: Path) -> None:
