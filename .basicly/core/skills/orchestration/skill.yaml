@@ -61,7 +61,7 @@ instructions: |
   1. A session is missing only when it is absent from the live list and its project has no commit for two hours. If another session works in that folder, ask the principal before you start a replacement.
   2. Start a worker session only through the session adapter, with `orch start --role worker --dir DIR`, never with a plain client command such as `claude -n NAME`. Before you start one, verify the start command of the installed client against its documentation, then check that the new name appears in the live list. If it does not, report the failed start and start no more sessions for that project.
   3. A session and its window or tab share one name where the host allows naming. A tab with several sessions shows all their names, joined by ` + `.
-  4. The start prompt holds the goal, the ordered record ids, the limits, the report protocol and the items that stay with the principal.
+  4. The start prompt holds the goal, the ordered record ids, the limits, the report protocol, the items that stay with the principal and the cleanup steps after a merge.
   5. Silent session: after 60 minutes without a report, read its tracker and git log, then send a reminder. After 30 more minutes, record `silent since <time>` and tell the principal. Go on with the other sessions.
 
   ## Checks before you act
@@ -91,6 +91,13 @@ instructions: |
   5. Do not update plugins inside a running session.
   6. Pass the model on every subagent dispatch, for example `Agent(description="Find callers", prompt="...", subagent_type="Explore", model="sonnet")`. Name the tier with the `tier-injection` skill first.
   7. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. basicly no longer has a landing tool: a lane lands by pull request, and the Orchestrator orders `gh pr merge` once CI is green on its head.
+
+  ## Cleanup after a merge
+
+  1. Run each cleanup step alone in its own tool call: the tracker close, the local branch delete and the worktree remove with `basicly worktree cleanup LANE`. Never put two cleanup steps in one call or one script, because the auto mode classifier judges a call as a whole.
+  2. Before a remote branch delete, run `git ls-remote --heads origin BRANCH` alone. When it prints nothing, the branch is gone: report it as gone and run no delete.
+  3. A remote branch that still exists after the merge is no worker step. List it for the principal with its name and last commit.
+  4. A refused step goes to the principal. Never retry it in smaller steps or in another form.
 
   ## Shared machine
 

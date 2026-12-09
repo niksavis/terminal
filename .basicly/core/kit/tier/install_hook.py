@@ -21,6 +21,9 @@ PROJECT_DIR_PLACEHOLDER = "${CLAUDE_PROJECT_DIR}"
 
 DEFAULT_INTERPRETER = "uv run --no-project --no-python-downloads python"
 
+RUNTIME_SCRIPT = "lefthook-runtime.py"
+GUARD_SCRIPT = "hooks/guard.py"
+
 CANNOT_INTERCEPT = {
     "copilot": (
         "this kit wires no copilot spawn yet. That host selects a subagent's model in "
@@ -103,6 +106,23 @@ def _runs_our_hook(group: object) -> bool:
     return False
 
 
+def _dispatched_by_basicly(settings: dict) -> bool:
+
+    section = settings.get(HOOKS_KEY)
+    groups = section.get(HOOK_EVENT) if isinstance(section, dict) else None
+    for group in groups if isinstance(groups, list) else []:
+        if not isinstance(group, dict):
+            continue
+        matchers = str(group.get("matcher", "")).split("|")
+        for hook in group.get(HOOKS_KEY) or []:
+            command = hook.get("command", "") if isinstance(hook, dict) else ""
+            if not isinstance(command, str):
+                continue
+            if RUNTIME_SCRIPT in command or (GUARD_SCRIPT in command and HOOK_MATCHER in matchers):
+                return True
+    return False
+
+
 def merge_hook(settings: dict, command: str) -> dict:
 
     merged = dict(settings)
@@ -165,15 +185,11 @@ def install_claude(
 
     path = settings_path(root, user=user)
     current = load_settings(path)
-    if not user and any(
-        "lefthook-runtime.py" in hook.get("command", "")
-        for group in current.get(HOOKS_KEY, {}).get(HOOK_EVENT, [])
-        for hook in group.get(HOOKS_KEY, [])
-    ):
+    if not user and _dispatched_by_basicly(current):
         return (
             True,
             False,
-            "claude: tier injection is managed by Lefthook; run `basicly hooks-build`",
+            "claude: basicly agent hooks manage tier injection; run `basicly hooks-build`",
         )
 
     hook = Path(__file__).resolve().parent / HOOK_FILENAME

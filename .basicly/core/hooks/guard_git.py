@@ -10,6 +10,7 @@ from guard_shell import (
     RULES,
     Outcome,
     flat,
+    nesting_refusal,
     refuse,
     segment_tokens,
     split_pipeline_segments,
@@ -153,6 +154,8 @@ def discard_guard(payload: dict) -> Outcome | None:
     command = dg_command(payload)
     if command is None:
         return None
+    if nested := nesting_refusal(command):
+        return nested
     forced = dg_force_pushing(command)
     found = dg_discarding(command)
     refused = [segment for segment, approval in found if approval is None]
