@@ -53,10 +53,10 @@ All options are in the [User guide](docs/user-guide.md#cli-options). To update l
 | bat, fzf | Read files with line numbers, find files and commands | ✓ | ✓ | ✓ |
 | tree | See a folder as a tree | ✗ | ✓ | ✓ |
 | ast-grep, sd | Search and replace code safely | ✓ | ✓ | ✓ |
-| jq, yq, xh | JSON, YAML and HTTP from the command line | ✓ | ✓ | ✓ |
+| jq, yq, xh, duckdb | JSON, YAML, HTTP and SQL over data files from the command line | ✓ | ✓ | ✓ |
 | typos, shellcheck, gitleaks | Find spelling mistakes, shell script bugs and secrets | ✓ | ✓ | ✓ |
 | lazygit, delta | Review diffs and stage changes | ✓ | ✓ | ✓ |
-| just | Project commands | ✓ | ✓ | ✓ |
+| just, hyperfine | Project commands, and timing commands | ✓ | ✓ | ✓ |
 | git-lfs, direnv | Large files in git, per-folder environment | ✗ | ✓ | ✓ |
 | uv, Python 3.14 | Python and Python tools | ✓ | ✓ | ✓ |
 | Node.js 26 | JavaScript runtime and npm | ✓ | ✓ | ✓ |

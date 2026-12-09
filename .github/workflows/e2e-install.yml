@@ -64,6 +64,8 @@ jobs:
         run: |
           export PATH="${HOME}/.local/bin:${PATH}"
           gitleaks --version
+          hyperfine --version
+          duckdb --version
           installed="$(terminal status | awk '$1 == "gitleaks" {print $2}')"
           echo "gitleaks installed: ${installed}"
           test -n "${installed}" || { echo "terminal status lists no gitleaks row"; exit 1; }
@@ -171,6 +173,10 @@ jobs:
           $env:PATH = (Join-Path $env:LOCALAPPDATA 'Programs\terminal-tools\bin') + [IO.Path]::PathSeparator + $env:PATH
           & (Join-Path $env:LOCALAPPDATA 'Programs\terminal-tools\bin\gitleaks.exe') --version
           if ($LASTEXITCODE -ne 0) { throw "gitleaks --version failed with exit code $LASTEXITCODE" }
+          & (Join-Path $env:LOCALAPPDATA 'Programs\terminal-tools\bin\hyperfine.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw "hyperfine --version failed with exit code $LASTEXITCODE" }
+          & (Join-Path $env:LOCALAPPDATA 'Programs\terminal-tools\bin\duckdb.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw "duckdb --version failed with exit code $LASTEXITCODE" }
           $rows = @(& (Join-Path $env:USERPROFILE '.local\bin\terminal.cmd') status | Where-Object { ($_.Trim() -split '\s+')[0] -eq 'gitleaks' })
           $rows
           if ($rows.Count -lt 2) { throw 'terminal status does not list gitleaks on both sides' }
