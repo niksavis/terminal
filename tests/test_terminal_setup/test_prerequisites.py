@@ -423,6 +423,7 @@ def test_ensure_wsl_tools_installs_agent_first_baseline() -> None:
         "just",
         "git-delta",
         "typos",
+        "hyperfine",
         "uv",
     ]
 
@@ -464,6 +465,7 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "just",
             "git-delta",
             "typos",
+            "hyperfine",
             "uv",
         ],
         PackageManager.HOMEBREW: [
@@ -484,6 +486,7 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "git-delta",
             "typos-cli",
             "gitleaks",
+            "hyperfine",
             "uv",
         ],
         PackageManager.PACMAN: [
@@ -502,6 +505,7 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "just",
             "git-delta",
             "typos",
+            "hyperfine",
             "uv",
         ],
         PackageManager.DNF: [
@@ -520,6 +524,7 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "just",
             "git-delta",
             "typos",
+            "hyperfine",
             "uv",
         ],
     }

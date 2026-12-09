@@ -61,6 +61,12 @@ ASSETS_SEEN_2026_09_25 = {
         "typos-v1.50.2-x86_64-unknown-linux-musl.tar.gz",
         "typos-v1.50.2-aarch64-unknown-linux-musl.tar.gz",
     ),
+    "hyperfine": (
+        "hyperfine-v2.0.0-x86_64-unknown-linux-gnu.tar.gz",
+        "hyperfine-v2.0.0-x86_64-unknown-linux-musl.tar.gz",
+        "hyperfine-v2.0.0-aarch64-unknown-linux-musl.tar.gz",
+        "hyperfine_2.0.0_amd64.deb",
+    ),
     "gitleaks": (
         "gitleaks_8.30.1_checksums.txt",
         "gitleaks_8.30.1_linux_armv7.tar.gz",
@@ -96,6 +102,7 @@ EXPECTED_X86_64 = {
     "git-delta": "delta-0.19.2-x86_64-unknown-linux-musl.tar.gz",
     "typos": "typos-v1.50.2-x86_64-unknown-linux-musl.tar.gz",
     "gitleaks": "gitleaks_8.30.1_linux_x64.tar.gz",
+    "hyperfine": "hyperfine-v2.0.0-x86_64-unknown-linux-musl.tar.gz",
     "fzf": "fzf-0.74.4-linux_amd64.tar.gz",
     "jq": "jq-linux-amd64",
     "yq": "yq_linux_amd64",

@@ -254,6 +254,7 @@ SHELL_TOOLS = (
     "delta",
     "typos",
     "gitleaks",
+    "hyperfine",
     "uv",
     "img-zoom",
     "trun",

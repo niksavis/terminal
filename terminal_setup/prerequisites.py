@@ -492,6 +492,7 @@ RELEASE_TOOLS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "just": ("casey/just", "just", _RUST_ASSETS),
     "git-delta": ("dandavison/delta", "delta", _RUST_ASSETS),
     "typos": ("crate-ci/typos", "typos", _RUST_ASSETS),
+    "hyperfine": ("sharkdp/hyperfine", "hyperfine", _RUST_ASSETS),
     "gitleaks": (
         "gitleaks/gitleaks",
         "gitleaks",
@@ -686,7 +687,7 @@ def attempt(runner: Runner, label: str, action: Callable[[], object]) -> bool:
 
 
 def _install_apt_fallback(runner: Runner, package: str, *, wsl_distro: str | None = None) -> bool:
-    if package in {"ast-grep", "typos", "just", "xh", "git-delta", "gitleaks"}:
+    if package in {"ast-grep", "typos", "just", "xh", "git-delta", "gitleaks", "hyperfine"}:
         _install_release_tool(runner, package, update=False, wsl_distro=wsl_distro)
         return True
 
@@ -947,6 +948,7 @@ _RECONCILE_BINARIES = (
     "delta",
     "typos",
     "gitleaks",
+    "hyperfine",
     "fzf",
     "jq",
     "yq",
@@ -1821,6 +1823,7 @@ def ensure_wsl_tools(  # noqa: PLR0913
         "git-delta",
         "typos",
         "gitleaks",
+        "hyperfine",
         "uv",
     ]
 
@@ -2011,6 +2014,7 @@ def ensure_host_cli_extras(
             "just",
             "git-delta",
             "typos",
+            "hyperfine",
             "uv",
         ],
         PackageManager.HOMEBREW: [
@@ -2031,6 +2035,7 @@ def ensure_host_cli_extras(
             "git-delta",
             "typos-cli",
             "gitleaks",
+            "hyperfine",
             "uv",
         ],
         PackageManager.PACMAN: [
@@ -2049,6 +2054,7 @@ def ensure_host_cli_extras(
             "just",
             "git-delta",
             "typos",
+            "hyperfine",
             "uv",
         ],
         PackageManager.DNF: [
@@ -2067,6 +2073,7 @@ def ensure_host_cli_extras(
             "just",
             "git-delta",
             "typos",
+            "hyperfine",
             "uv",
         ],
     }
