@@ -1,7 +1,5 @@
 # Formal verification
 
-> Modified by basicly on 2026-12-08 from cursor/plugins pstack create-formal-verification-skill at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt` of the skill).
-
 A test checks the cases that someone thought to write. Formal verification checks every case in a stated scope: every order of steps in a model, every input up to a bound, or every input. Use it where a bug costs the most and tests reach the least. This reference finds that part of the repository, verifies one property of it, and writes a project-local verify skill that lets the next agent check a change against that property. Write that skill for an agent who reads it cold, in the middle of a change. The person must be able to trust the result without learning the verification language.
 
 ## Choose the target from the code

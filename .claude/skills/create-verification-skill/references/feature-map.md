@@ -1,6 +1,6 @@
 # Notes verification map
 
-> Modified by basicly on 2026-12-08 from cursor/plugins pstack create-verification-skill at fed69df (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt` of the skill). An example map for a made-up app, Notes, with its own made-up harness, `control-notes`.
+> An example map for a made-up app, Notes, with its own made-up harness, `control-notes`.
 
 This directory is the maintained source for verifying the user-facing behavior of Notes. Read the index before driving the app, then use the matching feature file as the recipe.
 

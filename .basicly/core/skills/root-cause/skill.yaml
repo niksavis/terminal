@@ -4,6 +4,29 @@ token_cost:
   listing: 81
 name: root-cause
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/fix-contract.md
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: The root cause is the first place the system did something it should not do
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: Do not guess at program state.
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: "A change that \"might help\" is a hypothesis, not a fix."
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: Reproduce it yourself, on the surface where it was reported
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: When it does not reproduce, make the trigger
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: When several causes are possible, list them and rule them out.
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: Is the state that triggered the failure legitimate?
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: every other place with the same fault that a search found
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: recommend the cheap signal that is always on
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
 description: "Finds the cause of a failure, a bug that came back or a flaky test, link by link, to the earliest point where the system went wrong and a control this repository owns. Use when asked why something broke, keeps breaking or fails, when the cause is unclear, or before a null check, guard, retry or default goes in where a crash surfaced."
 covers:
   work_types: [bug]

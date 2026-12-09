@@ -4,6 +4,11 @@ token_cost:
   listing: 43
 name: session-finish
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/reflect.md
+        from: reflect
 description: "Summarizes what changed and what is still open. Use to wrap up a session, run a retro, or reflect on the session and turn its lessons into skill edits. Write only new recovery facts."
 instructions: |
   # Session Finish

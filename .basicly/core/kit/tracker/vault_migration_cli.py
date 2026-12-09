@@ -7,7 +7,7 @@ import json
 import platform
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -272,6 +272,21 @@ def _identity(event: Any) -> dict[str, object]:
     return {key: row[key] for key in ("id", "record", "kind", "actor", "ts", "payload")}
 
 
+def _began_on_the_vault(archive: Path, expected: Mapping[str, str]) -> bool:
+    lock = _load("locking").LEDGER_LOCK_NAME
+    held = {p.relative_to(archive).as_posix() for p in archive.rglob("*")} - {lock}
+    return not expected and held == {".keep"}
+
+
+def _same_vault(args: argparse.Namespace, ledger: Path, clone: Any) -> str:
+    existing = config.load(ledger.parent.parent)
+    if existing is None:
+        return args.vault or ""
+    if migrate.vault_clone.vault_source(existing.vault)[0] != clone.url:
+        raise ValueError("the repository already names a different vault; nothing was frozen")
+    return existing.vault
+
+
 def _freeze(
     args: argparse.Namespace,
     inherited: Callable[[str], str] | None,
@@ -305,6 +320,14 @@ def _freeze(
         else ledger
     )
     expected = ledger_freeze.fingerprint(source)
+    if args.retire and _began_on_the_vault(source, expected):
+        held = config.load(ledger.parent.parent)
+        if held is None or held.prefix != args.prefix:
+            raise ValueError(
+                "--prefix must name the vault prefix of this project; nothing was retired"
+            )
+        _same_vault(args, ledger, _clone(args, state_root))
+        return {**ledger_freeze.retire(ledger, expected), "records": 0, "events": 0}
     found = migrate.ledger_events(source)
     template = migrate.templates.read(source)
     if any(event.record.partition("-")[0] != args.prefix for event in found):
@@ -336,12 +359,7 @@ def _freeze(
             f"source events do not match the vault import, first {first}; "
             "run migrate --to-vault with the same redaction first"
         )
-    existing = config.load(ledger.parent.parent)
-    vault = args.vault or (existing.vault if existing is not None else "")
-    if existing is not None:
-        if migrate.vault_clone.vault_source(existing.vault)[0] != clone.url:
-            raise ValueError("the repository already names a different vault; nothing was frozen")
-        vault = existing.vault
+    vault = _same_vault(args, ledger, clone)
     report = (
         ledger_freeze.retire(ledger, expected)
         if args.retire

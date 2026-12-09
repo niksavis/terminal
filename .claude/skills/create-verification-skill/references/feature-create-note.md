@@ -1,6 +1,6 @@
 # Create a note
 
-> Modified by basicly on 2026-12-08 from cursor/plugins pstack create-verification-skill at fed69df (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt` of the skill). An example map for a made-up app, Notes, with its own made-up harness, `control-notes`.
+> An example map for a made-up app, Notes, with its own made-up harness, `control-notes`.
 
 Create note lets a user save a titled note from the browser or CLI, cancel an unfinished draft, and confirm the saved note from a second user-facing view.
 

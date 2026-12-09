@@ -4,6 +4,35 @@ token_cost:
   listing: 53
 name: plain-english
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/ai-patterns.md
+        from: unslop
+      - text: Also delete the signs of machine-written text.
+        from: unslop
+      - text: Scan the text for the AI patterns and rewrite each match.
+        from: unslop
+      - section: Pick the document mode first
+        from: technical-writing
+      - text: Use the real name.
+        from: technical-writing
+      - text: Use the short, everyday word.
+        from: technical-writing
+      - text: Put the condition before the instruction
+        from: technical-writing
+      - text: "Keep \"only\" and \"not\" next to the word they change."
+        from: technical-writing
+      - text: "Make every \"it\", \"they\" and \"this\" point at one thing."
+        from: technical-writing
+      - text: "No slash and no \"(s)\"."
+        from: technical-writing
+      - text: "Never \"simply\", \"easy\" or \"quickly\" in a procedure."
+        from: technical-writing
+      - text: Be specific.
+        from: technical-writing
+      - text: Hedge once.
+        from: technical-writing
 description: "Writes plain prose for readers of any language: READMEs, docs pages, release notes, design docs, pull request bodies, records. Use when writing or editing text for a person, or to remove the signs of AI writing."
 instructions: |
   # Plain English

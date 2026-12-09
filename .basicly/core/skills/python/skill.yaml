@@ -7,6 +7,11 @@ invocation: model
 technologies: [python]
 claude:
   paths: ["**/*.py"]
+upstream:
+  - source: pstack
+    parts:
+      - section: Types that refuse bad states
+        from: principle-type-system-discipline
 description: "Writes typed Python with pathlib and Windows-safe subprocesses, and judges if an abstraction earns its keep. Use for .py edits, pyright types for swapped strings, an except clause, a size gate or a silenced warning."
 instructions: |
   # Python

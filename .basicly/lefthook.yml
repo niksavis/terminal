@@ -13,7 +13,7 @@ post-merge:
         BASICLY_HOOK_SPECS: '[{"id": "tracker-fold", "script": ".basicly/core/hooks/tracker-fold.py",
           "stage": "post-merge", "pass_filenames": false, "always_run": true, "files":
           "", "manager": "git", "technologies": [], "matcher": ""}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
   follow: true
 post-commit:
@@ -29,7 +29,7 @@ post-commit:
         BASICLY_HOOK_SPECS: '[{"id": "orch-commit-note", "script": ".basicly/core/hooks/orch-commit-note.py",
           "stage": "post-commit", "pass_filenames": false, "always_run": true, "files":
           "", "manager": "git", "technologies": [], "matcher": ""}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
   follow: true
 basicly-claude-pretooluse:
@@ -79,7 +79,7 @@ basicly-claude-pretooluse:
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "", "dispatch":
           "guard-project"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-codex-pretooluse:
   commands:
@@ -101,7 +101,7 @@ basicly-codex-pretooluse:
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
           "guard"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-codex-sessionstart:
   commands:
@@ -117,7 +117,7 @@ basicly-codex-sessionstart:
           "stage": "sessionstart", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "*", "dispatch":
           "guard"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 pre-commit:
   commands:
@@ -164,7 +164,7 @@ pre-commit:
           "script": ".basicly/core/hooks/protect-generated-commit.py", "stage": "pre-commit",
           "pass_filenames": false, "always_run": true, "files": "", "manager": "git",
           "technologies": [], "matcher": ""}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
   follow: true
 commit-msg:
@@ -186,7 +186,7 @@ commit-msg:
           ".basicly/core/hooks/tracker-claim.py", "stage": "commit-msg", "pass_filenames":
           true, "always_run": false, "files": "", "manager": "git", "technologies":
           [], "matcher": ""}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
   follow: true
 pre-push:
@@ -202,7 +202,7 @@ pre-push:
         BASICLY_HOOK_SPECS: '[{"id": "pre-push-script", "script": ".basicly/core/hooks/pre-push.py",
           "stage": "pre-push", "pass_filenames": false, "always_run": true, "files":
           "", "manager": "git", "technologies": [], "matcher": ""}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
   follow: true
 basicly-copilot-pretooluse:
@@ -222,7 +222,7 @@ basicly-copilot-pretooluse:
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
           "guard"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-claude-posttooluse:
   commands:
@@ -241,7 +241,7 @@ basicly-claude-posttooluse:
           "stage": "posttooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
           "guard"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-copilot-posttooluse:
   commands:
@@ -256,7 +256,7 @@ basicly-copilot-posttooluse:
         BASICLY_HOOK_SPECS: '[{"id": "tool-usage-copilot", "script": ".basicly/core/hooks/tool-usage.py",
           "stage": "posttooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "copilot", "technologies": [], "matcher": ""}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-claude-sessionstart:
   commands:
@@ -272,7 +272,7 @@ basicly-claude-sessionstart:
           "stage": "sessionstart", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
           "guard"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-claude-userpromptsubmit:
   commands:
@@ -288,7 +288,7 @@ basicly-claude-userpromptsubmit:
           "stage": "userpromptsubmit", "pass_filenames": false, "always_run": false,
           "files": "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
           "guard"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-copilot-sessionstart:
   commands:
@@ -303,5 +303,5 @@ basicly-copilot-sessionstart:
         BASICLY_HOOK_SPECS: '[{"id": "session-start-copilot", "script": ".basicly/core/hooks/session-start.py",
           "stage": "sessionstart", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "copilot", "technologies": [], "matcher": ""}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl",
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.0/basicly-0.68.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'

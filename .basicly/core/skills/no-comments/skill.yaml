@@ -4,6 +4,11 @@ token_cost:
   listing: 52
 name: no-comments
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - section: Suppressions and warning comments
+        from: no-comments
 description: "Keeps prose comments and docstrings out of code: where a fact goes instead and which tool directives stay. Use when writing a comment or docstring, or when the no-comments gate refuses a commit."
 instructions: |
   # No comments in code
@@ -50,6 +55,31 @@ instructions: |
   · `stylelint-disable` · `go:build` · `CHECKSTYLE:` · `NOSONAR` · `SPDX-License-Identifier`
   · `SPDX-FileCopyrightText` · a `/*!` licence banner · an HTML conditional comment.
   `.basicly/core/kit/comments/directives.py` holds the full list.
+
+  ## Suppressions and warning comments
+
+  - **Review each suppression in a file that you edit.** A suppression is a lint or type-checker
+    directive that silences a finding, such as `noqa`, `nosec`, `type: ignore` or
+    `@ts-expect-error`.
+  - **Fix the code when a suppression silences a correctness or security finding.** That
+    suppression is a defect. Fix the code that the finding names, then remove the suppression.
+    For `subprocess.run(cmd, shell=True)  # nosec B602`, pass the arguments as a list and drop
+    `shell=True`. For `user.name  # type: ignore[union-attr]`, handle the `None` case before
+    the access. For a bare `except:  # noqa: E722`, catch only the exception that the code
+    expects. For `// @ts-expect-error` above `res.data.id`, give `res` a type and validate the
+    data where it enters the program.
+  - **Keep a suppression only when this repository cannot change the flagged code.** Vendored
+    code, generated code and third-party code are examples. Write the rule code and that reason
+    after the directive, as the rule "Keep each directive, with its code and a reason after it"
+    asks.
+  - **Turn a "do not change this" comment into a check.** Such a comment states a rule that no
+    tool checks. The rule "Put the fact where something checks it" applies to it. First learn why
+    the guarded code exists. Then write a check that fails by itself when someone breaks that
+    code. Choose the cheapest kind of check that works in this repository. Then delete the
+    comment. If you cannot build the check in this task, still delete the comment. Then record
+    the unchecked rule as open work on the tracker record.
+  - **Fix the cause of the problem.** Do not add a guard that only hides the symptom. The
+    defect stays in the code behind that guard.
 
   ## Commands
 

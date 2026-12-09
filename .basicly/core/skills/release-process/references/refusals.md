@@ -24,11 +24,20 @@ The command refuses before the first write, and names the file, when it finds:
 The dry run writes nothing and reports every refusal at once. It lists the fragments in the order they assemble. It refuses on:
 
 - a dirty tree;
-- a version that does not move forward, except a merged release with no tag, which the command resumes;
+- a version that does not move forward, except a merged release with no tag, which the command resumes (see Resume after the merge);
 - a tag that already exists;
 - a `--date` that is not `YYYY-MM-DD`;
 - an `--issue` id that the committed ledger does not hold;
 - a linked worktree, because tags are shared with the primary checkout.
+
+## Resume after the merge
+
+When `__version__` already is the version and `CHANGELOG.md` has its `## vX.Y.Z` section with the date, the command tags HEAD and prints `git push origin vX.Y.Z`. It refuses when:
+
+- origin already publishes the tag;
+- it cannot read the tags of origin, so it cannot tell whether the tag is published;
+- HEAD is not on the main branch of origin: merge the release pull request and run `git pull` first;
+- a local tag of that version points at another commit and origin does not hold it. The refusal names `git tag -d vX.Y.Z`. The command never deletes or moves a tag itself.
 
 ## Consumer proof
 

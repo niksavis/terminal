@@ -11,7 +11,7 @@ description: Cuts a release with basicly release, pushes it and confirms it publ
 ## Rules
 
 - **Never do by hand a step that `basicly release` does, and never clear a refusal by a manual run of the named tool or by deleting a changelog fragment.** Fix the cause that the refusal names.
-- **An agent may cut, tag and publish a release without a person's approval.** It does so only when every required workflow is green on the exact commit it tags. It never reruns a workflow until it passes. It never deletes, moves or retags an existing tag, because that is a delete. It reports each release.
+- **An agent may cut, tag and publish a release without a person's approval.** It does so only when every required workflow is green on the exact commit it tags. It never reruns a workflow until it passes. It never deletes, moves or retags an existing tag, because that is a delete. A local tag that origin does not hold is not published: the command names `git tag -d` for it and never runs it. It reports each release.
 - **Write the notes before the cut.** The release commit and the tag are one step.
 
 ## Procedure
@@ -19,9 +19,9 @@ description: Cuts a release with basicly release, pushes it and confirms it publ
 1. **Notes.** Each change already has `changelog.d/RECORD-ID.CATEGORY.md`. Write a one-paragraph summary under `## [Unreleased]`, above its first `###` heading, and land it. Details: [procedure](references/procedure.md).
 2. **Green main.** Cut only from a commit whose CI passed. A red or running build is a stop. When the repository has record checks that CI cannot run, run `uv run basicly release-checks` alone on the exact HEAD you cut, because the cut refuses without its pass there; what it runs and skips is in [procedure](references/procedure.md). A failed nightly consumer proof also stops the cut; [refusals](references/refusals.md) gives the remedy.
 3. **Dry run.** `uv run basicly release VERSION --issue RECORD-ID --dry-run` writes nothing, lists every refusal at once and names the workflows that must be green before the tag. [refusals](references/refusals.md) gives each fix.
-4. **Cut.** On a release branch, `uv run basicly release VERSION --issue RECORD-ID` bumps the version, rewrites the pins, assembles the changelog, commits and tags locally. It never pushes.
+4. **Cut.** On a release branch, `uv run basicly release VERSION --issue RECORD-ID` bumps the version, rewrites the pins, assembles the changelog and commits. It makes no tag and never pushes.
    - Push the branch, open a pull request and merge it once CI is green on its head.
-   - After the merge, push the tag: `git push origin vX.Y.Z`. The tag must point at a commit on main.
+   - After the merge, on main, run `uv run basicly release-checks` on the merge commit, then the same release command again. It tags the merge commit and prints the push: `git push origin vX.Y.Z`. The tag step skips the cut-only checks (notes, fragments and pins) and keeps the release-checks pass.
 5. **Confirm.** The tag workflow publishes the release page. Where the tag workflow reuses the checks that main's CI passed on the tagged commit, as basicly's `release.yml` does, publication waits only for the jobs that still run on the tag. Confirm that the run is green and the page matches the summary. Never edit the page after publication. When the auto-mode classifier blocks a tag push, read [auto-mode](references/auto-mode.md).
 6. **Report.** `basicly usage release vX.Y.Z` prints each record's dispatches, agent time and tokens since the previous tag. Report `unknown` as unknown, never as zero.
 

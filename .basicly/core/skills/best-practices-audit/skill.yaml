@@ -4,6 +4,15 @@ token_cost:
   listing: 66
 name: best-practices-audit
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - file: references/prose-audit.md
+        from: no-prose
+      - section: Prose audit
+        from: no-prose
+      - text: prunes instruction prose that a check could enforce
+        from: no-prose
 description: "Audits skills, instructions, hooks, agents and permissions against the newest vendor docs, and prunes instruction prose that a check could enforce. Use after a Claude Code release, or when asked if the harness still follows Anthropic guidance."
 claude:
   effort: high

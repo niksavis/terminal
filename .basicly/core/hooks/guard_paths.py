@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 from pathlib import Path
@@ -84,6 +85,12 @@ CR_NAMING_HEADS = frozenset({"ls", "stat", "test", "[", "[["})
 CR_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 CR_REDIRECT = re.compile(r"^\d*<+")
 CR_HOME_FORMS = ("~/", "$HOME/", "${HOME}/")
+CR_ENV_FILE = re.compile(r"^\.env(\..+)?$", re.IGNORECASE)
+CR_ENV_SAMPLES = (".env", ".env.local")
+CR_ENV_ADVICE = (
+    "a .env file holds secrets, and the Read and Edit deny rules for it do not bind a shell "
+    "command. Do not read or write it from a session; ask the owner for the value you need."
+)
 CR_ADVICE = (
     "it holds a live token, and a token printed into a session stays in the transcript. "
     "Do not read the file, whole or in part. Check a login with gh auth status or "
@@ -121,6 +128,40 @@ def cr_named(tokens: list[str], home: str) -> str | None:
             if found:
                 return found
     return None
+
+
+def cr_env_name(word: str) -> str | None:
+    name = Path(CR_REDIRECT.sub("", word).lstrip(">")).name.rpartition(":")[2]
+    if CR_ENV_FILE.match(name):
+        return name
+    if name.startswith(".") and any(mark in name for mark in "*?["):
+        pattern = name.lower()
+        if any(fnmatch.fnmatchcase(sample, pattern) for sample in CR_ENV_SAMPLES):
+            return name
+    return None
+
+
+def cr_env_file(tokens: list[str]) -> str | None:
+    for token in tokens[1:]:
+        for word in (token, token.partition("=")[2]):
+            name = cr_env_name(word)
+            if name:
+                return name
+    return None
+
+
+def cr_env_touching(command: str) -> list[tuple[str, str]]:
+    found = []
+    for segment in split_pipeline_segments(strip_heredocs(command)):
+        tokens = segment_tokens(segment)
+        while tokens and CR_ASSIGNMENT.match(tokens[0]):
+            tokens = tokens[1:]
+        if not tokens or Path(tokens[0]).name in CR_NAMING_HEADS:
+            continue
+        name = cr_env_file(tokens)
+        if name:
+            found.append((segment.strip(), name))
+    return found
 
 
 def cr_reading(command: str, home: str | None = None) -> list[tuple[str, str]]:
@@ -171,6 +212,12 @@ def cr_refusal(payload: dict) -> str | None:
         if found:
             segment, store = found[0]
             return f"credential-read-guard: refusing {segment!r}: it reads ~/{store}; {CR_ADVICE}"
+        touched = cr_env_touching(command) if isinstance(command, str) else []
+        if touched:
+            segment, name = touched[0]
+            return (
+                f"credential-read-guard: refusing {segment!r}: it touches {name}; {CR_ENV_ADVICE}"
+            )
         return None
     store = cr_read_target(tool, args)
     if store:

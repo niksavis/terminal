@@ -1,7 +1,5 @@
 # Formal verification upkeep
 
-> Modified by basicly on 2026-12-08 from cursor/plugins pstack maintain-formal-verification-skill at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt` of the skill).
-
 A formal check proves a property of what it describes. When the code changes and the verification does not, the check can keep passing while it describes code that no longer exists. That pass is the dangerous case, because it looks like a proof. This reference is the upkeep pass for a verify skill that runs a model checker, a prover or a code-level verifier against named code. It handles the changes that skipped that skill: merges, edits made without it, and drift across many commits.
 
 ## Outcomes

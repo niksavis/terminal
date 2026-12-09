@@ -4,6 +4,15 @@ token_cost:
   listing: 52
 name: decompose-plan
 invocation: model
+upstream:
+  - source: pstack
+    parts:
+      - text: End every child in a state you can check
+        from: [principle-sequence-verifiable-units, principle-migrate-callers-then-delete-legacy-apis]
+      - text: Cut a sweep into checked units
+        from: [principle-sequence-verifiable-units, principle-migrate-callers-then-delete-legacy-apis]
+      - text: Migrate the callers, then delete the old API, in the same wave
+        from: [principle-sequence-verifiable-units, principle-migrate-callers-then-delete-legacy-apis]
 description: "Splits an epic or feature into child tasks a build can check: EARS criteria, scope, dependencies and a demonstration command. Use to split work into tasks, or when the plan gate refuses a child."
 covers:
   phases: [decompose]
