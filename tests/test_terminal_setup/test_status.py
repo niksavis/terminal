@@ -45,6 +45,10 @@ FAKE = status.Lookups(release=_fake_release, node=lambda major: f"v{major}.2.0")
         ("gitleaks version 8.30.1", "8.30.1"),
         ("hyperfine 2.0.0", "2.0.0"),
         ("v2.0.1 (Cyanoptera) 8d78114e90", "2.0.1"),
+        (
+            "gh version 2.100.0 (2026-09-03)\nhttps://github.com/cli/cli/releases/tag/v2.100.0",
+            "2.100.0",
+        ),
         ("fdfind 10.3.0", "10.3.0"),
         ("tmux 3.6", "3.6"),
         ("ShellCheck - shell script analysis tool", ""),
