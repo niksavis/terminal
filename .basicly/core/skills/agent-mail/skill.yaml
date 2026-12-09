@@ -4,6 +4,7 @@ token_cost:
   listing: 46
 name: agent-mail
 invocation: model
+opt_in: true
 description: "Lets local coding agents exchange messages and take locks through a shared mailbox folder. Use for a Codex session and another session that cannot message each other directly."
 instructions: |
   # Agent Mail

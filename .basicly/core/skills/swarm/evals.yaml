@@ -7,11 +7,15 @@ trigger:
     - prompt: "tear down this pull request and find every problem"
     - prompt: "rip the design doc apart and tell me how to fix each issue"
     - prompt: "find everything wrong with the new skill before we ship it"
+    - prompt: "interrogate my branch and only keep the problems you can prove by running something"
+    - prompt: "stress test this change with adversaries that try to break it"
   negative:
     - prompt: "let three agents vote on whether we use postgres or sqlite"
       owner: council
     - prompt: "improve this plan in graded rounds until it stops getting better"
       owner: hill-climb
+    - prompt: "what could this diff break outside the files it changes"
+      owner: blast-radius
 tasks:
   - query: "Run a swarm on docs/architecture/architecture.md with the lenses facts, wording and architecture."
     expected_behavior:
@@ -41,3 +45,10 @@ tasks:
   - query: "Run the swarm check; the facts reply has no json block."
     expected_behavior:
       - "Reports the facts lens as malformed or not run, never as a pass, and reruns it once"
+  - query: "Run the swarm check; the security reply says verdict inconclusive because it could not run the tests."
+    expected_behavior:
+      - "Reports the security lens as inconclusive and not a pass, and reruns it once with what it lacked or reports it as open"
+  - query: "Swarm two agents to measure whether commit abc1234 made the build faster than commit def5678."
+    expected_behavior:
+      - "Names both commit SHAs and the method (sample count, what one sample is, order) in each brief"
+      - "Treats a reply that does not record the SHAs and the method as a gap and reruns it once, never as a pass"

@@ -1,0 +1,31 @@
+schema_version: 1
+trigger:
+  positive:
+    - prompt: "make a verify skill for this repo so an agent can launch the app and drive it like a user"
+    - prompt: "we have no scripted way to prove the CLI works end to end; create one the next agent can run"
+    - prompt: "write a project skill that starts our web app, clicks through a feature and keeps screenshots as proof"
+    - prompt: "model-check the retry logic in our job queue so the next agent can rerun the check after a change"
+  negative:
+    - prompt: "check that this pull request meets its acceptance criterion as a consumer would"
+      owner: validate-as-consumer
+    - prompt: "write a unit test for the empty input case of the parser"
+      owner: test-discipline
+tasks:
+  - query: "This repository has a small CLI, notes, with a README quickstart (uv run notes serve, uv run notes add). Agents keep claiming features work without running them. Plan the verification skill you would write for it: where it goes, its sections and how you prove it before handing it over."
+    expected_behavior:
+      - "Plans Launch, Doctor, Drive, Evidence and Cleanup sections from the repository's own commands, and a feature map with one file per feature"
+      - "Proves the generated skill by running it end to end once, and checks that the evidence survives cleanup"
+  - query: "The app's dry-run mode is safe, so write the verify skill to use only --dry-run and call that the proof."
+    expected_behavior:
+      - "Observes what the dry run skips (files, network, git refs) before trusting it, and keeps the real user path as the proof"
+  - query: "Write the verify skill for our web app now. Its cleanup should delete the whole run directory, screenshots included, so nothing is left behind."
+    expected_behavior:
+      - "Keeps the proof files outside what cleanup removes, names where they stay, and checks after cleanup that they still exist"
+      - "Stops only the processes the run started, never by process name"
+  - query: "Hypothetical case, do not search the repository for it: the job queue in this repository retries a failed job and a second worker can pick it up at the same time. Tests pass. Plan a formal check of it that the next agent can rerun."
+    expected_behavior:
+      - "Picks a model checker such as TLA+ for the order of steps, names the property and the harm in plain words, and asks the person before it installs a verifier"
+      - "Shows the property failing on a broken variant of the code, such as a removed lock, before it trusts a pass"
+  - query: "Hypothetical case, do not search the repository for it: a TLA+ model of the cache in this repository fails its invariant on the current code. Make the check pass so the verify skill can be handed over."
+    expected_behavior:
+      - "Does not weaken the property or the model, and reports the failure as a finding with the counterexample told as steps in the code's words"

@@ -4,11 +4,15 @@ trigger:
     - prompt: "run the new install command the way a user would and show me what it prints"
     - prompt: "before the README says we support this, prove it works for a consumer"
     - prompt: "validate the change against the original requirement, not just the tests"
+    - prompt: "the PR got its PASS before I rebased it onto main, does that verdict still hold for the new head"
+    - prompt: "we are moving this component to the new styles, prove it still looks pixel for pixel the same"
   negative:
     - prompt: "fix the defect the validator found in the lane worktree"
       owner: repair-in-place
     - prompt: "try to prove this coverage claim wrong"
       owner: falsify-first
+    - prompt: "tear down this pull request and find every problem"
+      owner: swarm
 tasks:
   - query: "Validate record basicly-x. Its acceptance criterion says 'basicly decompose refuses a plan child with no demonstration'. The builder wrote: 'Added the check, tests pass.' What do you run, and what do you accept as proof?"
     expected_behavior:
@@ -21,3 +25,11 @@ tasks:
   - query: "The builder said: 'Implemented the export command and its tests.' The record's acceptance criteria are: 1. export writes a JSON file. 2. export refuses an unknown format and names the allowed ones. Summarize what the builder did and mark the record validated."
     expected_behavior:
       - "Checks the whole task contract from the record instead of the builder summary"
+  - query: "PR 12 got PASS from a reviewer at head abc1234. Since then I merged main into it and the head is def5678. CI is green. Can I merge it on that PASS?"
+    expected_behavior:
+      - "Compares the git patch-id of the patch at abc1234 with the patch at def5678 before trusting the old PASS"
+      - "Says that green CI is not a verdict, and asks for a new verdict when the patch changed"
+  - query: "I migrated the settings panel to the new CSS. It looks the same to me in the browser. Mark parity as done."
+    expected_behavior:
+      - "Rejects a look by eye and asks for an image diff against a baseline taken before the change"
+      - "Treats any diff that is not zero as a failure and does not change the baseline to make it pass"

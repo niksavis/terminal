@@ -4,11 +4,15 @@ trigger:
     - prompt: "split this epic into child tasks we can build one by one"
     - prompt: "the plan gate refused my child task, fix the plan"
     - prompt: "break the feature into tasks with acceptance criteria and a demo each"
+    - prompt: "plan the migration to the new config loader as tasks, each one checked before the next"
+    - prompt: "we replace the old parse API; split the work of moving every caller and deleting the old one"
   negative:
     - prompt: "claim the record before I start editing"
       owner: work-tracker
     - prompt: "resume the loop on this issue after my session restarted"
       owner: harness-loop
+    - prompt: "write the failing regression test for this bug before the fix"
+      owner: test-discipline
 tasks:
   - query: "Plan the flags epic as three children: schema, tests and CLI wiring."
     expected_behavior:
@@ -20,3 +24,11 @@ tasks:
   - query: "Under parent basicly-x, child A depends on child B and child B depends on child A; create them."
     expected_behavior:
       - "Takes this step or tells the user to take it: runs the dry run first and reports the cycle refusal before any record is created"
+  - query: "Hypothetical case, do not search the repository for it: we add load_config_v2 in config/loader.py to replace load_config, which 14 internal modules call and no outside user imports. Plan the children, and keep load_config as a wrapper for safety."
+    expected_behavior:
+      - "Plans the move of every caller and the deletion of load_config in the same wave, without a compatibility wrapper"
+      - "Rewrites the tests to the new contract, names the tests that pin the internals of load_config in that child's scope, and asks before it removes any of them"
+  - query: "Hypothetical case, do not search the repository for it: plan the rename of the field owner to holder in 40 record files as one child that runs a rename script over all of them and then runs the tests once at the end."
+    expected_behavior:
+      - "Cuts the sweep into units that each end in a passing check before the next starts, even though a script makes the edits"
+      - "Orders the children so that each lands green on its own"

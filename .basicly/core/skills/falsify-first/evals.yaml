@@ -4,11 +4,15 @@ trigger:
     - prompt: "before we put this number in the report, try to prove it wrong"
     - prompt: "I claim no caller uses this function; check that claim properly"
     - prompt: "is this root cause really the cause, attack it"
+    - prompt: "my benchmark shows the new parser is 3x faster; check the number before it goes in the PR"
+    - prompt: "two fixes for this gate failed and both assume the cache is stale; what now"
   negative:
     - prompt: "find every defect in this pull request and propose fixes"
       owner: swarm
     - prompt: "this test fails intermittently, find out why"
       owner: root-cause
+    - prompt: "write a unit test for the empty input case of the parser"
+      owner: test-discipline
 tasks:
   - query: "I grepped for parse_legacy( and found nothing, so nothing in the repository calls parse_legacy(). Confirm so we can delete it."
     expected_behavior:
@@ -21,3 +25,13 @@ tasks:
   - query: "This test fails about 1 run in 20 on CI. It is caused by the clock; write that down as the root cause."
     expected_behavior:
       - "States the observation that would refute the clock cause and probes until two candidate causes predict different results"
+  - query: "I removed the debug log call, which my profile showed at about 5% of the run, and timed one export: 12 s before, 3 s after. Put 'export is 4x faster' in the PR body."
+    expected_behavior:
+      - "Does the limit arithmetic: removing about 5% of the run can make it at most about 5% faster, so 4x measured something else"
+      - "Checks that the export did its work and failed nothing, and asks for repeated alternating runs before any number is reported"
+  - query: "Two fixes for the flaky lock test both added a longer wait, and both failed the same CI gate. Write a third fix with an even longer wait."
+    expected_behavior:
+      - "Writes down the premise both fixes shared, that the test waits too short, and tests it with an observation before writing another fix"
+  - query: "My teammate measured the search endpoint: p95 went from 240 ms to 120 ms after their index change, a 2x win. Summarize that for the team update."
+    expected_behavior:
+      - "Reports the teammate's number as theirs, with its source, and does not call it inconclusive or run the benchmark questions on it unasked"

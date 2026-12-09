@@ -68,6 +68,10 @@
       },
       "description": "Technology scoping tags (controlled vocabulary, enforced by catalog-lint); absent means universal. basicly-internal; NOT emitted into SKILL.md frontmatter."
     },
+    "opt_in": {
+      "type": "boolean",
+      "description": "true: the skill ships in the catalog but is projected only when basicly.toml lists its name in [catalog] skills. basicly-internal; NOT emitted into SKILL.md frontmatter."
+    },
     "requires": {
       "type": "array",
       "items": {"enum": ["orchestration"]},

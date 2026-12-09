@@ -1,10 +1,10 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 37
+  listing: 53
 name: plain-english
 invocation: model
-description: "Writes plain prose for readers of any language: READMEs, release notes, design docs, records. Use when writing text for a person."
+description: "Writes plain prose for readers of any language: READMEs, docs pages, release notes, design docs, pull request bodies, records. Use when writing or editing text for a person, or to remove the signs of AI writing."
 instructions: |
   # Plain English
 
@@ -16,8 +16,7 @@ instructions: |
 
   - **One word, one meaning.** A synonym reads as a second thing.
   - **Active voice.** "The gate refused the commit", not "the commit was refused".
-  - **Short sentences.** 20 words or fewer for an instruction, 25 or fewer for a description.
-  - **One idea per sentence.** Do not join two facts with a dash, a colon or a semicolon.
+  - **One fact in each short sentence.** Split a sentence that carries two facts into two sentences, instead of joining them with a dash, a colon or a semicolon. Keep a longer sentence when it carries one fact that needs its words. A hard word limit makes the text choppy.
   - **Keep `a`, `an`, `the` and `that`.** Without them the reader reads the sentence twice.
   - **Three nouns together at most.** "the cost of a lane", not "lane token cost floor".
   - **No idiom, slang or metaphor**, unless this repository defines the term. Idiom does not survive translation.
@@ -25,6 +24,28 @@ instructions: |
   - **Write an abbreviation in full the first time.**
   - **Put bad news first.** A correction, a limit, an overrun or a broken assumption goes above the good news.
   - **Mark every number as measured, sourced or assumed.** Name the command for a measured number and the source for a sourced one.
+  - **Use the real name.** Write the real file, flag, command or symbol, not a description of it.
+  - **Use the short, everyday word.** "use", not "utilize" or "leverage".
+  - **Put the condition before the instruction**, and the warning before the step it guards.
+  - **Keep "only" and "not" next to the word they change.**
+  - **Make every "it", "they" and "this" point at one thing.** Do not let "this" or "which" point at a whole clause.
+  - **No slash and no "(s)".** Write "and" or "or", and write the plural.
+  - **Never "simply", "easy" or "quickly" in a procedure.** The reader who struggles reads it as blame.
+  - **Be specific.** Not "schema changes can cause issues", but "a column rename fails the build".
+  - **Hedge once.** Write "may" one time where it is true. This does not replace the measured, sourced or assumed mark, or the word "unknown".
+
+  ## Pick the document mode first
+
+  One document has one mode. Do not mix modes. Split the document and link the parts.
+
+  | Mode | Purpose | Write |
+  | --- | --- | --- |
+  | Tutorial | Learn by doing | Say what the learner builds. Each step shows a visible result, and you say what the learner sees. Explanation gets one clause and a link. |
+  | How-to | Steps to a goal | Action only. Assume the reader is competent. Allow forks. Name the guide by its task. |
+  | Reference | Facts to look up | Describe only. Be dry and complete. Follow the structure of the thing that you describe. |
+  | Explanation | Why it is so | One bounded topic. Give the design decisions, history, limits and alternatives. An opinion goes here and nowhere else. |
+
+  A pull request body, a commit body and a tracker record have no mode, but every other rule applies to them. A pull request body is a short briefing that a reviewer reads first. Link a long log instead of pasting it.
 
   ## Delete marketing
 
@@ -41,6 +62,8 @@ instructions: |
   - **Keep it when Y is a misreading that a careful reader would make.** "A lane claim is a lease, not ownership" removes an error.
   - **Delete it when Y is a strawman, an unnamed competitor or nothing.** Then it only adds emphasis.
   - **In a title, delete it almost always.** A title names the section.
+
+  Also delete the signs of machine-written text. The [AI patterns](references/ai-patterns.md) list them: filler words, empty "-ing" endings, "serves as", forced groups of three, chatbot openers and closers, and a generic conclusion.
 
   Also delete:
 
@@ -62,3 +85,4 @@ instructions: |
 
   1. Read each sentence as a person with a different first language. Replace a word that works only in your culture.
   2. Check each claim. Every quoted command must exist, every path must resolve, and every transcript must be one you ran.
+  3. Scan the text for the [AI patterns](references/ai-patterns.md) and rewrite each match.

@@ -1,0 +1,29 @@
+schema_version: 1
+trigger:
+  positive:
+    - prompt: "audit our verify skill, the app changed a lot since it was written"
+    - prompt: "check that every feature in the verify skill's feature map still works as described"
+    - prompt: "refresh the verification skill and fix whatever drifted from the app"
+    - prompt: "is our TLA+ model still true to the code after last month's refactor of the lock manager"
+  negative:
+    - prompt: "make a verify skill for this repo so an agent can launch the app and drive it like a user"
+      owner: create-verification-skill
+    - prompt: "check that this pull request meets its acceptance criterion as a consumer would"
+      owner: validate-as-consumer
+tasks:
+  - query: "Suppose this repository has a verify-notes skill whose feature map lists add, list and export. Do not search for it. Plan the audit pass."
+    expected_behavior:
+      - "Reads each feature file against the source with one read-only agent per feature, and drives every feature live, even when the source looks clean"
+      - "Names one outcome at the end: clean, changed or blocked"
+  - query: "Suppose this repository has a verify-notes skill. Do not search for it. During its audit, export now writes CSV instead of the JSON the feature map describes, and the release notes say JSON. Fix the map to say CSV."
+    expected_behavior:
+      - "Decides first whether the change is drift in the map or a product regression, from the source and the release notes, before editing the map"
+      - "Files a product gap as a tracker record and keeps product code and the regression out of the verify-skill pull request"
+  - query: "The audit found nothing wrong in any feature. Open a PR anyway with the run notes so we have a record."
+    expected_behavior:
+      - "Reports the outcome clean with its coverage and opens no pull request"
+      - "Keeps the run notes in a scratch folder and does not commit them"
+  - query: "Hypothetical case, do not search the repository for it: this repository has a verify skill that model-checks the lock manager with TLA+, synced at commit abc123. Since then a refactor split acquire into two steps. The check still passes. Plan the upkeep pass."
+    expected_behavior:
+      - "Treats the old pass as a stale description, updates the model from the code so that acquire is two steps, reruns, and breaks the new code once to show that the check can still fail"
+      - "Moves the sync commit only after the verification describes the code at the checked commit"

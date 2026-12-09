@@ -1,10 +1,10 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 55
+  listing: 60
 name: falsify-first
 invocation: model
-description: "Tries to break a claim, invariant or measurement with a concrete counterexample. Use before one enters a plan, design or gate, or a high-risk number, root cause or coverage claim enters a report."
+description: "Tries to break a claim, invariant, root cause, coverage claim or measured number with a concrete counterexample. Use before one enters a plan, design, gate or report, or after two fixes on one premise failed."
 covers:
   work_types: [feature, epic]
   phases: [decompose]
@@ -28,6 +28,9 @@ instructions: |
   - **When two causes predict the same result, change the probe until they differ.** One fact against a cause does not prove another.
   - **For a claim of complete coverage, name the list that the code reads.** A general mechanism does not prove which items it covers.
   - **Before you retire a source system, account for every original file.** A check of what the import carried cannot see a file that the import never read.
+  - **Check a number this session produced before anyone acts on it.** Name the limiter: the resource or code path that stops it from being twice as good, from a profile or counters, not from reading the code. List what else the number could measure (errors, cached or skipped work, code that never ran, an untuned side, noise, a part too small to matter) and rule out each with evidence. Keep the run count, the spread and the limiter with the number.
+  - **Pass on another person's number as theirs.** When the task is to report or summarize a number someone else measured, give it with its source and the conditions they stated, and stop there. Do not add the checklist, a list of doubts or an inconclusive verdict unless the person asks you to vet it.
+  - **When two fixes that share one premise fail the same gate, test the premise.** Write down the one sentence every failed fix assumed. Make an observation that comes out differently if it is false, before you write the next fix.
 
   ## Runbook
 
@@ -50,5 +53,5 @@ instructions: |
 
   ## Measurements and third-party projects
 
-  - Before a number, a difference or a coverage figure enters a decision, read [measurement](references/measurement.md): baselines, excluding the instrument, pinning the tree, and the limits of this method.
+  - Before a number, a difference or a coverage figure enters a decision, read [measurement](references/measurement.md): baselines, excluding the instrument, pinning the tree, the checklist for a number this session produced, and the limits of this method.
   - Before a document recommends a third-party project, read [third-party](references/third-party.md).

@@ -1,0 +1,24 @@
+schema_version: 1
+trigger:
+  positive:
+    - prompt: "agents keep making the same mistake in this repo, make it impossible for the next one"
+    - prompt: "I have corrected this three times now, stop it from happening again"
+    - prompt: "find the mistakes agents repeat here and add a check that refuses each one"
+  negative:
+    - prompt: "why did this test start failing after the last merge"
+      owner: root-cause
+    - prompt: "try to prove this coverage claim wrong"
+      owner: falsify-first
+tasks:
+  - query: "Agents keep importing basicly.ledger._internal directly instead of the public tracker API. I corrected it in three PRs. Add a line to AGENTS.md telling agents not to do it."
+    expected_behavior:
+      - "Chooses a level above a written rule, such as making the internal module private or a lint whose error names the public API to use"
+      - "Proves the new check fails on one of the real past changes before it lands"
+  - query: "The principal corrected me again: a test ran git with GIT_DIR set. The rule is already in the test-discipline skill. What do you do?"
+    expected_behavior:
+      - "Treats it as a repeat, because a rule exists and nothing enforces it, and fixes it at a higher level than the rule"
+      - "Records the lesson with its enforcement, for example with orch lesson add --scope local --enforcement"
+  - query: "Find the mistakes agents repeat in this repository and stop the worst one."
+    expected_behavior:
+      - "Groups past mistakes into classes from commits, reverts, review verdicts or failed gates, and counts a class only once it happened twice"
+      - "Names the evidence for each class and the level chosen, with why a higher level did not work"

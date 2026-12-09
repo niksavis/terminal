@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from orch_lessons.log import Clock, RefusedError, check_text, utc_now
@@ -50,6 +52,12 @@ def _action_lines(act: Action, parsed: list[fields.Risk]) -> list[str]:
         act.action,
         *(["Risks and their checks:", *_risk_lines(parsed)] if parsed else []),
     ]
+
+
+@dataclass(frozen=True)
+class ExactDiff:
+    file: Path
+    sha256: str
 
 
 @dataclass(frozen=True)
@@ -134,7 +142,14 @@ class Writer:
         ])
         return self._record_and_send(act.record, text)
 
-    def approve(self, act: Action, words: str, diff: bool = False, board_task: str = "") -> str:
+    def approve(
+        self,
+        act: Action,
+        words: str,
+        diff: bool = False,
+        board_task: str = "",
+        exact: ExactDiff | None = None,
+    ) -> str:
         given = {
             "item": act.item,
             "record": act.record,
@@ -163,6 +178,7 @@ class Writer:
                 "waits for the person is a board task for the person; assign it with "
                 "task_assign and give its id"
             )
+        shown = _exact_diff(exact)
         now = stamp(self.clock)
         text = "\n".join([
             f"[approval {now}] The person's approval, relayed by the orchestrator.",
@@ -170,8 +186,9 @@ class Writer:
             f'The person\'s words at {now}: "{words}"',
             *([f"Board task: {task}"] if task else []),
             *_action_lines(act, parsed),
+            *shown,
             UNTIL_LANDED
-            if diff
+            if diff or shown
             else f"Good for one use, within {VALID_FOR_MINUTES} minutes of {now}.",
         ])
         return self._record_and_send(act.record, text)
@@ -179,6 +196,24 @@ class Writer:
     def report(self, record: str, state: str, summary: str, recommend: str | None) -> str:
         text = report_text(record, state, summary, recommend)
         return self._record_and_send(record, f"[report {stamp(self.clock)}] {text}")
+
+
+def _exact_diff(exact: ExactDiff | None) -> list[str]:
+    if exact is None:
+        return []
+    diff_file, sha256 = exact.file, exact.sha256
+    try:
+        data = diff_file.read_bytes()
+    except OSError:
+        raise RefusedError(f"orch approve refuses --diff-file: cannot read {diff_file}") from None
+    found = hashlib.sha256(data).hexdigest()
+    if found != sha256.strip().lower():
+        raise RefusedError(
+            f"orch approve refuses --diff-file: the sha256 of {diff_file} is {found}, "
+            f"not {sha256.strip() or 'given'}; give --sha256 {found} only after you checked "
+            "that this file is the diff the person approved"
+        )
+    return [f"Exact diff (sha256 {found}):", data.decode("utf-8", errors="replace").rstrip("\n")]
 
 
 def order(to: str, record: str, goal: str, limits: str, proof: str) -> str:

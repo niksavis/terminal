@@ -4,6 +4,7 @@ token_cost:
   listing: 37
 name: repair-in-place
 invocation: model
+opt_in: true
 description: "Fixes a named defect in the lane's own worktree from its findings, with no new plan. Use at REPAIR after verify or validate failed."
 covers:
   phases: [repair]

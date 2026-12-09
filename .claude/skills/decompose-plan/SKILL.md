@@ -15,6 +15,9 @@ Cut one parent record, an epic or a feature, into children that each do somethin
 - **Give every child a runnable demonstration** in backticks, on one line.
 - **Scope the file that produces the value**, not the file that shows it, and name the child's own file, never a directory glob. [Scoping](references/scoping.md) shows how to find the producer.
 - **Flatten, never nest.** A child that needs children was cut wrong.
+- **End every child in a state you can check.** Order `depends_on` so that the sequence proves itself to a reviewer: the subtraction before the reshape, the baseline before the treatment. Each child lands green on its own. Inside a child, the failing test lands before the fix.
+- **Cut a sweep into checked units.** For a migration or a run of similar edits, each unit goes from a known-good state through one change to a passing check, before the next unit starts. Run that check per unit even when a script makes the edits.
+- **Migrate the callers, then delete the old API, in the same wave.** When a new internal API replaces an old one, and no outside user depends on the old one, plan the move of every caller and the deletion of the old API together, with no compatibility layer. Tests assert the new contract. A test that only pins the internals of the deleted API is named in the `scope` of its child, and its removal is an ask-first change that needs a council decision, like the removal or narrowing of any other test, gate or hook. When outside users depend on the old API, such as a published command or a file in a consumer kit, keep it and ask before you plan its removal.
 
 ## Steps
 

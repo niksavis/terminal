@@ -22,15 +22,39 @@ def _git(root: Path, *args: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def key(root: Path, interpreter: str | None) -> str | None:
+def _unset(sha: str) -> bool:
+    return set(sha) == {"0"}
+
+
+def pushed_range(root: Path, refs: str) -> str | None:
+    spans: list[str] = []
+    for line in refs.splitlines():
+        parts = line.split()
+        if len(parts) != 4 or _unset(parts[1]):
+            continue
+        local, remote = parts[1], parts[3]
+        base = remote if not _unset(remote) else _git(root, "merge-base", local, "origin/HEAD")
+        if not base or not base.strip():
+            return None
+        spans.append(f"{base.strip()}..{local}")
+    if not spans:
+        return None
+    return hashlib.sha256("\n".join(sorted(spans)).encode()).hexdigest()
+
+
+def key(root: Path, interpreter: str | None, pushed: str | None = None) -> str | None:
     if os.environ.get("CI") or not os.environ.get("BASICLY_SNAPSHOT_TREE") or not interpreter:
+        return None
+    span = "" if pushed is None else pushed_range(root, pushed)
+    if span is None:
         return None
     listed = _git(root, "ls-files", "--others", "--exclude-standard")
     tree = _git(root, "write-tree")
     linked = set(os.environ.get("BASICLY_SNAPSHOT_LINKS", "").splitlines())
     if listed is None or set(listed.splitlines()) - linked or not tree:
         return None
-    return f"{tree.strip()}:{interpreter}"
+    scope = f"+{span}" if span else ""
+    return f"{tree.strip()}{scope}:{interpreter}"
 
 
 @cache
@@ -47,16 +71,29 @@ def input_keys(
     if listed is None or at is None:
         return {}
     entries = [line.partition("\t") for line in listed.split("\0") if line]
-    interpreter = at.partition(":")[2]
+    head, _, interpreter = at.partition(":")
+    span = head.partition("+")[2]
     keys: dict[str, str] = {}
     for name, command, globs in checks:
-        digest = hashlib.sha256(json.dumps([name, command, interpreter]).encode())
+        digest = hashlib.sha256(json.dumps([name, command, interpreter, span]).encode())
         pattern = matcher(tuple(globs))
         for meta, _, path in entries:
             if pattern.match(path):
                 digest.update(f"{meta}\t{path}\0".encode())
         keys[name] = f"inputs:{digest.hexdigest()}"
     return keys
+
+
+def check_keys(
+    root: Path,
+    at: str | None,
+    checks: Sequence[tuple[str, list[str]]],
+    declared: Mapping[str, list[str]],
+) -> dict[str, str | None]:
+    scoped = input_keys(
+        root, at, [(name, command, declared[name]) for name, command in checks if name in declared]
+    )
+    return {name: scoped.get(name, at) for name, _ in checks}
 
 
 def _load(root: Path) -> dict[str, dict]:

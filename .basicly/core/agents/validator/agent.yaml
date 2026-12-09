@@ -9,7 +9,7 @@ tier: medium
 tools: [Read, Grep, Glob, Bash]
 claude:
   effort: medium
-  skills: [validate-as-consumer]
+  skills: [validate-as-consumer, create-verification-skill, maintain-verification-skill]
 slots:
   role:
     - text: |

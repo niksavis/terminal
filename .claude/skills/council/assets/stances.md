@@ -4,7 +4,7 @@ Give each voter a different stance so the votes are independent.
 
 | Stance | The voter argues from |
 | --- | --- |
-| user | The person who uses the result: speed, clarity, fewer steps. |
+| user | The end user of the result: speed, clarity, fewer steps. |
 | safety | What breaks, leaks or cannot be undone. Poka-yoke first. |
 | maintainer | The cost to build, test and keep the option for years. |
 | skeptic | Why the favoured option fails. The voter must name the strongest counter-case. |

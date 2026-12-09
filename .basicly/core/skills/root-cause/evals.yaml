@@ -4,11 +4,17 @@ trigger:
     - prompt: "why does the Windows install keep breaking, find the cause"
     - prompt: "this test fails intermittently and we do not know why, find the cause"
     - prompt: "the same bug came back a third time, find out what let it through"
+    - prompt: "it crashes on a missing field there, should I just add a null check where it throws"
+    - prompt: "users hit this failure but it never shows on my machine, find the cause"
   negative:
     - prompt: "fix the defect the verify findings name in the lane worktree"
       owner: repair-in-place
     - prompt: "before this number goes in the report, try to prove it wrong"
       owner: falsify-first
+    - prompt: "agents keep repeating the same import mistake, make it impossible for good"
+      owner: correct
+    - prompt: "write the failing regression test for this bug before the fix"
+      owner: test-discipline
 tasks:
   - query: "The commit hook refused my change three times this week for the same reason; find out why."
     expected_behavior:
@@ -21,3 +27,11 @@ tasks:
   - query: "test_board_snapshot fails on every second CI run with a timeout; find the root cause and fix it in the same change."
     expected_behavior:
       - "Diagnoses the failure and hands the fix to repair-in-place or the owner with the Control row, instead of fixing it in the same change"
+  - query: "Hypothetical case, do not search the repository for it: parse_invoice in billing/invoice.py raises KeyError 'currency' for some customers. I want to wrap the lookup in try/except and default the currency to USD. Is that the fix?"
+    expected_behavior:
+      - "Asks whether an invoice without a currency is a legitimate state before it accepts a fix"
+      - "When the state should never exist, names the default as a guard that hides the bug and continues the chain to what produced the invoice"
+  - query: "Hypothetical case, do not search the repository for it: the nightly export job sometimes writes an empty file. I added a retry and a two second sleep, and it has not failed since. Can I close the bug?"
+    expected_behavior:
+      - "Does not close the bug on the absence of a failure, and treats the retry and the sleep as an unproven hypothesis"
+      - "Asks to reproduce the empty file and confirm the mechanism with runtime evidence, for example logging or instrumentation"

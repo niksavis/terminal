@@ -1,29 +1,37 @@
-## Write the source
+# Authoring the source
 
-This file adds what makes a skill work.
+How to write the body, the references and the scripts of a catalog skill. The `catalog-authoring` skill owns the source format. This page adds what a skill needs.
 
-### Anatomy of a skill
+## The body
 
-```text
-<slug>/
-├── skill.yaml       the source: name, description, instructions
-├── evals.yaml       trigger cases and at least 3 task cases; never projected
-├── references/      documents the agent loads when the body points to them
-├── scripts/         code for deterministic or repeated steps
-└── assets/          templates and files used in output
+- Open with one or two sentences that say what the skill does and what "done" means.
+- Put the rules that the agent must follow on every path in the body, as short commands. A rule that only one path needs goes into a reference.
+- Write the steps in order, one action per step. Name the real command, file or flag.
+- End with "Read when needed": one line per reference that says when to read it.
+- Keep the body under 500 lines. `skills-check` refuses a longer body.
+
+## References
+
+- Put each reference in `references/`, one level deep. Link every reference from the body. `skills-check` refuses a link to a missing file or a deeper path.
+- Start a reference of more than 100 lines with a `## Contents` heading in its first 20 lines.
+- One topic per reference. Name the file by its topic.
+
+## Scripts
+
+- Put scripts in `scripts/`. A script that a consumer runs uses the Python standard library only, so that `python -B -S scripts/NAME.py --help` works with no package installed.
+- A script prints a `usage:` line for `--help`, and a refusal names the wrong input and the correct command.
+- A script makes no network call of its own and writes nothing outside the folder it is given, except a file the user names.
+- Add tests for each script in `tests/` and run that test file only.
+- Put no prose comment or docstring in a script. The no-comments hook refuses them.
+
+## Build and check
+
+```sh
+uv run basicly skills-build && uv run basicly build
+uv run basicly catalog lint
+uv run basicly skills-check
 ```
 
-Every file beside `skill.yaml`, except `evals.yaml`, is copied into each projection. Keep
-test workspaces and eval sets out of this directory.
+`catalog lint` reports the measured `token_cost.listing` of the description. Write the number it asks for into `skill.yaml`.
 
-### Progressive disclosure
-
-1. **Name and description**: in context on every turn.
-2. **Body**: in context when the skill triggers. Keep it under 500 lines.
-3. **Bundled files**: loaded or run when needed. A script can run without being read.
-
-- Point to each reference file from the body and say when to read it.
-- Keep references one level deep: a reference file does not point to a further one.
-- Start a reference file over 100 lines with a `## Contents` list.
-- When a skill covers several frameworks, put one reference file per framework and let
-  the body say which to read.
+Read the projected `.claude/skills/<name>/SKILL.md` back once after the build. Check that every link resolves and that the body says what the source says.

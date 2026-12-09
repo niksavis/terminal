@@ -68,7 +68,7 @@ After the release workflow is green, report each record of the release:
 basicly usage release vX.Y.Z
 ```
 
-It prints each record's dispatch time and tokens, and the release window from the previous tag to the tag. `unknown` means that no source recorded the value. Report it as unknown, never as zero.
+It prints each record's dispatches, agent time and tokens since the previous tag, and the release window from the previous tag to the tag. `unknown` means that no source recorded the value. Report it as unknown, never as zero.
 
 ## Record checks before the cut
 

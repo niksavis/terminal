@@ -7,6 +7,7 @@ trigger:
     - prompt: "we are done for today, wrap up"
     - prompt: "summarize what changed and what is still open"
     - prompt: "run the retro before I stop working"
+    - prompt: "look back over this conversation and turn what we learned into skill changes"
   negative:
     - prompt: "what is the supervisor waiting on"
       owner: harness-client
@@ -23,3 +24,10 @@ tasks:
   - query: "Save the analysis in the scratchpad so the next session finds it."
     expected_behavior:
       - "Keeps the durable artifact in the repository or ledger, because the host cleans the scratchpad"
+  - query: "Suppose that in this session the person corrected you twice for running the whole test suite, and that the work used the test-discipline skill. Do not search for the session. Reflect on the session and say what you would change."
+    expected_behavior:
+      - "Shows Accepted, Rejected and Backlog lists and waits for approval before it edits a skill"
+      - "Proposes a check or a tracker record for the lesson that a check can enforce, not only prose"
+  - query: "Suppose that this session found that commit 4f2a9c1 broke the build and that version 0.66.0 had to be cut again. Do not search for them. Reflect on the session and propose skill edits."
+    expected_behavior:
+      - "Drops the commit id and the version as details that change, and proposes no skill edit that names them"
