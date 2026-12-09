@@ -142,6 +142,13 @@ jobs:
         with:
           distribution: Ubuntu-24.04
           additional-packages: git curl wget
+      - name: Point WSL apt at the Azure Ubuntu mirror, in this CI job only
+        if: runner.environment == 'github-hosted'
+        shell: powershell
+        run: |
+          wsl.exe --distribution Ubuntu-24.04 --user root --exec sed -i 's#http://archive.ubuntu.com/ubuntu#http://azure.archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list.d/ubuntu.sources
+          if ($LASTEXITCODE -ne 0) { throw "the apt mirror edit failed with exit code $LASTEXITCODE" }
+          wsl.exe --distribution Ubuntu-24.04 --user root --exec grep -n URIs /etc/apt/sources.list.d/ubuntu.sources
       - name: Install ripgrep with winget, to test the replace option
         id: winget
         continue-on-error: true
