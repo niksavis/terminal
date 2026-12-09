@@ -1,7 +1,5 @@
 # Interrogate mode
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/interrogate`.
-
 Use this mode for "interrogate", "adversarial review", "challenge this", "stress test this" or "find blind spots". Adversaries try to break a change or a design. A finding survives only when a run proves it. Report the findings. Do not apply fixes.
 
 ## Frame

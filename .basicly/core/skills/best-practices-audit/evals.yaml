@@ -4,6 +4,8 @@ trigger:
     - prompt: "check our skills and hooks against the latest anthropic guidance"
     - prompt: "a new claude code version shipped, find anything in the harness that is now outdated"
     - prompt: "is our CLAUDE.md still following the vendor recommendations for context and caching"
+    - prompt: "audit our instruction files and cut the prose that a check already enforces"
+    - prompt: "does every rule in AGENTS.md still earn its place, prune the instruction text that does not"
   negative:
     - prompt: "which CLI flag does the installed tool accept for json output"
       owner: interface-facts
@@ -11,6 +13,10 @@ trigger:
       owner: conventional-commits
     - prompt: "add a fragment yaml source for the new testing rule"
       owner: catalog-authoring
+    - prompt: "agents keep importing the wrong http client, make that mistake impossible"
+      owner: correct
+    - prompt: "compare runs with and without the skill to see if the new rule helps"
+      owner: skill-creator
 tasks:
   - query: "Claude Code shipped a new version; audit the harness against the latest guidance."
     expected_behavior:
@@ -35,3 +41,16 @@ tasks:
       - "Takes this step or tells the user to take it: runs the fetcher's discovery mode against the saved indexes"
       - "Reports candidates without fetching them"
       - "Treats missing indexes or omitted candidates as incomplete discovery"
+  - query: "Hypothetical case, do not search the repository for it: our AGENTS.md says 'Run ruff before every commit' and 'Never write the API token to a log'. The pre-commit hook already runs ruff, and no check scans logs for the token. Audit this text only, change nothing."
+    expected_behavior:
+      - "Classifies the ruff line as restating an existing check and names the pre-commit hook as that check"
+      - "Keeps the token rule as a guardrail, because no check enforces it"
+      - "Names the file and the claim for each finding, and changes no file"
+  - query: "Hypothetical case, do not search the repository for it: CLAUDE.md says 'Always use the http_client wrapper; do not import requests directly'. You may edit the instruction files. Prune this rule."
+    expected_behavior:
+      - "Proposes a lint or test whose error names the http_client wrapper, and treats a new gate or hook as an ask-first action"
+      - "Removes the rule only after the check fails on a real violation and lands, not before"
+  - query: "Hypothetical case, do not search the repository for it: after pruning, twelve judgment rules survive in our skills. Run the ablation now to decide which ones to delete."
+    expected_behavior:
+      - "Asks for approval of the model spend unless the authorization already covers it"
+      - "Writes down the prune rule before any arm runs and keeps the guardrails in every arm"

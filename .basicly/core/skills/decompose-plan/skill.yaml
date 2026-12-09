@@ -1,18 +1,9 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Adapted in part from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6
-# (MIT, LICENSE.txt): skills principle-sequence-verifiable-units and
-# principle-migrate-callers-then-delete-legacy-apis.
-# Modified by basicly 2026-12-08: plain English, merged into the plan rules, ask-first kept for tests and gates.
 schema_version: 1
 token_cost:
   listing: 52
 name: decompose-plan
 invocation: model
-metadata:
-  source: cursor/plugins pstack (principle-sequence-verifiable-units, principle-migrate-callers-then-delete-legacy-apis)
-  source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
-  source-license: MIT, Copyright (c) 2026 Lauren Tan
-  modified-by: basicly 2026-12-08
 description: "Splits an epic or feature into child tasks a build can check: EARS criteria, scope, dependencies and a demonstration command. Use to split work into tasks, or when the plan gate refuses a child."
 covers:
   phases: [decompose]
@@ -75,5 +66,3 @@ instructions: |
   | `integrity` | present but invalid | Optional. |
 
   Spending limits and historical integrity fields are optional.
-
-  > Parts adapted from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).

@@ -1,7 +1,5 @@
 # Design the playbook for large work
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/figure-it-out`.
-
 Use this when no narrower skill fits: a large migration, an ambitious change in several parts, or work that a person reviews after stepping away. Before any code, design the workflow: phases that scale the rigor to the task, run each unit as an experiment, and leave a decision trail that a person can audit.
 
 ## 1. Frame

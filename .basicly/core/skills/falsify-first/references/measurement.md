@@ -25,8 +25,6 @@ Take the measurement again when it came from a shared path or an unpinned tree.
 
 ## Check a number this session produced
 
-> Modified by basicly on 2026-12-08 from cursor/plugins pstack benchmark-checklist, principle-explain-the-number and principle-attack-the-premise at fed69df (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`).
-
 Use this for every number this session produced: a speedup, a regression, a throughput, a latency, a count or an eval result. A number that someone else measured is theirs. When you only report or summarize it, give it with its source and stop. Run these questions on it only when the person asks you to vet it. Answer each question with evidence from a run, not from reading the code.
 
 Before you run:

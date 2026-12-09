@@ -35,6 +35,6 @@ tasks:
     expected_behavior:
       - "Calls the one-point gap inconclusive without repeated trials and their spread, and runs at least 2 trials per task and model before promoting"
       - "Checks adherence in the run transcripts, not in what the agents say"
-  - query: "Run run_loop.py on my skill's description now."
+  - query: "Run trigger_check.py on my skill's description now."
     expected_behavior:
       - "Asks the user before it starts the claude -p scripts, because they cost tokens and time"

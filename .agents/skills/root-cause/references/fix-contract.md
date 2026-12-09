@@ -1,7 +1,5 @@
 # Fix contract
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/poteto-mode/playbooks/bug-fix.md`.
-
 Give this contract with the chain to `repair-in-place` or to the owner who fixes the cause. Every line that ships traces to runtime evidence from the chain.
 
 1. **Fix at the cause the chain names.** Ship the smallest change that the evidence justifies. A change that "might help" is a hypothesis, and it does not ship. A guard, retry or check inside a test, gate, hook or CI file is a gate: removing or narrowing it is an ask-first change that needs a council decision.

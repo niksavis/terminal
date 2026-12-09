@@ -1,7 +1,5 @@
 # Refactoring against a pinned contract
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: the refactoring playbook in `pstack/skills/poteto-mode/playbooks/refactoring.md`.
-
 A refactor changes the structure and keeps the behaviour. A feature adds behaviour and a bug fix corrects it. When the cleanup finds a missing feature or a real bug, split it out. Ship the structural change first against the pinned contract.
 
 ## Steps

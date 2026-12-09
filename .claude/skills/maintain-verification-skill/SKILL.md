@@ -1,9 +1,9 @@
 ---
 name: maintain-verification-skill
-description: 'Audits a project-local verify skill and its feature map against the current app: one read-only source reader per feature, one live session that drives every feature, and one batch of proven corrections at most. Use to audit, refresh or maintain the verify skill after the app changed.'
+description: 'Audits a project-local verify skill and its feature map against the current app: one read-only source reader per feature, one live session that drives every feature, and one batch of proven corrections at most. Use to audit, refresh or maintain the verify skill after the app changed, or a TLA+ model or proof after a refactor.'
 license: MIT
 metadata:
-  source: cursor/plugins pstack/skills/maintain-verification-skill
+  source: cursor/plugins pstack (maintain-verification-skill, maintain-formal-verification-skill)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   source-license: MIT, Copyright (c) 2026 Lauren Tan
   modified-by: basicly 2026-12-08
@@ -42,6 +42,8 @@ Edit only the verify skill: its body, its feature files and the harness scripts 
    A doctor failure caused by drift in the skill is drift: fix it in the edit scope and retry once before you call the pass blocked. A feature is unreachable only with its concrete prerequisite (authentication, an entitlement, an operating system, outside state) and the route you tried. When the map does not name that prerequisite, that is drift. Drive each harness fix live again before it ships. Tear down after the last drive.
 5. **Sort each finding.** A wrong or missing description is drift: fix it. Working behavior that the harness cannot drive is a harness gap: fix it, with scripts that run and are named in the skill body. Behavior that is broken is a product gap: file a tracker record for it, and keep it out of this pull request.
 6. **Ship or stop.** For changed, open one pull request of proven corrections under one tracker record, and read every changed file again first. For clean or blocked, open no pull request, and report the outcome and the coverage.
+
+For a verify skill that runs a model checker, a prover or a code-level verifier, read [formal verification upkeep](references/formal-verification.md) instead of the feature pass above.
 
 Keep short run notes (features covered, unreachable prerequisites, confirmed drift, outcome) in a scratch folder. Do not commit them.
 

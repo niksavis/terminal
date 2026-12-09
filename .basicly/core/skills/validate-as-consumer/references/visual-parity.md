@@ -1,7 +1,5 @@
 # Prove visual parity
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/poteto-mode/playbooks/visual-parity.md`.
-
 Use this when a change must keep a page or a component looking exactly the same, for example a migration to another framework or a rewrite of the styles. The baseline is the specification. Image diffs decide parity, not a look by eye.
 
 1. Build the baseline first, before any change: a harness that takes screenshots of the current component in each of its states, and of the target when two implementations must match. Without a baseline there is no parity claim.

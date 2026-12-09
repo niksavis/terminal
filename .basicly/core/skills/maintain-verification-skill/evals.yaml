@@ -4,6 +4,7 @@ trigger:
     - prompt: "audit our verify skill, the app changed a lot since it was written"
     - prompt: "check that every feature in the verify skill's feature map still works as described"
     - prompt: "refresh the verification skill and fix whatever drifted from the app"
+    - prompt: "is our TLA+ model still true to the code after last month's refactor of the lock manager"
   negative:
     - prompt: "make a verify skill for this repo so an agent can launch the app and drive it like a user"
       owner: create-verification-skill
@@ -22,3 +23,7 @@ tasks:
     expected_behavior:
       - "Reports the outcome clean with its coverage and opens no pull request"
       - "Keeps the run notes in a scratch folder and does not commit them"
+  - query: "Hypothetical case, do not search the repository for it: this repository has a verify skill that model-checks the lock manager with TLA+, synced at commit abc123. Since then a refactor split acquire into two steps. The check still passes. Plan the upkeep pass."
+    expected_behavior:
+      - "Treats the old pass as a stale description, updates the model from the code so that acquire is two steps, reruns, and breaks the new code once to show that the check can still fail"
+      - "Moves the sync commit only after the verification describes the code at the checked commit"

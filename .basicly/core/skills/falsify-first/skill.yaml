@@ -1,18 +1,9 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Parts adapted from cursor/plugins pstack/skills/benchmark-checklist, principle-explain-the-number
-# and principle-attack-the-premise at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, LICENSE.txt).
-# Modified by basicly 2026-12-08: merged into falsify-first rules and the measurement reference,
-# plain English, aimed at checking a number the agent already produced.
 schema_version: 1
 token_cost:
   listing: 60
 name: falsify-first
 invocation: model
-license: MIT
-metadata:
-  source: cursor/plugins pstack/skills/benchmark-checklist, principle-explain-the-number, principle-attack-the-premise
-  source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
-  modified-by: basicly 2026-12-08
 description: "Tries to break a claim, invariant, root cause, coverage claim or measured number with a concrete counterexample. Use before one enters a plan, design, gate or report, or after two fixes on one premise failed."
 covers:
   work_types: [feature, epic]
@@ -21,8 +12,6 @@ claude:
   effort: high
 instructions: |
   # Falsify First
-
-  > Modified by basicly on 2026-12-08 from cursor/plugins pstack benchmark-checklist, principle-explain-the-number and principle-attack-the-premise at fed69df (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).
 
   Before you argue for a claim, try to make it false. A claim that nobody attacked is not evidence.
 

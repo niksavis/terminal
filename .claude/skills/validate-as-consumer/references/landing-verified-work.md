@@ -1,7 +1,5 @@
 # Land only verified work
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/poteto-mode/playbooks/shipping.md` and `autopilot-full.md`.
-
 Use this when one or more pull requests wait to land, alone or in a stack. A pull request lands only when a verdict from someone who did not write it covers the code that lands.
 
 ## What counts as a verdict

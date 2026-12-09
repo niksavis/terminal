@@ -1,7 +1,5 @@
 # Decision trail
 
-> Modified by basicly on 2026-12-08 from cursor/plugins pstack show-me-your-work at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt` of the skill). The trail lives in record comments, not in a separate file.
-
 A long or unattended run leaves a trail that a reviewer can check after they come back. Write the trail as comments on the record that the run works on.
 
 ## A decision comment

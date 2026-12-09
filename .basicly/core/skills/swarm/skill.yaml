@@ -1,17 +1,9 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Adapted in part from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6
-# (MIT, LICENSE.txt): skills interrogate and figure-it-out, and the recheck rules of pstack swarm.
-# Modified by basicly 2026-12-08: plain English, basicly agent names, merged into these steps.
 schema_version: 1
 token_cost:
   listing: 107
 name: swarm
 invocation: model
-metadata:
-  source: cursor/plugins pstack (interrogate, swarm, figure-it-out)
-  source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
-  source-license: MIT, Copyright (c) 2026 Lauren Tan
-  modified-by: basicly 2026-12-08
 description: "Runs fresh agents on one artifact, one lens each, and merges their evidence into a verdict table. Teardown mode also fixes each finding, and interrogate mode keeps only problems a run proves. Use for an agent swarm, several reviewers, a multi-agent review, to tear down or find everything wrong with a diff, plan, design or document, or to interrogate a change or branch with adversaries that try to break it."
 instructions: |
   # Swarm
@@ -63,5 +55,3 @@ instructions: |
 
   - [Report format](references/report-format.md) for the json block and the merge rules.
   - [Design the playbook for large work](references/figure-it-out.md) when no narrower skill fits a large migration or a change in many parts.
-
-  > Parts adapted from cursor/plugins pstack at fed69df (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).

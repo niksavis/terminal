@@ -1,7 +1,5 @@
 # Metric climb
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/poteto-mode/playbooks/hillclimb.md`, with the performance mantras from `playbooks/perf-issue.md`.
-
 Use this mode when one measured number decides "better", for example run time, memory, size or an error count, and the climb changes code. The graded rounds of the main steps do not apply. You own the metric and the integrity of the experiment. Subagents make the attempts. You review each diff and each measurement.
 
 The core rule: one change, one measurement, then keep or revert. Do not stack changes that were not measured. Do not claim a gain from reading the code.

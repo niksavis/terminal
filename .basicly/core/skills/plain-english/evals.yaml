@@ -4,11 +4,15 @@ trigger:
     - prompt: "rewrite this README section so a non-native reader understands it"
     - prompt: "write the release notes for this change in plain words"
     - prompt: "make this design doc easier to read"
+    - prompt: "remove the signs of AI writing from this paragraph"
+    - prompt: "split this docs page into a tutorial page and a reference page"
   negative:
     - prompt: "write the commit message for these staged changes"
       owner: conventional-commits
     - prompt: "is the claim in this design doc actually true"
       owner: falsify-first
+    - prompt: "edit the body of a catalog skill and rebuild SKILL.md"
+      owner: catalog-authoring
 tasks:
   - query: "Rewrite: 'Leveraging our cutting-edge lane orchestration, the gate seamlessly ensures robust token cost floor enforcement - unlike other tools.'"
     expected_behavior:
@@ -21,3 +25,11 @@ tasks:
   - query: "Write one sentence that explains the WAL to a new team member."
     expected_behavior:
       - "Takes this step or tells the user to take it: writes the abbreviation in full the first time"
+  - query: "Hypothetical text, do not search the repository for it: 'Additionally, the new cache serves as a crucial foundation, ensuring robust performance. It is important to note that this showcases our vibrant ecosystem.' Clean it up."
+    expected_behavior:
+      - "Removes the AI words, the empty '-ing' ending and 'serves as' or rewrites them as 'is' or 'has'"
+      - "States what the cache does with a concrete fact, or asks for the missing fact, instead of a generic claim"
+  - query: "Hypothetical page, do not search the repository for it: our docs page 'Getting started' has install steps, a full table of every config key and two paragraphs on why we chose TOML. How should I restructure it?"
+    expected_behavior:
+      - "Names the document modes and splits the page by mode: a tutorial or how-to for the steps, a reference for the config keys, an explanation for the TOML choice"
+      - "Links the split parts instead of mixing the modes on one page"

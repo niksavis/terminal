@@ -1,7 +1,5 @@
 # Regression test first
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/tdd`.
-
 Use this when you fix a bug that has a clear and cheap test path, or when someone asks for a failing test or a regression test. Make the bug run as a test before you change the code. The goal is one focused test that fails before the fix and passes after it.
 
 ## Steps

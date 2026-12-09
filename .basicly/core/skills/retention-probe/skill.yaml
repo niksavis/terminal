@@ -4,6 +4,7 @@ token_cost:
   listing: 41
 name: retention-probe
 invocation: model
+opt_in: true
 description: "Tests suspected loss of repository instructions. Use when a rule seems missing, including after compaction or in a new subagent."
 instructions: |
   # Retention Probe

@@ -8,7 +8,7 @@ from pathlib import Path
 
 BOOTSTRAP_OWNER = "basicly-tracker"
 SOURCE = (
-    "https://github.com/niksavis/basicly/releases/download/v0.66.0/basicly-0.66.0-py3-none-any.whl"
+    "https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl"
 )
 TOOL = "basicly"
 MINIMUM_PYTHON = (3, 14)

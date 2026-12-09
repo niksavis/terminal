@@ -1,17 +1,9 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Adapted in part from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6
-# (MIT, LICENSE.txt): skill principle-fix-root-causes and the poteto-mode bug-fix playbook.
-# Modified by basicly 2026-12-08: plain English, diagnosis kept apart from the fix, merged into these rules.
 schema_version: 1
 token_cost:
   listing: 81
 name: root-cause
 invocation: model
-metadata:
-  source: cursor/plugins pstack (principle-fix-root-causes, poteto-mode bug-fix playbook)
-  source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
-  source-license: MIT, Copyright (c) 2026 Lauren Tan
-  modified-by: basicly 2026-12-08
 description: "Finds the cause of a failure, a bug that came back or a flaky test, link by link, to the earliest point where the system went wrong and a control this repository owns. Use when asked why something broke, keeps breaking or fails, when the cause is unclear, or before a null check, guard, retry or default goes in where a crash surfaced."
 covers:
   work_types: [bug]
@@ -74,5 +66,3 @@ instructions: |
   Hand the fix to `repair-in-place`, or to the owner, with the Control row and the [fix contract](references/fix-contract.md). Record other improvements as separate recommendations.
 
   For a worked chain from signal to control, read [example](references/example.md).
-
-  > Parts adapted from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).

@@ -1,7 +1,5 @@
 # Brief for one lens
 
-> Adapted in part by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: the recheck rules of `pstack/skills/swarm` (pinned SHAs and method).
-
 Copy this brief once per lens. Fill each field. Leave nothing to the agent's judgment that the principal already decided.
 
 ```text

@@ -1,9 +1,9 @@
 ---
 name: create-verification-skill
-description: Writes a project-local verify-APP skill with launch, doctor, drive, evidence and cleanup steps and a feature map, proven once end to end. Use when a repository has no scripted proof of its UI, CLI or service behavior.
+description: Writes a project-local verify-APP skill with launch, doctor, drive, evidence and cleanup steps and a feature map, proven once end to end. Use when a repository has no scripted proof of its UI, CLI or service behavior, or a race or retry needs a model check.
 license: MIT
 metadata:
-  source: cursor/plugins pstack/skills/create-verification-skill
+  source: cursor/plugins pstack (create-verification-skill, create-formal-verification-skill)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   modified-by: basicly 2026-12-08
 ---
@@ -66,6 +66,10 @@ Run its own instructions once, end to end: launch, doctor, drive one mapped feat
 ## 5. Keep the map current
 
 Tell the person that the map needs upkeep as the app changes. When the catalog has `maintain-verification-skill`, point to it. Suggest a schedule only when asked.
+
+## Formal verification
+
+When a promise of the code needs every case checked, not only the cases a test lists, such as a race, a retry, a state machine, a parser or an invariant, write a formal verify skill instead. Read [formal verification](references/formal-verification.md).
 
 ## Limits
 

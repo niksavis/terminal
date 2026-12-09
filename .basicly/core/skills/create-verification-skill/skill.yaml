@@ -2,18 +2,19 @@
 # Adapted from cursor/plugins pstack/skills/create-verification-skill at fed69df5f88e94d4915417e88d6f7c37759625b6
 # (MIT, LICENSE.txt). Modified by basicly 2026-12-08: Claude Code and Codex skill paths, catalog
 # sources where the repository projects its skills, plain English, and the repository's ask-first
-# list governs every install and network call the generated skill needs.
+# list governs every install and network call the generated skill needs. The formal verification
+# reference is adapted from pstack/skills/create-formal-verification-skill at the same commit.
 schema_version: 1
 token_cost:
-  listing: 61
+  listing: 71
 name: create-verification-skill
 invocation: model
 license: MIT
 metadata:
-  source: cursor/plugins pstack/skills/create-verification-skill
+  source: cursor/plugins pstack (create-verification-skill, create-formal-verification-skill)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   modified-by: basicly 2026-12-08
-description: "Writes a project-local verify-APP skill with launch, doctor, drive, evidence and cleanup steps and a feature map, proven once end to end. Use when a repository has no scripted proof of its UI, CLI or service behavior."
+description: "Writes a project-local verify-APP skill with launch, doctor, drive, evidence and cleanup steps and a feature map, proven once end to end. Use when a repository has no scripted proof of its UI, CLI or service behavior, or a race or retry needs a model check."
 instructions: |
   # Create a verification skill
 
@@ -72,6 +73,10 @@ instructions: |
   ## 5. Keep the map current
 
   Tell the person that the map needs upkeep as the app changes. When the catalog has `maintain-verification-skill`, point to it. Suggest a schedule only when asked.
+
+  ## Formal verification
+
+  When a promise of the code needs every case checked, not only the cases a test lists, such as a race, a retry, a state machine, a parser or an invariant, write a formal verify skill instead. Read [formal verification](references/formal-verification.md).
 
   ## Limits
 

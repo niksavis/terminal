@@ -1,17 +1,9 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Adapted in part from cursor/plugins pstack/skills/principle-type-system-discipline at fed69df5f88e94d4915417e88d6f7c37759625b6
-# (MIT, LICENSE.txt). Modified by basicly 2026-12-08: plain English, Python types and pyright, merged into these rules.
 schema_version: 1
 token_cost:
   listing: 55
 name: python
 invocation: model
-license: MIT
-metadata:
-  source: cursor/plugins pstack/skills/principle-type-system-discipline
-  source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
-  source-license: MIT, Copyright (c) 2026 Lauren Tan
-  modified-by: basicly 2026-12-08
 technologies: [python]
 claude:
   paths: ["**/*.py"]
@@ -55,8 +47,6 @@ instructions: |
     `"_FakeB" is not assignable to "_FakeA" (reportArgumentType)`.
 
   ## Types that refuse bad states
-
-  > Adapted in part by basicly on 2026-12-08 from cursor/plugins pstack principle-type-system-discipline at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).
 
   Make the type checker refuse impossible states, swapped values and unhandled cases.
 

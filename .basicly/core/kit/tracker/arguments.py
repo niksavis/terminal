@@ -34,15 +34,29 @@ def _repository_arguments() -> Any:
     return module
 
 
+class _JoinLines(argparse.Action):
+    def __call__(
+        self,
+        _parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        _option_string: str | None = None,
+    ) -> None:
+        earlier = getattr(namespace, self.dest, "") or ""
+        setattr(namespace, self.dest, f"{earlier}\n{values}" if earlier else str(values))
+
+
 def _add_shape_arguments(parser: Any) -> None:
     parser.add_argument(
         "--acceptance",
+        action=_JoinLines,
         default="",
         metavar="TEXT",
         help="the acceptance criteria a check is derived from; one criterion per line",
     )
     parser.add_argument(
         "--requirements",
+        action=_JoinLines,
         default="",
         metavar="TEXT",
         help="optional distinct constraints; validation checks the whole task",
