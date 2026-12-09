@@ -35,15 +35,15 @@ When no text survives step 2, or one short file keeps only guardrails, stop and 
 
 Each arm runs live model sessions. Run this step only when the remediation authorization covers that spend, or after approval. Follow [controlled experiment](../../skill-creator/references/controlled-experiment.md) of `skill-creator` for blinding, the control arm, preregistered checks and the transcript check.
 
-1. Pick 1 or 2 representative real tasks from the repository. Each task has an objective rubric and an automated check, such as a test or a probe script.
-2. Write down the prune rule before any arm runs. Example: remove the larger text set unless its median beats the smaller set by at least 2 points with no failed probe.
-3. Run 3 fresh, isolated runs per arm, on clean commits that differ only in the text under test:
-   - Arm A has the full current instructions and skills.
+1. Choose one or two real tasks of this repository that are typical of its work. Give each task an objective rubric and an automated check, such as a test or a probe script.
+2. Write down the prune rule before any arm runs. Example: drop the bigger set of text unless its median score is 2 or more points above the median of the smaller set and no probe failed.
+3. Give each arm 3 fresh, isolated runs. The commits of the arms are clean, and only the tested text differs between them:
+   - Arm A keeps every current instruction and skill.
    - Arm B has only the instructions for the domain of the task.
    - Arm C has the minimal root instructions, with no skill and no other document.
    - Every arm keeps the guardrails.
-4. Read the transcript of each run. Separate the files that the agent opened from the files that were only in its system prompt. Flag any read across arms: git history, sibling branches or other runs.
-5. Grade blinded diffs and built artifacts only. Remove branch names, commit ids and agent notes first. Score with the automated checks, then with a separate judge. A judge from another vendor is optional. For a comparison of two outputs, swap their order across two passes.
+4. Read the transcript of each run. Separate the files that the agent opened from the files that were only in its system prompt. Flag each run that read across arms, for example in git history, in sibling branches, or in other runs or their output.
+5. Grade only the blinded diffs and the built artifacts. Remove branch names, commit ids and agent notes first. Score with the automated checks, then with a separate judge. A judge from another vendor is optional. For a comparison of two outputs, swap their order across two passes.
 
 ## 4. Report and prune
 

@@ -1,0 +1,44 @@
+{
+  "threshold": {
+    "max_run_words": 12,
+    "shingle_words": 8,
+    "max_share": 0.02,
+    "python_imports_ignored": true
+  },
+  "passed": true,
+  "target_sha256": "fe2e2ae5a4a17c50007ce3e93475fcfeb0d46af152980467146a6581c236406e",
+  "files": [
+    {
+      "file": ".basicly/core/skills/python/evals.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/python/references/cross-platform.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/python/references/design.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/python/skill.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    }
+  ]
+}

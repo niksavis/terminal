@@ -37,7 +37,7 @@ instructions: |
 
      Reword every run that the script reports. Scan again. Repeat until the script exits 0.
   6. **Brief a separate writer.** Start a fresh agent that has never read the source. Give it the list and no other description of the material. Give it no network access, no git history, no branches and no pull requests. Name the only repository files it may read.
-  7. **Scan the result.** Run the scan on the new text with `--json .basicly/core/clean-room/SKILL--SOURCE.json`. Use the default limits. When the scan fails, the writer rewrites the flagged passage from the requirement, not from the source. Scan again until it passes. `catalog lint` refuses an `upstream` entry without a stored passing scan.
+  7. **Scan the result.** Run the scan on the new text with `--json .basicly/core/clean-room/SKILL--SOURCE.json`. Use the default limits. When the scan fails, the writer rewrites the flagged passage from the requirement, not from the source. Scan again until it passes. `catalog lint` refuses an `upstream` entry without a stored passing scan. The stored scan holds `target_sha256`, a hash of the skill folder, so `catalog lint` also refuses a scan that is older than the last change to the folder. Scan again after each change.
   8. **Review.** Review starts after the stored scan passes.
   9. **Compare.** Run graded runs of the new text against the old version, or against no skill. Do this before the change lands.
   10. **Credit.** Add the `upstream` key to `skill.yaml`. Name the source and the parts that came from it.

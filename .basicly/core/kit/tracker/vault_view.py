@@ -44,6 +44,7 @@ ALL_PROJECTS_FOLDER = "view.all"
 TRIED_NAME = "view.tried"
 PROBE_S = 5.0
 KEY_NAME = "view.key"
+VIEW_LOCK_WAIT_S = 30.0
 HOLDER_ACTOR = "vault"
 FRESH_S = 30.0
 SYNC_COMMAND = "basicly tracker sync"
@@ -203,7 +204,7 @@ def build(clone: Any, want: Want, key: str, template: Mapping[str, object]) -> P
         if state.holder is not None
     }
     shown = renumbered(carried(valid, want), held)
-    with events.LedgerLock(folder):
+    with events.LedgerLock(folder, timeout_s=VIEW_LOCK_WAIT_S):
         snapshot.snapshot_path(folder).unlink(missing_ok=True)
         lines = "".join(events.to_json(event) + "\n" for event in shown)
         vault_clone.durable(folder / events.INITIAL_LOG_NAME, lines)

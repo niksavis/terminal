@@ -79,6 +79,10 @@ def pace(
     try:
         store = importlib.import_module("orch_state.store")
         if store.find(cwd, dict(environ)) is None:
+            print(
+                f"pace note for {record} not kept: no orch state folder; set {store.ROOT_ENV}",
+                file=sys.stderr,
+            )
             return False
         commands = importlib.import_module("orch_pace.commands")
         args = argparse.Namespace(record=record, moment=moment, by=PACE_BY[moment])

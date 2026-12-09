@@ -1,49 +1,48 @@
-# Notes verification map
+# Pantry verification map
 
-> An example map for a made-up app, Notes, with its own made-up harness, `control-notes`.
+> This is an invented example. Pantry is a made-up kitchen stock app, and `pantry-drive` is its made-up test driver.
 
-This directory is the maintained source for verifying the user-facing behavior of Notes. Read the index before driving the app, then use the matching feature file as the recipe.
+This folder holds the verification recipes for what a Pantry user can see and do. An agent reads this index first and then follows the feature file for the behavior it must check.
 
-## Baseline preconditions
+## Starting state
 
-- Launch Notes at `http://127.0.0.1:4173` with a disposable data directory.
-- Set `NOTES_DATA_DIR` to a new directory for each run, such as `"$RUN_DIR/data"`, so concurrent runs do not share state.
-- Seed notes titled `Quarterly plan` and `Grocery list`.
-- Put `control-notes` and the `notes` CLI on `PATH`.
-- Run `control-notes doctor` and require the expected URL, data directory, and build revision.
-- Never drive an instance that was not started by this verification run.
+- Start Pantry on `http://127.0.0.1:5310`, with a data folder that the run creates and throws away.
+- Point `PANTRY_HOME` at a fresh folder for each run, for example `"$RUN_DIR/pantry"`. Two runs at the same time then never touch the same data.
+- Load two items before any recipe: `Rolled oats` (2 packs) and `Olive oil` (1 bottle).
+- Make sure that `pantry-drive` and the `pantry` command are on `PATH`.
+- Run `pantry-drive check`. Go on only when it prints the expected address, data folder and build id.
+- Drive only a Pantry process that this run started itself.
 
-## Driving conventions
+## How to drive
 
-- Start every recipe from the baseline state unless its preconditions say otherwise.
-- Prefer ARIA roles and accessible names over CSS selectors or DOM position.
-- Treat every command as literal. Keep quoted names and flags unchanged.
-- Run browser actions through `control-notes browser`.
-- Run terminal actions through `control-notes cli -- <command>`.
-- Restore seeded data after a mutation. Do not remove proof artifacts during cleanup.
+- Each recipe begins in the starting state, except where its own preconditions say something else.
+- Find page elements by role and accessible name. Do not use CSS classes or the position of an element in the page.
+- Copy every command exactly, with its quotes and flags.
+- Send browser steps through `pantry-drive web`, and terminal steps through `pantry-drive sh -- <command>`.
+- After a step that changes data, put the loaded items back. Keep every proof file when you clean up.
 
-## Proof and skip reporting
+## What counts as proof
 
-- Capture the user action and the resulting state, not only the final screen.
-- UI proof includes an ARIA snapshot and a screenshot with the app identity visible.
-- CLI proof includes the command, stdout, stderr, and exit code.
-- Mutation proof includes a read-only second view of the stored value.
-- Record the feature ID and entry point used with every artifact.
-- Report an unreachable path with the attempted command and the unmet precondition.
-- Do not report a skipped entry point as verified through a different path.
+- Record the action and the state it led to, not only the last screen.
+- For a page, save an accessibility snapshot and a screenshot in which the Pantry name is visible.
+- For a terminal step, save the command, its standard output, its error output and its exit code.
+- For a change to stored data, read the value back through a second view that does not write.
+- Tag each proof file with the feature id and the entry point that produced it.
+- When a path cannot be reached, report the command you tried and the precondition that was missing.
+- Never mark an entry point as checked because a different entry point worked.
 
-## Feature entry contract
+## Shape of a feature file
 
-Each feature file starts with an H1 title and one paragraph describing the user-visible behavior. It then uses exactly four H2 sections in this order.
+A feature file opens with an H1 title and a short paragraph on what the user sees. Then come four H2 sections, always in this order:
 
-1. `Sub-features` lists short IDs with one line for each behavior.
-2. `How to get to it (user POV)` lists every user entry point.
-3. `Driving it with <harness>` starts with `Preconditions:` and uses labeled bullets that pair each user action with an exact command and observable result.
-4. `Gotchas` lists traps that can waste or invalidate a verification run.
+1. `Sub-features`: one short id per behavior, with a line that describes it.
+2. `How to get to it (user POV)`: the full list of ways a user reaches the feature.
+3. `Driving it with <harness>`: a `Preconditions:` list first, then one labeled bullet per step, each with the user action, the exact command and the result to observe.
+4. `Gotchas`: the traps that waste a run or make its proof worthless.
 
-Keep implementation details out of the map. Name only user paths, stable handles, required state, commands, and observable proof.
+Leave the internals of the app out of this map. Write down only what a user touches: paths, handles that do not change, the state each recipe needs, the commands, and the proof that can be seen.
 
 ## Features
 
-- [Create a note](feature-create-note.md) covers browser and CLI creation, cancellation, persistence, and cleanup.
-- [Search notes](feature-search.md) covers toolbar, keyboard, and CLI search with matching, empty, and clear states.
+- [Add an item](feature-create-note.md): adding stock from the page and from the terminal, giving up a half-filled form, and reading the saved item back.
+- [Find items](feature-search.md): the filter box, its keyboard shortcut and the terminal filter, with hits, no hits and a cleared filter.

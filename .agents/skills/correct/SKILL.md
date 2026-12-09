@@ -8,23 +8,23 @@ description: 'Makes a mistake that agents keep repeating impossible, at the high
 
 The principal keeps correcting agents for the same mistakes. Change the repository so that the next agent cannot make them.
 
-Assume every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that passes. Make a change that looks right from one file right for the whole repository.
+Plan for a contributor that is an agent. It reads only the files in front of it, imitates the closest similar code, and stops at the first version that passes the checks. So a change that looks correct inside one file must also be correct for the whole repository.
 
-## Find the mistake classes
+## Find the kinds of mistake
 
-Read recent commits, reverts, review verdicts, failed gates, lessons (`orch lessons`), and comments on tracker records. Group the mistakes into classes. A class counts once it has happened twice. Name each class with its evidence: the commits, records or verdicts where it happened.
+Read recent commits, reverts, review verdicts, failed gates, lessons (`orch lessons`), and comments on tracker records. Sort the mistakes by kind. A kind of mistake qualifies when there are at least two cases of it. Name each kind with its evidence: the commits, records or verdicts where it happened.
 
-## Fix each class at the highest level that works
+## Pick the strongest level that works for each kind
 
-1. **Remove it with architecture.** Give each piece of state one owner and each task one supported way. Hide internals so that the wrong import fails. Replace lists kept in step by hand with one source. Delete old ways and dead code that an agent would copy.
-2. **Refuse it with types,** so that the bad state cannot be written. When bad code still passes the type check, add a lint or a gate whose error names the file, type or function to use instead. When the pattern is already common, fail only when a change adds more of it.
-3. **Test the behavior.** Fix or delete a test that still passes when its behavior breaks, or that fails when only the internals change. Read `test-discipline`.
+1. **Design it out.** Let one module own each piece of state, and let one path be the supported way to do each job. Make internal modules private, so that an import of the wrong one fails. Replace lists kept in step by hand with one source. Delete old ways and dead code that an agent would copy.
+2. **Refuse it with types,** so that the bad state cannot be written. When bad code still passes the type check, add a lint or a gate. Its refusal message tells the agent which file, type or function is the right one. If the codebase already holds many cases of the pattern, let the check refuse only a change that raises their count.
+3. **Test the behavior.** Repair or remove a test that stays green after the behavior is broken. Do the same for a test that turns red after a pure refactor of internal code. Read `test-discipline`.
 4. **Write a rule last, only for a judgment call.** Nothing fails when an agent skips a rule. Edit the catalog source, not a generated instruction file.
 
 ## Fix and prove
 
-- Fix the most frequent classes first, one record and one commit each.
-- Prove each new check fails on the real past mistake: check out or recreate that change, run the check, and paste the refusal.
+- Start with the kinds that happen most often. Give each kind its own record and its own commit.
+- Show that every new check refuses the actual earlier mistake: check out or recreate that change, run the check, and paste the refusal.
 - Run the same command locally and in CI.
 - A new gate, a hook or a CI change is an ask-first action. Get the approval before you edit those files.
 - Do not weaken, skip or waive a gate to land a control. An exception goes through the decision a gate change needs, with a reason and the record that retires it.
@@ -39,6 +39,6 @@ orch lesson add --scope local --what "WHAT HAPPENED" --requirement "THE RULE" --
 
 Give `--scope basicly` when the fix changes a file that basicly install writes, and `--scope local` otherwise.
 
-When the principal corrects a mistake, fix it and record the lesson. When the rule was already there and nothing enforces it, the correction is a repeat. Fix it at the highest level in the same change. Drop a rule once its mistake can no longer happen.
+When the principal corrects a mistake, fix it and record the lesson. If a written rule existed and no check backed it, this correction is a repeat. In that same change, move the fix to the strongest level that works. Remove a written rule when the mistake it describes has become impossible.
 
-**Reply:** each class with its evidence, the level you chose, why a higher level did not work, and the refusal that proves the check.
+**Reply:** each kind with its evidence, the level you chose, why a higher level did not work, and the refusal that proves the check.

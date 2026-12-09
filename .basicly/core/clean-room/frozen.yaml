@@ -1,20 +1,11 @@
 retirer: basicly-eohs6tw
 pairs:
-  - best-practices-audit--pstack
-  - blast-radius--pstack
-  - correct--pstack
-  - create-verification-skill--pstack
-  - decompose-plan--pstack
   - falsify-first--pstack
   - find-skills--vercel-skills
   - hill-climb--pstack
   - maintain-verification-skill--pstack
-  - no-comments--pstack
   - plain-english--pstack
-  - python--pstack
   - root-cause--pstack
-  - session-finish--pstack
-  - skill-creator--pstack
   - swarm--pstack
   - test-discipline--pstack
   - validate-as-consumer--pstack

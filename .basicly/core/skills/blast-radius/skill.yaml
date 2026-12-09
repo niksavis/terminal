@@ -19,7 +19,7 @@ instructions: |
 
   - **Do not trust your own write-up.** A write-up that sounds right reads the same whether it is true or false. Prove the fact it depends on by running code.
   - **Find the one fact first.** Most changes that look risky are safe because of one fact, such as "this call only drops cache entries that nothing reads". When that fact holds, most risks clear at once.
-  - **Cite real code.** Each risk names a real `file:line`. A search that finds nothing is an answer: name the search and a known match that it does find. Never invent a caller or an API.
+  - **Cite real code.** Each risk points to a `file:line` that exists. An empty search result is also an answer: give the search, and a known case that the same search does match. Never invent a caller or an API.
   - **The ask-first list of the repository wins.** A proof run that needs the network, a `.env` file, a shared database, a deployment or a push waits for approval like any other action. Run proofs in a scratch folder, never against live data.
 
   ## The proof ladder
@@ -32,15 +32,15 @@ instructions: |
   4. **Ran.** A script or test calls the real code and fails loudly when you are wrong.
   5. **Reproduced.** You showed it in the running product.
 
-  Step 4 is usually one small script that imports the same library that the product ships and calls the exact function in question.
+  Most often, step 4 is a short script. It loads the library version that the product ships and calls the very function that the fact is about.
 
   ## Steps
 
-  1. **Read the change.** Read the diff, the symbols it adds, changes and deletes, and what it now does differently, including what the diff does not spell out. Read the pull request and its commits.
+  1. **Read the change.** Read the diff. Note each symbol that it adds, edits or removes, and the new behavior, also the behavior that the diff leaves implicit. Read the pull request and its commits.
   2. **Find the one fact.** Spend your time here, not on a long list of possible risks.
   3. **Look where a search stops.** Read the source of each library you call, at its pinned version, with any local patch. Work out when code runs: callbacks, teardown, retries, concurrency. Follow what a symbol search misses: a JSON field that an API returns, a database column, a file or wire format, another language that reads the same bytes, a feature flag, a configuration key, code several calls away.
   4. **Rate each risk honestly.** Give it a real chance and a real cost. Keep the risks you confirmed. List the risks you checked and cleared in a separate section.
-  5. **Prove the one fact.** Write a script or a test that runs the real code. Run it and paste what it printed.
+  5. **Prove the one fact.** Write a test or a script that calls the real code. Run it, and quote its output.
   6. **For a wide change, get a second view.** Give a fresh reviewer agent the same question with a different lens, and merge the findings. A different reviewer finds different real defects.
 
   ## What to hand back
@@ -49,7 +49,7 @@ instructions: |
   | --- | --- |
   | What it does | What changed, including the part that is not obvious |
   | The one fact | The fact, the ladder step it reached, and the proof as printed; "unproven" when you could not prove it |
-  | Risks | How each breaks, its `file:line`, how likely and how bad, and how to check it |
+  | Risks | For each risk: how it fails, its `file:line`, its chance and its cost, and the check that finds it |
   | Cleared | What you checked and why it is safe |
   | Before you merge | The cheapest test or reproduction that catches the real defect, with the script you wrote |
 
