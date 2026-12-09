@@ -28,6 +28,14 @@ for arg in "$@"; do
     status | update) CMD="$arg" ;;
     --wsl | --win) TARGET="$arg" ;;
     --pinned) PINNED=1 ;;
+    --version)
+      echo "terminal $INSTALLED_REF"
+      exit 0
+      ;;
+    -h | --help)
+      echo "$USAGE"
+      exit 0
+      ;;
     *)
       echo "terminal: unknown argument '$arg'" >&2
       echo "$USAGE" >&2

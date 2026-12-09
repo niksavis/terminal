@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+INSTALLED_REF="__SETUP_REF__"
 USAGE="usage: agents <status|update|install|uninstall> [--wsl|--win] [--force]"
 CMD="update"
 TARGET="all"
@@ -10,6 +11,14 @@ for arg in "$@"; do
     status | update | install | uninstall) CMD="$arg" ;;
     --wsl | --win) TARGET="$arg" ;;
     --force | -f) FORCE=1 ;;
+    --version)
+      echo "agents $INSTALLED_REF"
+      exit 0
+      ;;
+    -h | --help)
+      echo "$USAGE"
+      exit 0
+      ;;
     *)
       echo "agents: unknown argument '$arg'" >&2
       echo "$USAGE" >&2

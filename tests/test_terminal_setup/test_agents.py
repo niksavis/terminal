@@ -596,6 +596,18 @@ def test_agents_refuses_an_unknown_argument_with_the_usage(tmp_path: Path) -> No
     assert "usage: agents <status|update|install|uninstall>" in result.stderr
 
 
+@needs_bash
+def test_agents_answers_version_and_help_with_exit_0(tmp_path: Path) -> None:
+    _agents_home(tmp_path, {})
+
+    version = _run_agents(tmp_path, "--version")
+    usage = _run_agents(tmp_path, "--help")
+
+    assert (version.returncode, version.stdout) == (0, f"agents {agents.setup_ref()}\n")
+    assert usage.returncode == 0
+    assert usage.stdout.startswith("usage: agents <status|update|install|uninstall>")
+
+
 def test_setup_writes_the_agents_command_on_linux(tmp_path: Path) -> None:
     runner = RecordingRunner(reporter=CapturingReporter())
     platform = replace(_linux_platform(), home=tmp_path)
@@ -978,3 +990,34 @@ def test_agents_update_under_terminal_update_prints_only_agents_that_need_action
     assert "claude" not in rows
     assert "ok, up to date" not in plain
     assert re.search(r"^==> (WSL|Linux|macOS)$", plain, re.MULTILINE) is None
+
+
+@needs_pwsh
+@pytest.mark.parametrize(
+    ("argument", "expected"),
+    [
+        ("--version", f"agents {agents.setup_ref()}"),
+        ("--help", "usage: agents <status|update|install|uninstall> [--wsl|--win] [--force]"),
+    ],
+)
+def test_agents_ps1_answers_version_and_help_with_exit_0(
+    tmp_path: Path, argument: str, expected: str
+) -> None:
+    script = tmp_path / "agents.ps1"
+    script.write_text(_rendered("agents.ps1"), encoding="utf-8")
+
+    result = subprocess.run(
+        [
+            str(shutil.which("pwsh")),
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            str(script),
+            argument,
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (result.returncode, result.stdout.strip()) == (0, expected)
