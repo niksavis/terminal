@@ -317,10 +317,12 @@ def test_terminal_refuses_a_wrong_command_with_the_usage(
 def test_terminal_answers_version_and_help_with_exit_0(tmp_path: Path) -> None:
     version = _run_terminal(tmp_path, "--version")
     usage = _run_terminal(tmp_path, "--help")
+    short = _run_terminal(tmp_path, "-h")
 
     assert (version.returncode, version.stdout) == (0, f"terminal {terminal_command.setup_ref()}\n")
     assert usage.returncode == 0
     assert usage.stdout == "usage: terminal <status|update> [--wsl|--win] [--pinned]\n"
+    assert (short.returncode, short.stdout) == (0, usage.stdout)
 
 
 @pytest.mark.skipif(shutil.which("pwsh") is None, reason="runs terminal.ps1 in pwsh")
@@ -1079,6 +1081,7 @@ def test_an_unknown_argument_names_no_release_when_none_is_newer(tmp_path: Path,
     [
         ("--version", f"terminal {terminal_command.setup_ref()}"),
         ("--help", "usage: terminal <status|update> [--wsl|--win] [--pinned]"),
+        ("-h", "usage: terminal <status|update> [--wsl|--win] [--pinned]"),
     ],
 )
 def test_terminal_ps1_answers_version_and_help_with_exit_0(

@@ -602,10 +602,12 @@ def test_agents_answers_version_and_help_with_exit_0(tmp_path: Path) -> None:
 
     version = _run_agents(tmp_path, "--version")
     usage = _run_agents(tmp_path, "--help")
+    short = _run_agents(tmp_path, "-h")
 
     assert (version.returncode, version.stdout) == (0, f"agents {agents.setup_ref()}\n")
     assert usage.returncode == 0
     assert usage.stdout.startswith("usage: agents <status|update|install|uninstall>")
+    assert (short.returncode, short.stdout) == (0, usage.stdout)
 
 
 def test_setup_writes_the_agents_command_on_linux(tmp_path: Path) -> None:
@@ -998,6 +1000,7 @@ def test_agents_update_under_terminal_update_prints_only_agents_that_need_action
     [
         ("--version", f"agents {agents.setup_ref()}"),
         ("--help", "usage: agents <status|update|install|uninstall> [--wsl|--win] [--force]"),
+        ("-h", "usage: agents <status|update|install|uninstall> [--wsl|--win] [--force]"),
     ],
 )
 def test_agents_ps1_answers_version_and_help_with_exit_0(
