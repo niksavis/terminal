@@ -41,6 +41,7 @@ WINDOWS_TOOLS = (
     WindowsTool("sd", "chmln/sd", (MSVC,)),
     WindowsTool("delta", "dandavison/delta", (MSVC,)),
     WindowsTool("typos", "crate-ci/typos", (MSVC,)),
+    WindowsTool("gitleaks", "gitleaks/gitleaks", (r"gitleaks_[0-9.]+_windows_{arch}\.zip",)),
     WindowsTool("just", "casey/just", (MSVC,)),
     WindowsTool("xh", "ducaale/xh", (MSVC,)),
     WindowsTool("shellcheck", "koalaman/shellcheck", (r"shellcheck-v[0-9.]+\.zip",)),

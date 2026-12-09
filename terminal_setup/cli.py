@@ -253,6 +253,7 @@ SHELL_TOOLS = (
     "just",
     "delta",
     "typos",
+    "gitleaks",
     "uv",
     "img-zoom",
     "trun",

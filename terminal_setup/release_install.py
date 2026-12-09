@@ -25,10 +25,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ARCH_ALIASES = {
-    "x86_64": ("x86_64", "amd64"),
+    "x86_64": ("x86_64", "amd64", "x64"),
     "aarch64": ("aarch64", "arm64"),
-    "AMD64": ("x86_64", "amd64"),
-    "ARM64": ("aarch64", "arm64", "x86_64", "amd64"),
+    "AMD64": ("x86_64", "amd64", "x64"),
+    "ARM64": ("aarch64", "arm64", "x86_64", "amd64", "x64"),
 }
 VERSION = re.compile(r"\d+(?:\.\d+)+")
 REPO = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/[A-Za-z0-9._-]+")
