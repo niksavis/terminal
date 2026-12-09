@@ -2,6 +2,31 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.28.0 - 2026-12-09
+
+Delta: v0.27.2..v0.28.0
+
+### Highlights
+
+- **Setup installs `gitleaks`.** `gitleaks` finds secrets before a commit. Setup installs it from its GitHub release into `~/.local/bin` on Linux and in WSL, into `%LOCALAPPDATA%\Programs\terminal-tools\bin` on Windows, and with Homebrew on macOS. `terminal status` lists it with its version (term-ctoun9).
+- **`terminal` and `agents` answer `--version` and `--help`.** `terminal --version` and `agents --version` print the installed setup release, for example `terminal v0.28.0`. `--help` and `-h` print the usage. Both exit with 0 (term-h37kiz).
+- **For contributors: the repository uses basicly v0.68.0.** The basicly gates in CI and the local hooks run the v0.68.0 wheel (term-gzw7t9).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-8nn1ra) (3f657fe)
+- chore(basicly): install the released kit (term-gzw7t9) (473dd32)
+- ci(e2e): check the installed gitleaks version and not the state (term-ctoun9) (b599dbf)
+- test(cli): cover the short help flag and document the version flags (term-h37kiz) (997ac6e)
+- chore(basicly): install the released kit (term-ai8zhh) (85fa687)
+- feat(cli): answer version and help in terminal and agents (term-h37kiz) (2bb22d1)
+- ci(e2e): put the windows tools folder on path for the gitleaks check (term-ctoun9) (5b5ba48)
+- docs(readme): keep the readme within the line limit (term-ctoun9) (dc607ae)
+- ci(e2e): check that gitleaks runs and shows its version (term-ctoun9) (4bad3ed)
+- feat(setup): install gitleaks on every side (term-ctoun9) (b0ab3be)
+- chore(tracker): retire the frozen ledger archive (term-gknosl) (834c5d8)
+- chore(basicly): install the released kit (term-ai8zhh) (b24c46b)
+
 ## v0.27.2 - 2026-12-08
 
 Delta: v0.27.1..v0.27.2
