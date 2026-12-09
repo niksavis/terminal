@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
@@ -22,6 +23,7 @@ from .prerequisites import (
 from .runner import Runner
 
 MSVC = r"[^/]*-{arch}-pc-windows-msvc\.zip"
+DOWNLOAD_WORKERS = 8
 
 
 @dataclass(frozen=True)
@@ -137,27 +139,41 @@ def all_copies(command: str, platform: PlatformInfo) -> list[str]:
     return copies
 
 
-def _install(runner: Runner, platform: PlatformInfo, tool: WindowsTool, *, update: bool) -> Path:
-    target = platform.terminal_tools_dir
-    executable = target / f"{tool.command}.exe"
-    runner.reporter.command(
-        [tool.repo, f"{tool.command}.exe"], f"install {tool.command} into {target}"
-    )
-    if runner.dry_run:
-        return executable
+def _download(platform: PlatformInfo, tool: WindowsTool, *, update: bool) -> str:
     try:
-        message = release_install.run(
+        return release_install.run(
             tool.repo,
             f"{tool.command}.exe",
             update,
             list(tool.patterns),
-            bin_dir=target,
+            bin_dir=platform.terminal_tools_dir,
             state_dir=platform.setup_data_dir / "releases",
         )
     except release_install.InstallError as error:
         raise RuntimeError(f"{tool.command}: {error}") from error
-    report_release_message(runner, message)
+
+
+def _announce(runner: Runner, platform: PlatformInfo, tool: WindowsTool) -> Path:
+    target = platform.terminal_tools_dir
+    runner.reporter.command(
+        [tool.repo, f"{tool.command}.exe"], f"install {tool.command} into {target}"
+    )
+    return target / f"{tool.command}.exe"
+
+
+def _install(runner: Runner, platform: PlatformInfo, tool: WindowsTool, *, update: bool) -> Path:
+    executable = _announce(runner, platform, tool)
+    if runner.dry_run:
+        return executable
+    report_release_message(runner, _download(platform, tool, update=update))
     return executable
+
+
+def _report_download(
+    runner: Runner, platform: PlatformInfo, tool: WindowsTool, download: Future[str]
+) -> None:
+    _announce(runner, platform, tool)
+    report_release_message(runner, download.result())
 
 
 def _verify(runner: Runner, executable: Path) -> None:
@@ -333,12 +349,19 @@ def ensure_windows_tools(
                 " VPN, then run terminal update again (continuing)"
             )
             tools = ()
-        for tool in tools:
-            attempt(
-                runner,
-                f"install {tool.command} on Windows",
-                partial(ensure_tool, runner, platform, tool, update=update, policy=policy),
-            )
+        missing = (
+            [] if runner.dry_run else [t for t in tools if not all_copies(t.command, platform)]
+        )
+        with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
+            downloads = {t: pool.submit(_download, platform, t, update=update) for t in missing}
+            for tool in tools:
+                download = downloads.get(tool)
+                action = (
+                    partial(ensure_tool, runner, platform, tool, update=update, policy=policy)
+                    if download is None
+                    else partial(_report_download, runner, platform, tool, download)
+                )
+                attempt(runner, f"install {tool.command} on Windows", action)
     if runner.dry_run or any(target.glob("*.exe")):
         _add_to_user_path(runner, target)
     attempt(
