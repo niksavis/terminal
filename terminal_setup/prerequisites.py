@@ -498,6 +498,11 @@ RELEASE_TOOLS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "gitleaks",
         (r"gitleaks_[0-9.]+_linux_{arch}\.tar\.gz",),
     ),
+    "duckdb": (
+        "duckdb/duckdb",
+        "duckdb",
+        (r"duckdb-cli-linux-{arch}-musl\.tar\.gz", r"duckdb-cli-linux-{arch}\.tar\.gz"),
+    ),
     "fzf": ("junegunn/fzf", "fzf", (r"fzf-[0-9.]+-linux_{arch}\.tar\.gz",)),
     "jq": ("jqlang/jq", "jq", (r"jq-linux-{arch}",)),
     "yq": ("mikefarah/yq", "yq", (r"yq_linux_{arch}",)),
@@ -687,7 +692,16 @@ def attempt(runner: Runner, label: str, action: Callable[[], object]) -> bool:
 
 
 def _install_apt_fallback(runner: Runner, package: str, *, wsl_distro: str | None = None) -> bool:
-    if package in {"ast-grep", "typos", "just", "xh", "git-delta", "gitleaks", "hyperfine"}:
+    if package in {
+        "ast-grep",
+        "typos",
+        "just",
+        "xh",
+        "git-delta",
+        "gitleaks",
+        "hyperfine",
+        "duckdb",
+    }:
         _install_release_tool(runner, package, update=False, wsl_distro=wsl_distro)
         return True
 
@@ -793,7 +807,7 @@ def _split_wsl_packages_by_install_path(
     apt_packages: list[str] = []
     fallback_packages: list[str] = []
     for package in packages:
-        if package in {"lazygit", "gitleaks"}:
+        if package in {"lazygit", "gitleaks", "duckdb"}:
             fallback_packages.append(package)
             continue
         if _apt_package_available(runner, package, wsl_distro=distro):
@@ -949,6 +963,7 @@ _RECONCILE_BINARIES = (
     "typos",
     "gitleaks",
     "hyperfine",
+    "duckdb",
     "fzf",
     "jq",
     "yq",
@@ -1824,6 +1839,7 @@ def ensure_wsl_tools(  # noqa: PLR0913
         "typos",
         "gitleaks",
         "hyperfine",
+        "duckdb",
         "uv",
     ]
 
@@ -2036,6 +2052,7 @@ def ensure_host_cli_extras(
             "typos-cli",
             "gitleaks",
             "hyperfine",
+            "duckdb",
             "uv",
         ],
         PackageManager.PACMAN: [
@@ -2095,6 +2112,11 @@ def ensure_host_cli_extras(
             runner,
             "install gitleaks",
             partial(_install_release_tool, runner, "gitleaks", update=False),
+        )
+        attempt(
+            runner,
+            "install duckdb",
+            partial(_install_release_tool, runner, "duckdb", update=False),
         )
     if platform.package_manager == PackageManager.APT:
         _link_debian_renamed_tools(runner, None)

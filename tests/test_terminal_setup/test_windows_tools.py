@@ -436,6 +436,7 @@ MEASURED_ASSETS = {
     "typos": "typos-v1.51.1-{a}-pc-windows-msvc.zip",
     "hyperfine": "hyperfine-v2.0.0-{a}-pc-windows-msvc.zip",
     "gitleaks": "gitleaks_8.30.1_windows_{x}.zip",
+    "duckdb": "duckdb-cli-windows-{w}.zip",
     "just": "just-1.58.0-{a}-pc-windows-msvc.zip",
     "xh": "xh-v0.26.2-x86_64-pc-windows-msvc.zip",
     "shellcheck": "shellcheck-v0.11.0.zip",

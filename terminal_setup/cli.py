@@ -255,6 +255,7 @@ SHELL_TOOLS = (
     "typos",
     "gitleaks",
     "hyperfine",
+    "duckdb",
     "uv",
     "img-zoom",
     "trun",

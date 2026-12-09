@@ -438,6 +438,8 @@ def test_ensure_wsl_tools_installs_agent_first_baseline() -> None:
         assert package in script
     assert "gitleaks" not in script
     assert "gitleaks/gitleaks" in _release_repos(runner.commands)
+    assert "duckdb" not in script
+    assert "duckdb/duckdb" in _release_repos(runner.commands)
 
     lazygit_release_commands = [
         command
@@ -487,6 +489,7 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "typos-cli",
             "gitleaks",
             "hyperfine",
+            "duckdb",
             "uv",
         ],
         PackageManager.PACMAN: [
@@ -556,7 +559,12 @@ def test_a_native_linux_host_installs_yq_from_the_mikefarah_release(
 
     assert "yq" not in _installed_packages(runner.commands, manager)
     assert "gitleaks" not in _installed_packages(runner.commands, manager)
-    assert _release_repos(runner.commands) == ["mikefarah/yq", "gitleaks/gitleaks"]
+    assert "duckdb" not in _installed_packages(runner.commands, manager)
+    assert _release_repos(runner.commands) == [
+        "mikefarah/yq",
+        "gitleaks/gitleaks",
+        "duckdb/duckdb",
+    ]
 
 
 def test_a_no_sudo_linux_host_still_installs_the_yq_release() -> None:
@@ -566,7 +574,11 @@ def test_a_no_sudo_linux_host_still_installs_the_yq_release() -> None:
         cast(Runner, runner), make_platform(OperatingSystem.LINUX, PackageManager.APT), no_sudo=True
     )
 
-    assert _release_repos(runner.commands) == ["mikefarah/yq", "gitleaks/gitleaks"]
+    assert _release_repos(runner.commands) == [
+        "mikefarah/yq",
+        "gitleaks/gitleaks",
+        "duckdb/duckdb",
+    ]
 
 
 def test_a_homebrew_host_keeps_the_yq_formula() -> None:
@@ -578,6 +590,7 @@ def test_a_homebrew_host_keeps_the_yq_formula() -> None:
 
     assert "yq" in _installed_packages(runner.commands, PackageManager.HOMEBREW)
     assert "gitleaks" in _installed_packages(runner.commands, PackageManager.HOMEBREW)
+    assert "duckdb" in _installed_packages(runner.commands, PackageManager.HOMEBREW)
     assert _release_repos(runner.commands) == []
 
 
