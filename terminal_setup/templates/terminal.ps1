@@ -26,6 +26,8 @@ foreach ($arg in $args) {
   if ($arg -in "status", "update") { $Cmd = $arg }
   elseif ($arg -match '^--?(wsl|win)$') { $Target = $Matches[1] }
   elseif ($arg -match '^--?pinned$') { $Pinned = $true }
+  elseif ($arg -eq '--version') { Write-Output "terminal $InstalledRef"; exit 0 }
+  elseif ($arg -in '-h', '--help') { Write-Output $Usage; exit 0 }
   else { Write-Host "terminal: unknown argument '$arg'"; Write-Host $Usage; Newer-Release-Hint; exit 2 }
 }
 if (-not $Cmd -or ($Pinned -and $Cmd -ne "update")) { Write-Host $Usage; exit 2 }

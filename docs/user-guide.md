@@ -207,6 +207,8 @@ In WSL, the command also prints the Windows side, and on Windows it also prints 
 
 `terminal update` first checks the setup release, every tool and the coding agents, the same way as `terminal status`, and then runs only what is not up to date. It runs the install script of the latest terminal release only when that release is newer than the installed one, or when a tool that setup installs needs an update or is missing. It updates only the agents that need it, the Codex app-server daemon included. Its status check and agents step list only the tools and agents that need action. When everything is current, it prints one line per side, such as `Windows: Everything is up to date (setup v0.25.1, 19 tools, 3 agents)`, and runs no updater. After setup runs, it checks again and names what changed, such as `Windows: updated sd`, or says `setup v0.24.2 ran; nothing changed`. Setup itself runs an agent's installer or updater only when that agent is not current. The agents table shows the Codex app-server daemon on the row under codex. Each step prints its name when it starts, shows its own output, and ends with a result line; a failed step makes the command exit with code 1 and is named in the last line. Add `--pinned` to stay on the installed release. When the latest release cannot be read, the command stops and names `terminal update --pinned`. In WSL, the command hands the update to Windows, which updates Windows and then WSL; `--wsl` updates only WSL. It does not upgrade the WSL distro packages, and it names them when a newer one exists; for that, run the install with `--update`. A machine-wide copy that setup does not own shows the state `managed` in `terminal status`, and `terminal update` leaves it.
 
+`terminal --version` prints the installed setup release, such as `terminal v0.27.2`. `terminal --help` and `terminal -h` print the usage. Both exit with code 0.
+
 ### The agents command
 
 With `--agents`, setup also installs the `agents` command. It shows and updates Claude Code, Codex, the Codex app-server daemon and Copilot CLI in one step. In WSL, on Linux and on macOS it is `~/.local/bin/agents`. It runs with bash 3.2 or newer, so the bash that ships with macOS works. On Windows it is `agents.cmd` and `agents.ps1` in `%USERPROFILE%\.local\bin`.
@@ -226,6 +228,8 @@ agents uninstall
 | `agents uninstall` | asks you to type `yes`, then removes the agent programs. It keeps `~/.claude`, `~/.codex` and `~/.copilot` |
 
 In WSL, the command also runs the Windows side, and on Windows it also runs the WSL side. Add `--wsl` or `--win` to run only one side.
+
+`agents --version` prints the installed setup release, such as `agents v0.27.2`. `agents --help` and `agents -h` print the usage. Both exit with code 0.
 
 `agents.cmd` runs `agents.ps1` with PowerShell 7 (`pwsh`), and with Windows PowerShell 5.1 when PowerShell 7 is missing. A group policy that sets the execution policy to `Restricted` stops Windows PowerShell 5.1 from running the script, even with `-ExecutionPolicy Bypass`. On such a machine, install PowerShell 7.
 

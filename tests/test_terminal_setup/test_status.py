@@ -314,6 +314,18 @@ def test_terminal_refuses_a_wrong_command_with_the_usage(
     assert "usage: terminal <status|update> [--wsl|--win] [--pinned]" in result.stderr
 
 
+@needs_bash
+def test_terminal_answers_version_and_help_with_exit_0(tmp_path: Path) -> None:
+    version = _run_terminal(tmp_path, "--version")
+    usage = _run_terminal(tmp_path, "--help")
+    short = _run_terminal(tmp_path, "-h")
+
+    assert (version.returncode, version.stdout) == (0, f"terminal {terminal_command.setup_ref()}\n")
+    assert usage.returncode == 0
+    assert usage.stdout == "usage: terminal <status|update> [--wsl|--win] [--pinned]\n"
+    assert (short.returncode, short.stdout) == (0, usage.stdout)
+
+
 @pytest.mark.skipif(shutil.which("pwsh") is None, reason="runs terminal.ps1 in pwsh")
 def test_terminal_ps1_status_reads_only_the_windows_side(tmp_path: Path) -> None:
     profile = tmp_path / "profile"
@@ -451,7 +463,7 @@ def test_the_terminal_command_pins_the_ref_that_setup_ran_from(
 ) -> None:
     monkeypatch.setenv("TERMINAL_SETUP_REF", ref)
 
-    assert terminal_command.setup_ref() == (expected or f"v{terminal_command.__version__}")
+    assert terminal_command.setup_ref() == (expected or f"v{agents.__version__}")
 
 
 def test_setup_refuses_another_terminal_command_in_wsl_by_name(tmp_path: Path) -> None:
@@ -1062,6 +1074,38 @@ def test_an_unknown_argument_names_no_release_when_none_is_newer(tmp_path: Path,
 
     assert result.returncode == 2
     assert "is available" not in result.stderr
+
+
+@needs_pwsh
+@pytest.mark.parametrize(
+    ("argument", "expected"),
+    [
+        ("--version", f"terminal {terminal_command.setup_ref()}"),
+        ("--help", "usage: terminal <status|update> [--wsl|--win] [--pinned]"),
+        ("-h", "usage: terminal <status|update> [--wsl|--win] [--pinned]"),
+    ],
+)
+def test_terminal_ps1_answers_version_and_help_with_exit_0(
+    tmp_path: Path, argument: str, expected: str
+) -> None:
+    script = tmp_path / "terminal.ps1"
+    script.write_text(terminal_command.render_terminal_command("terminal.ps1"), encoding="utf-8")
+
+    result = subprocess.run(
+        [
+            str(shutil.which("pwsh")),
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            str(script),
+            argument,
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (result.returncode, result.stdout.strip()) == (0, expected)
 
 
 @needs_pwsh

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-import os
-import re
 from pathlib import Path
 
-from . import __version__
-from .agents import install_wsl_command, render_git_bash_shim, render_template, write_executable
+from .agents import (
+    install_wsl_command,
+    render_git_bash_shim,
+    render_template,
+    setup_ref,
+    write_executable,
+)
 from .platform import (
     SETUP_ARCHIVES,
     OperatingSystem,
@@ -32,16 +35,6 @@ _WSL_REFUSE = (
     'case "$found" in ""|"$HOME/.local/bin/terminal"|/mnt/*) exit 0;; esac; '
     'echo "$found"; exit 3'
 )
-
-
-_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
-
-
-def setup_ref() -> str:
-    ref = os.environ.get("TERMINAL_SETUP_REF", "").strip()
-    if _REF.fullmatch(ref) and ".." not in ref:
-        return ref
-    return f"v{__version__}"
 
 
 def setup_source() -> str:

@@ -1,0 +1,1 @@
+- **`terminal` and `agents` answer `--version` and `--help`.** `terminal --version` and `agents --version` print the installed setup release, for example `terminal v0.27.2`. `--help` and `-h` print the usage. Both exit with 0 (term-h37kiz).

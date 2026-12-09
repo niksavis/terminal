@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess  # nosec B404
 from collections.abc import Callable
@@ -9,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import cache, partial
 from pathlib import Path, PureWindowsPath
 
-from . import release_install
+from . import __version__, release_install
 from .platform import (
     OperatingSystem,
     PlatformInfo,
@@ -307,8 +308,19 @@ def codex_daemon_install_script() -> str:
     )
 
 
+_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
+
+
+def setup_ref() -> str:
+    ref = os.environ.get("TERMINAL_SETUP_REF", "").strip()
+    if _REF.fullmatch(ref) and ".." not in ref:
+        return ref
+    return f"v{__version__}"
+
+
 def _agents_command_values() -> dict[str, str]:
     return {
+        "__SETUP_REF__": setup_ref(),
         "__CLAUDE_INSTALL__": SHELL_INSTALL_SCRIPTS["claude"],
         "__CODEX_INSTALL__": shell_install_script("codex", unattended=True),
         "__COPILOT_INSTALL__": SHELL_INSTALL_SCRIPTS["copilot"],

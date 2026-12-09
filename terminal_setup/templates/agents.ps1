@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Continue"
+$InstalledRef = "__SETUP_REF__"
 $Usage = "usage: agents <status|update|install|uninstall> [--wsl|--win] [--force]"
 $Cmd = "update"
 $Target = "all"
@@ -7,6 +8,8 @@ foreach ($arg in $args) {
   if ($arg -match '^(status|update|install|uninstall)$') { $Cmd = $arg }
   elseif ($arg -match '^--?(wsl|win)$') { $Target = $Matches[1] }
   elseif ($arg -match '^(--?force|-f)$') { $Force = $true }
+  elseif ($arg -eq '--version') { Write-Output "agents $InstalledRef"; exit 0 }
+  elseif ($arg -in '-h', '--help') { Write-Output $Usage; exit 0 }
   else { Write-Host "agents: unknown argument '$arg'"; Write-Host $Usage; exit 2 }
 }
 
