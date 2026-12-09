@@ -1,0 +1,1 @@
+- **Setup downloads the release tools in parallel.** In WSL and on Linux, setup now downloads up to 8 GitHub release tools at the same time. A fresh install of the 20 release tools took 9.9 s in place of 25.6 s on one measured machine. Each download is still checked against its sha256 digest (term-ia5ed2).
