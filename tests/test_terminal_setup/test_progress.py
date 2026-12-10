@@ -265,3 +265,12 @@ def test_a_buffered_question_goes_to_the_phased_reporter_at_once(tmp_path: Path)
     )
 
     assert progress.BufferedReporter(reporter).confirm("Replace it?") is True
+
+
+def test_a_phase_that_starts_during_a_pause_waits_for_the_pause_to_end() -> None:
+    display = progress.RichDisplay()
+    with mock.patch("rich.live.Live") as live_class:
+        with display.pause():
+            display.start(2, 6, "Windows tools")
+            assert live_class.return_value.start.call_count == 0
+        assert live_class.return_value.start.call_count == 1

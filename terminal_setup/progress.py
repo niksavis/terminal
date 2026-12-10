@@ -200,13 +200,15 @@ class RichDisplay:
         from rich.live import Live  # noqa: PLC0415
 
         self._name = name
-        self._live = Live(
-            self._spinner(f"{name}  ({index}/{total})"),
-            console=self._console,
-            transient=True,
-            refresh_per_second=8,
-        )
-        self._live.start()
+        with self._pause_lock:
+            self._live = Live(
+                self._spinner(f"{name}  ({index}/{total})"),
+                console=self._console,
+                transient=True,
+                refresh_per_second=8,
+            )
+            if self._paused == 0:
+                self._live.start()
 
     def progress(self, text: str) -> None:
         if self._live is not None:
@@ -241,24 +243,25 @@ class RichDisplay:
         self._console.print()
 
     def _stop(self) -> None:
-        if self._live is not None:
-            self._live.stop()
-            self._live = None
+        with self._pause_lock:
+            if self._live is not None:
+                if self._paused == 0:
+                    self._live.stop()
+                self._live = None
 
     @contextmanager
     def pause(self) -> Iterator[None]:
         with self._pause_lock:
-            live = self._live
-            if live is not None and self._paused == 0:
-                live.stop()
+            if self._live is not None and self._paused == 0:
+                self._live.stop()
             self._paused += 1
         try:
             yield
         finally:
             with self._pause_lock:
                 self._paused -= 1
-                if live is not None and self._paused == 0 and self._live is live:
-                    live.start()
+                if self._live is not None and self._paused == 0:
+                    self._live.start()
 
 
 def use_rich(stream: TextIO | None = None) -> bool:

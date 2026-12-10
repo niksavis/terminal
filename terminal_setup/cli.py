@@ -7,7 +7,7 @@ import subprocess  # nosec B404
 import sys
 import time
 from collections.abc import Callable, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
@@ -952,46 +952,54 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
             skip_starship=skip_starship,
         )
         windows_side = _start_windows_tools(runner, native_tools) if windows_host else None
-        if in_wsl or platform_info.os == platform.OperatingSystem.WINDOWS:
-            if in_wsl:
-                runner.reporter.info(
-                    "Running inside WSL; installing tools into the current distro."
+        try:
+            if in_wsl or platform_info.os == platform.OperatingSystem.WINDOWS:
+                if in_wsl:
+                    runner.reporter.info(
+                        "Running inside WSL; installing tools into the current distro."
+                    )
+                prerequisites.attempt(
+                    runner,
+                    "install WSL system packages",
+                    partial(
+                        prerequisites.ensure_wsl_system_packages,
+                        runner,
+                        platform_info,
+                        allow_sudo=not no_sudo,
+                        assume_yes=system_install,
+                        upgrade=update,
+                    ),
                 )
-            prerequisites.attempt(
-                runner,
-                "install WSL system packages",
-                partial(
-                    prerequisites.ensure_wsl_system_packages,
+                prerequisites.ensure_wsl_tools(
                     runner,
                     platform_info,
-                    allow_sudo=not no_sudo,
-                    assume_yes=system_install,
-                    upgrade=update,
-                ),
-            )
-            prerequisites.ensure_wsl_tools(
-                runner,
-                platform_info,
-                no_sudo=effective_no_sudo,
-                update=True,
-                uninstall_system_versions=uninstall_system_versions,
-                keep_system_versions=keep_system_versions,
-            )
-            prerequisites.attempt(
-                runner,
-                "install WSL CLI extras",
-                partial(prerequisites.ensure_wsl_cli_extras, runner, platform_info),
-            )
-        else:
-            prerequisites.ensure_shell_tools(runner, platform_info, no_sudo=effective_no_sudo)
-            prerequisites.ensure_host_cli_extras(runner, platform_info, no_sudo=effective_no_sudo)
+                    no_sudo=effective_no_sudo,
+                    update=True,
+                    uninstall_system_versions=uninstall_system_versions,
+                    keep_system_versions=keep_system_versions,
+                )
+                prerequisites.attempt(
+                    runner,
+                    "install WSL CLI extras",
+                    partial(prerequisites.ensure_wsl_cli_extras, runner, platform_info),
+                )
+            else:
+                prerequisites.ensure_shell_tools(runner, platform_info, no_sudo=effective_no_sudo)
+                prerequisites.ensure_host_cli_extras(
+                    runner, platform_info, no_sudo=effective_no_sudo
+                )
 
-        if windows_host:
-            prerequisites.attempt(
-                runner,
-                "install img-zoom in WSL",
-                partial(configs.install_img_zoom_wsl, runner, platform_info, update=True),
-            )
+            if windows_host:
+                prerequisites.attempt(
+                    runner,
+                    "install img-zoom in WSL",
+                    partial(configs.install_img_zoom_wsl, runner, platform_info, update=True),
+                )
+        except BaseException:
+            if windows_side is not None:
+                _drain_windows_tools(windows_side)
+            raise
+
         if windows_side is not None:
             _finish_windows_tools(runner, windows_side)
         else:
@@ -1280,6 +1288,11 @@ def _start_windows_tools(
     future = pool.submit(work)
     pool.shutdown(wait=False)
     return _WindowsSide(future, buffer, started, ended)
+
+
+def _drain_windows_tools(side: _WindowsSide) -> None:
+    wait([side.future])
+    side.buffer.replay()
 
 
 def _finish_windows_tools(runner: Runner, side: _WindowsSide) -> None:

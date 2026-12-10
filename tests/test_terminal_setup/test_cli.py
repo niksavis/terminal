@@ -893,3 +893,18 @@ def test_a_failure_on_the_windows_side_reaches_the_caller(tmp_path: Path) -> Non
         _run_windows_host_setup(
             tmp_path, unattended=True, wsl_tools=None, windows_tools=windows_tools
         )
+
+
+def test_a_wsl_failure_waits_for_the_windows_side_and_keeps_its_messages(tmp_path: Path) -> None:
+    def wsl_tools(*_args: object, **_kwargs: object) -> None:
+        raise ValueError("wsl broke")
+
+    def windows_tools(runner: Runner, *_args: object, **_kwargs: object) -> None:
+        runner.reporter.info("installed rg 16.0.0 into C:/x/rg.exe")
+
+    with pytest.raises(ValueError, match="wsl broke"):
+        _run_windows_host_setup(
+            tmp_path, unattended=True, wsl_tools=wsl_tools, windows_tools=windows_tools
+        )
+
+    assert "installed rg 16.0.0" in (tmp_path / "log").read_text(encoding="utf-8")
