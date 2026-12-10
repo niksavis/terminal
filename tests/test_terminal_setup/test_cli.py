@@ -4,6 +4,7 @@ import io
 import os
 import subprocess
 import sys
+import threading
 from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
@@ -768,3 +769,127 @@ def test_setup_skips_the_run_checks_when_nothing_changed(
         )
 
     assert checks.called is runs
+
+
+_WINDOWS_HOST_PATCHES = (
+    "terminal_setup.cli.prerequisites.ensure_wsl_system_packages",
+    "terminal_setup.cli.prerequisites.ensure_wsl_cli_extras",
+    "terminal_setup.cli.prerequisites.ensure_wezterm",
+    "terminal_setup.cli.prerequisites.ensure_python",
+    "terminal_setup.cli.prerequisites.ensure_uv_windows",
+    "terminal_setup.cli.agents.ensure_agents",
+    "terminal_setup.cli.agents.report_daemon_lag",
+    "terminal_setup.cli.terminal_command.deploy_terminal_command",
+    "terminal_setup.cli.terminal_command.deploy_trun_command",
+    "terminal_setup.cli.prerequisites.ensure_node",
+    "terminal_setup.cli.configs.deploy_all",
+    "terminal_setup.cli.configs.install_img_zoom_wsl",
+    "terminal_setup.cli.configs.install_img_zoom_native",
+    "terminal_setup.cli.verify_tools_run",
+)
+
+
+def _run_windows_host_setup(
+    tmp_path: Path,
+    *,
+    unattended: bool,
+    wsl_tools: object,
+    windows_tools: object,
+) -> str:
+    stream = io.StringIO()
+    reporter = progress.PhasedReporter(progress.PlainDisplay(stream), tmp_path / "log", 6)
+    runner = Runner(reporter=reporter, unattended=unattended)
+    with ExitStack() as stack:
+        for target in _WINDOWS_HOST_PATCHES:
+            stack.enter_context(mock.patch(target))
+        stack.enter_context(mock.patch("terminal_setup.cli.is_running_in_wsl", return_value=False))
+        stack.enter_context(
+            mock.patch("terminal_setup.cli.agents.installed_agents", return_value=())
+        )
+        stack.enter_context(
+            mock.patch("terminal_setup.cli.prerequisites.herdr_installed", return_value=False)
+        )
+        stack.enter_context(
+            mock.patch("terminal_setup.cli.prerequisites.wezterm_location", return_value=None)
+        )
+        stack.enter_context(
+            mock.patch(
+                "terminal_setup.cli.prerequisites.ensure_wsl_herdr_and_starship",
+                return_value=False,
+            )
+        )
+        stack.enter_context(
+            mock.patch("terminal_setup.cli.prerequisites.ensure_wsl_tools", side_effect=wsl_tools)
+        )
+        stack.enter_context(
+            mock.patch(
+                "terminal_setup.cli.windows_tools.ensure_windows_tools", side_effect=windows_tools
+            )
+        )
+        run_setup(
+            _windows_platform(),
+            runner,
+            skip_vscode=True,
+            skip_starship=True,
+            skip_claude=True,
+            no_nerd_font=False,
+            config_only=False,
+            system_install=False,
+            no_sudo=False,
+            uninstall_system_versions=False,
+            keep_system_versions=False,
+            windows_terminal_cwd=None,
+            wsl_terminal_cwd=None,
+        )
+    reporter.finish()
+    return stream.getvalue()
+
+
+def test_an_unattended_windows_host_runs_both_tool_phases_at_the_same_time(
+    tmp_path: Path,
+) -> None:
+    meet = threading.Barrier(2, timeout=5)
+
+    def wsl_tools(runner: Runner, *_args: object, **_kwargs: object) -> None:
+        meet.wait()
+        runner.reporter.info("installed sd 1.1.0 into /home/u/.local/bin/sd")
+
+    def windows_tools(runner: Runner, *_args: object, **_kwargs: object) -> None:
+        meet.wait()
+        runner.reporter.info("installed rg 16.0.0 into C:/x/rg.exe")
+
+    text = _run_windows_host_setup(
+        tmp_path, unattended=True, wsl_tools=wsl_tools, windows_tools=windows_tools
+    )
+
+    lines = text.splitlines()
+    assert any(line.startswith("[1/6] WSL tools: 1 updated (sd 1.1.0)") for line in lines)
+    assert any(line.startswith("[2/6] Windows tools: 1 updated (rg 16.0.0)") for line in lines)
+
+
+def test_an_attended_windows_host_runs_the_tool_phases_one_after_another(
+    tmp_path: Path,
+) -> None:
+    order: list[str] = []
+
+    def wsl_tools(*_args: object, **_kwargs: object) -> None:
+        order.append("wsl")
+
+    def windows_tools(*_args: object, **_kwargs: object) -> None:
+        order.append("windows")
+
+    _run_windows_host_setup(
+        tmp_path, unattended=False, wsl_tools=wsl_tools, windows_tools=windows_tools
+    )
+
+    assert order == ["wsl", "windows"]
+
+
+def test_a_failure_on_the_windows_side_reaches_the_caller(tmp_path: Path) -> None:
+    def windows_tools(*_args: object, **_kwargs: object) -> None:
+        raise ValueError("unexpected")
+
+    with pytest.raises(ValueError, match="unexpected"):
+        _run_windows_host_setup(
+            tmp_path, unattended=True, wsl_tools=None, windows_tools=windows_tools
+        )

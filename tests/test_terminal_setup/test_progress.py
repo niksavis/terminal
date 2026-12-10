@@ -237,3 +237,31 @@ def test_nested_pauses_stop_and_restart_the_live_display_once() -> None:
         assert live.start.call_count == 0
 
     assert live.start.call_count == 1
+
+
+def test_buffered_messages_land_in_the_phase_that_replays_them(tmp_path: Path) -> None:
+    reporter, stream, clock = _plain(tmp_path)
+    buffer = progress.BufferedReporter(reporter)
+    reporter.phase("WSL tools", "WSL")
+    buffer.info("installed rg 16.0.0 into C:/x/rg.exe")
+    buffer.command(["rg", "--version"], "check rg")
+    buffer.output("ripgrep 16.0.0")
+    reporter.info("installed sd 1.1.0 into /home/u/.local/bin/sd")
+    clock.now = 10
+    reporter.phase("Windows tools", "Windows", earlier=25)
+    buffer.replay()
+    clock.now = 12
+    reporter.finish()
+
+    lines = stream.getvalue().splitlines()
+    assert "[1/2] WSL tools: 1 updated (sd 1.1.0) (10 s)" in lines
+    assert "[2/2] Windows tools: 1 updated (rg 16.0.0) (27 s)" in lines
+    assert "ripgrep 16.0.0" in (tmp_path / "setup.log").read_text(encoding="utf-8")
+
+
+def test_a_buffered_question_goes_to_the_phased_reporter_at_once(tmp_path: Path) -> None:
+    reporter = progress.PhasedReporter(
+        progress.PlainDisplay(io.StringIO()), tmp_path / "setup.log", 1, ask=lambda _q: "y"
+    )
+
+    assert progress.BufferedReporter(reporter).confirm("Replace it?") is True

@@ -5,7 +5,10 @@ import os
 import shlex
 import subprocess  # nosec B404
 import sys
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -941,6 +944,14 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
             "WSL" if windows_host else host_side,
             "Installing tools",
         )
+        native_tools = partial(
+            _native_tools,
+            platform_info=platform_info,
+            no_sudo=effective_no_sudo,
+            winget_versions=winget_versions,
+            skip_starship=skip_starship,
+        )
+        windows_side = _start_windows_tools(runner, native_tools) if windows_host else None
         if in_wsl or platform_info.os == platform.OperatingSystem.WINDOWS:
             if in_wsl:
                 runner.reporter.info(
@@ -981,39 +992,12 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
                 "install img-zoom in WSL",
                 partial(configs.install_img_zoom_wsl, runner, platform_info, update=True),
             )
-        if windows_host:
-            _phase(runner, "Windows tools", "Windows")
-        prerequisites.attempt(
-            runner,
-            "install img-zoom",
-            partial(configs.install_img_zoom_native, runner, platform_info, update=True),
-        )
-
-        prerequisites.attempt(
-            runner,
-            "install WezTerm",
-            partial(
-                prerequisites.ensure_wezterm,
-                runner,
-                platform_info,
-                no_sudo=effective_no_sudo,
-                update=True,
-            ),
-        )
-
-        if platform_info.os == platform.OperatingSystem.WINDOWS and not in_wsl:
-            windows_tools.ensure_windows_tools(
-                runner,
-                platform_info,
-                update=True,
-                policy=winget_versions,
-                include_starship=not skip_starship,
-            )
-            prerequisites.attempt(
-                runner,
-                "check uv on Windows",
-                partial(prerequisites.ensure_uv_windows, runner, platform_info),
-            )
+        if windows_side is not None:
+            _finish_windows_tools(runner, windows_side)
+        else:
+            if windows_host:
+                _phase(runner, "Windows tools", "Windows")
+            native_tools(runner)
 
         prerequisites.attempt(
             runner,
@@ -1214,11 +1198,97 @@ def setup_phases(
     return ["Prerequisites", *tools, "Agents and commands", "Configuration", *checks]
 
 
-def _phase(runner: Runner, name: str, side: str, console_text: str | None = None) -> None:
+def _phase(
+    runner: Runner,
+    name: str,
+    side: str,
+    console_text: str | None = None,
+    *,
+    earlier: float = 0.0,
+) -> None:
     if isinstance(runner.reporter, progress.PhasedReporter):
-        runner.reporter.phase(name, side)
+        runner.reporter.phase(name, side, earlier=earlier)
     elif console_text:
         runner.reporter.step(console_text)
+
+
+def _native_tools(
+    runner: Runner,
+    *,
+    platform_info: platform.PlatformInfo,
+    no_sudo: bool,
+    winget_versions: str | None,
+    skip_starship: bool,
+) -> None:
+    prerequisites.attempt(
+        runner,
+        "install img-zoom",
+        partial(configs.install_img_zoom_native, runner, platform_info, update=True),
+    )
+    prerequisites.attempt(
+        runner,
+        "install WezTerm",
+        partial(
+            prerequisites.ensure_wezterm,
+            runner,
+            platform_info,
+            no_sudo=no_sudo,
+            update=True,
+        ),
+    )
+    if platform_info.os == platform.OperatingSystem.WINDOWS and not is_running_in_wsl():
+        windows_tools.ensure_windows_tools(
+            runner,
+            platform_info,
+            update=True,
+            policy=winget_versions,
+            include_starship=not skip_starship,
+        )
+        prerequisites.attempt(
+            runner,
+            "check uv on Windows",
+            partial(prerequisites.ensure_uv_windows, runner, platform_info),
+        )
+
+
+@dataclass
+class _WindowsSide:
+    future: Future[None]
+    buffer: progress.BufferedReporter
+    started: float
+    ended: list[float]
+
+
+def _start_windows_tools(
+    runner: Runner, native_tools: Callable[[Runner], None]
+) -> _WindowsSide | None:
+    reporter = runner.reporter
+    if not runner.unattended or not isinstance(reporter, progress.PhasedReporter):
+        return None
+    buffer = progress.BufferedReporter(reporter)
+    side_runner = replace(runner, reporter=buffer)
+    ended: list[float] = []
+
+    def work() -> None:
+        try:
+            native_tools(side_runner)
+        finally:
+            ended.append(time.monotonic())
+
+    pool = ThreadPoolExecutor(max_workers=1)
+    started = time.monotonic()
+    future = pool.submit(work)
+    pool.shutdown(wait=False)
+    return _WindowsSide(future, buffer, started, ended)
+
+
+def _finish_windows_tools(runner: Runner, side: _WindowsSide) -> None:
+    head_start = (side.ended[0] if side.ended else time.monotonic()) - side.started
+    _phase(runner, "Windows tools", "Windows", earlier=head_start)
+    try:
+        side.future.result()
+    finally:
+        side.buffer.replay()
 
 
 def _start_phases(args: argparse.Namespace, runner: Runner, info: platform.PlatformInfo) -> None:

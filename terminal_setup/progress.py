@@ -305,9 +305,9 @@ class PhasedReporter:
             self._log.write(f"{datetime.now():%H:%M:%S} {level:<7} {message}\n")
             self._log.flush()
 
-    def phase(self, name: str, side: str) -> None:
+    def phase(self, name: str, side: str, *, earlier: float = 0.0) -> None:
         self._close_phase()
-        self._current = Phase(name, side, self._clock())
+        self._current = Phase(name, side, self._clock() - earlier)
         self._phases.append(self._current)
         self._write("phase", name)
         self._display.start(len(self._phases), self._total, name)
@@ -430,12 +430,59 @@ class PhasedReporter:
         self._log.close()
 
 
+class BufferedReporter:
+    def __init__(self, target: PhasedReporter) -> None:
+        self._target = target
+        self._calls: list[tuple[str, tuple[object, ...]]] = []
+        self._lock = threading.Lock()
+
+    def _keep(self, name: str, *args: object) -> None:
+        with self._lock:
+            self._calls.append((name, args))
+
+    def info(self, message: str) -> None:
+        self._keep("info", message)
+
+    def success(self, message: str) -> None:
+        self._keep("success", message)
+
+    def warn(self, message: str) -> None:
+        self._keep("warn", message)
+
+    def error(self, message: str) -> None:
+        self._keep("error", message)
+
+    def step(self, message: str) -> None:
+        self._keep("step", message)
+
+    def command(self, command: list[str], label: str | None = None) -> None:
+        self._keep("command", list(command), label)
+
+    def output(self, text: str) -> None:
+        self._keep("output", text)
+
+    def prompt(self, message: str) -> None:
+        self._target.prompt(message)
+
+    def confirm(self, message: str) -> bool:
+        return self._target.confirm(message)
+
+    def paused(self) -> AbstractContextManager[None]:
+        return self._target.paused()
+
+    def replay(self) -> None:
+        with self._lock:
+            calls, self._calls = self._calls, []
+        for name, args in calls:
+            getattr(self._target, name)(*args)
+
+
 def paused(reporter: object) -> AbstractContextManager[None]:
-    if isinstance(reporter, PhasedReporter):
+    if isinstance(reporter, PhasedReporter | BufferedReporter):
         return reporter.paused()
     return nullcontext()
 
 
 def log_output(reporter: object, text: str) -> None:
-    if isinstance(reporter, PhasedReporter) and text:
+    if isinstance(reporter, PhasedReporter | BufferedReporter) and text:
         reporter.output(text)
