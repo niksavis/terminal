@@ -1,1 +1,0 @@
-- **Setup installs `hyperfine`.** `hyperfine` times a command over many runs and compares commands. Setup installs it from its GitHub release into `~/.local/bin` in WSL and into `%LOCALAPPDATA%\Programs\terminal-tools\bin` on Windows, with the package manager on a Linux host and with Homebrew on macOS. `terminal status` lists it with its version (term-9dlefi).

@@ -1,1 +1,0 @@
-- **Setup installs `duckdb`.** `duckdb` runs SQL over JSON, CSV and Parquet files. Setup installs it from its GitHub release into `~/.local/bin` on Linux and in WSL, into `%LOCALAPPDATA%\Programs\terminal-tools\bin` on Windows, and with Homebrew on macOS. `terminal status` lists it with its version (term-dpub2h).

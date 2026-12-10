@@ -2,6 +2,36 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.29.0 - 2026-12-10
+
+Delta: v0.28.0..v0.29.0
+
+### Highlights
+
+- **Setup installs `hyperfine`.** `hyperfine` times a command over many runs and compares commands. Setup installs it from its GitHub release into `~/.local/bin` in WSL and into `%LOCALAPPDATA%\Programs\terminal-tools\bin` on Windows, with the package manager on a Linux host and with Homebrew on macOS. `terminal status` lists it with its version (term-9dlefi).
+- **Setup installs `duckdb`.** `duckdb` runs SQL over JSON, CSV and Parquet files. Setup installs it from its GitHub release into `~/.local/bin` on Linux and in WSL, into `%LOCALAPPDATA%\Programs\terminal-tools\bin` on Windows, and with Homebrew on macOS. `terminal status` lists it with its version (term-dpub2h).
+- **Setup installs `gh`.** `gh` is the GitHub CLI. Setup installs it from its GitHub release into `~/.local/bin` on Linux and in WSL, into `%LOCALAPPDATA%\Programs\terminal-tools\bin` on Windows, and with Homebrew on macOS. Each download is checked against the sha256 digest that GitHub records. Setup keeps a machine-wide `gh`, for example one in `C:\Program Files`. `terminal status` lists it with its version (term-qugkov).
+- **Setup runs faster.** In WSL, on Linux and on Windows, setup downloads up to 8 GitHub release tools at the same time. A fresh install of the 20 release tools took 9.9 s in place of 25.6 s on one measured machine. Each download is still checked against its sha256 digest. In an unattended run on a Windows host, setup updates the coding agents in WSL and on Windows at the same time. The end-to-end install test on Windows with WSL went from 356 s to 256 s and 293 s (term-ia5ed2).
+- **For contributors: the repository uses basicly v0.69.0.** The basicly gates in CI and the local hooks run the v0.69.0 wheel (term-91zs10).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-tqp5gm) (14a1b7a)
+- ci(e2e): drop the redundant git curl wget install in the wsl job (term-ia5ed2) (2ba8491)
+- perf(setup): update the agents on both sides at the same time (term-ia5ed2) (839ba9a)
+- chore(basicly): install the released kit (term-91zs10) (802cdb8)
+- perf(setup): download the windows release tools in parallel (term-ia5ed2) (4c03727)
+- perf(setup): download the release tools in parallel (term-ia5ed2) (3c97ed3)
+- ci(e2e): check that gh runs after setup (term-qugkov) (8067dcc)
+- feat(setup): install gh on every side (term-qugkov) (4e1cd30)
+- chore(basicly): install the released kit (term-8occ2f) (f1dedd7)
+- test(status): use the measured duckdb version text (term-dpub2h) (8fdaa83)
+- ci(e2e): check that duckdb runs (term-dpub2h) (a7a9a83)
+- feat(setup): install duckdb on every side (term-dpub2h) (ee6fb65)
+- ci(e2e): check that hyperfine runs (term-9dlefi) (d7d71ea)
+- feat(setup): install hyperfine on every side (term-9dlefi) (459bcf7)
+- test(trun): prove a background run outlives a killed caller group (term-83iudt) (72e30bd)
+
 ## v0.28.0 - 2026-12-09
 
 Delta: v0.27.2..v0.28.0
