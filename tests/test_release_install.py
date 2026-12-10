@@ -455,7 +455,7 @@ def test_a_batch_stopped_by_ctrl_c_starts_no_queued_download(
     monkeypatch.setattr(release_install, "latest_tag", lambda _repo: "v1.2.0")
     monkeypatch.setattr(release_install, "unreachable_reason", lambda *_probe: "")
     monkeypatch.setattr(release_install, "run", download)
-    jobs = [
+    jobs: list[object] = [
         {"repo": f"owner/tool{index}", "binary": f"tool{index}", "patterns": ["x"]}
         for index in range(3)
     ]
