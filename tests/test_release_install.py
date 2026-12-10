@@ -4,6 +4,7 @@ import ast
 import hashlib
 import io
 import json
+import signal
 import sys
 import tarfile
 import threading
@@ -432,6 +433,37 @@ def test_batch_downloads_the_tools_at_the_same_time(
         "ok\ttool1\tinstalled tool1",
         "ok\ttool2\tinstalled tool2",
     ]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="sends SIGINT to the main thread")
+def test_a_batch_stopped_by_ctrl_c_starts_no_queued_download(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started: list[str] = []
+    main_thread = threading.main_thread().ident
+    assert main_thread is not None
+
+    def download(_repo: str, binary: str, *_args: object, **_kwargs: object) -> str:
+        started.append(binary)
+        if binary == "tool0":
+            time.sleep(0.2)
+            signal.pthread_kill(main_thread, signal.SIGINT)
+            time.sleep(0.5)
+        return f"installed {binary}"
+
+    monkeypatch.setattr(release_install, "BATCH_WORKERS", 1)
+    monkeypatch.setattr(release_install, "latest_tag", lambda _repo: "v1.2.0")
+    monkeypatch.setattr(release_install, "unreachable_reason", lambda *_probe: "")
+    monkeypatch.setattr(release_install, "run", download)
+    jobs = [
+        {"repo": f"owner/tool{index}", "binary": f"tool{index}", "patterns": ["x"]}
+        for index in range(3)
+    ]
+
+    with pytest.raises(KeyboardInterrupt):
+        release_install.run_batch(jobs)
+
+    assert started == ["tool0"]
 
 
 def test_an_unreachable_github_skips_every_tool_with_one_message_and_no_retry(

@@ -354,14 +354,18 @@ def ensure_windows_tools(
         )
         with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
             downloads = {t: pool.submit(_download, platform, t, update=update) for t in missing}
-            for tool in tools:
-                download = downloads.get(tool)
-                action = (
-                    partial(ensure_tool, runner, platform, tool, update=update, policy=policy)
-                    if download is None
-                    else partial(_report_download, runner, platform, tool, download)
-                )
-                attempt(runner, f"install {tool.command} on Windows", action)
+            try:
+                for tool in tools:
+                    download = downloads.get(tool)
+                    action = (
+                        partial(ensure_tool, runner, platform, tool, update=update, policy=policy)
+                        if download is None
+                        else partial(_report_download, runner, platform, tool, download)
+                    )
+                    attempt(runner, f"install {tool.command} on Windows", action)
+            except BaseException:
+                pool.shutdown(cancel_futures=True)
+                raise
     if runner.dry_run or any(target.glob("*.exe")):
         _add_to_user_path(runner, target)
     attempt(

@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import zipfile
 from email.message import Message
 from pathlib import Path, PureWindowsPath
@@ -595,6 +596,31 @@ def test_windows_batch_downloads_missing_tools_at_the_same_time(
     assert runner.failures == []
     infos = [text for kind, text in runner.reporter.messages if text.startswith("installed ")]
     assert infos == [f"installed {tool.command} 1.0.0" for tool in WINDOWS_TOOLS]
+
+
+def test_windows_batch_stopped_by_ctrl_c_starts_no_queued_download(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started: list[str] = []
+
+    def download(_platform: PlatformInfo, tool: windows_tools.WindowsTool, **_k: object) -> str:
+        started.append(tool.command)
+        time.sleep(0.3)
+        return f"installed {tool.command} 1.0.0"
+
+    def interrupted(*_args: object) -> None:
+        raise KeyboardInterrupt
+
+    runner = _batch_setup(monkeypatch, {}, download)
+    monkeypatch.setattr(windows_tools, "DOWNLOAD_WORKERS", 1)
+    monkeypatch.setattr(windows_tools, "attempt", interrupted)
+
+    with pytest.raises(KeyboardInterrupt):
+        ensure_windows_tools(
+            cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+        )
+
+    assert len(started) <= 1
 
 
 def test_windows_batch_reports_a_failed_download_and_goes_on(

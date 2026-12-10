@@ -1,0 +1,1 @@
+- Setup on Windows no longer starts the queued release downloads after an error or Ctrl-C.
