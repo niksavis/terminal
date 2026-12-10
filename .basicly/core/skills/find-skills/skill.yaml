@@ -21,7 +21,7 @@ instructions: |
   - The user asks "is there a skill for X" or "find a skill for X".
   - The user asks which skill could support a named task.
   - The user asks to find a skill for a domain, such as design, testing or deployment.
-  - Before the `skill-creator` skill drafts a new skill.
+  - Before you draft a new skill.
 
   ## Rules
 
@@ -33,8 +33,7 @@ instructions: |
   - **Convert a kept skill to a source.** In a basicly repository, a hand-installed
     `SKILL.md` is not a catalog source, and the next `basicly skills-build` does not know
     it. Rewrite a skill that the project keeps as a `skill.yaml` source with
-    `basicly catalog new skill <slug>`; the `catalog-authoring` skill gives the format and
-    the `skill-creator` skill tests it.
+    `basicly catalog new skill <slug>`.
 
   ## Step 1: Understand the need
 
@@ -97,7 +96,7 @@ instructions: |
 
   1. Say that no existing skill matched.
   2. If the user also requested implementation, continue that authorized task with available tools.
-  3. When the user does the task often, offer to create a skill with `skill-creator`.
+  3. When the user does the task often, offer to create a skill for it.
 
   ```text
   I searched for skills related to "xyz" and found no match.

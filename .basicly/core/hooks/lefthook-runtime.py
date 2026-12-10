@@ -12,6 +12,12 @@ import traceback
 from pathlib import Path
 from typing import Any
 
+KEEP_GOING = ("pre-commit", "commit-msg")
+REFUSED = (
+    "commit refused by {count} checks: {names}. Each check above names its fault and repair; "
+    "repair all of them, stage the repairs with git add PATH, then run the same git commit again"
+)
+
 
 class MissingRuntimeError(ValueError):
     pass
@@ -111,7 +117,7 @@ def dispatch() -> int:
     outputs: list[bytes] = []
     errors: list[bytes] = []
     code = 0
-    failed = ""
+    names: list[str] = []
     for spec in specs:
         if agent and (guard_runs(spec) or not matches(spec, payload)):
             continue
@@ -134,10 +140,13 @@ def dispatch() -> int:
             outputs.append(proc.stdout)
             errors.append(proc.stderr)
         if proc.returncode:
-            code = proc.returncode
-            failed = spec.get("id", "")
-            break
-    record_result(code, outputs, errors, agent, failed)
+            code = code or proc.returncode
+            names.append(spec.get("id", ""))
+            if agent or spec["stage"] not in KEEP_GOING:
+                break
+    if len(names) > 1:
+        print(REFUSED.format(count=len(names), names=", ".join(names)), file=sys.stderr)
+    record_result(code, outputs, errors, agent, ", ".join(names))
     return code
 
 

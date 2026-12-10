@@ -6,7 +6,7 @@
     "python_imports_ignored": true
   },
   "passed": true,
-  "target_sha256": "ed9c185c086a9aebe38193c251f2baddc0f9634b4383c8a49fc6138c44996621",
+  "target_sha256": "1130d948fd96043801ef43429326b1b50cbfe9d1d611920a96f5137369f967e1",
   "files": [
     {
       "file": ".basicly/core/skills/find-skills/evals.yaml",
@@ -27,7 +27,7 @@
     {
       "file": ".basicly/core/skills/find-skills/skill.yaml",
       "longest_run": 9,
-      "share": 0.0045,
+      "share": 0.0047,
       "runs": [],
       "over": false,
       "run_words": [

@@ -79,7 +79,7 @@ Emit a backlog that someone can work from top to bottom:
 - **Order by dependency, not by severity.** When B needs A, A comes first
   and says so. Severity decides what is in. Dependency decides what is
   next.
-- **Shape each item for the plan gate** with the `decompose-plan` skill:
+- **Shape each item for the plan gate**:
   acceptance criteria, scope globs, dependencies and a demonstration command.
   Do not request a permission level or mandatory budget. Honor an explicit user spending limit.
 - **Give each finding the measurement that found it**, with the command,

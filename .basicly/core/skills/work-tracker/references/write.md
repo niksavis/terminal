@@ -63,8 +63,7 @@ close --resolution cancelled with a reason instead of delete.
 - Direct owner work: close only after the whole task is satisfied, before its resolving commit. Stage
   the ledger with the code in that commit. Do not make a separate close commit.
 - Work in the loop: do not touch the ledger. The engine commits tracker state at
-  provisioning, landing and ship. See the `harness-loop` skill.
-- Put the id in parentheses after the Conventional Commits description:
+  provisioning, landing and ship.- Put the id in parentheses after the Conventional Commits description:
   `feat(cli): add fragment loader (<prefix>-<id>)`. The `conventional-commits` skill writes
   the message.
 

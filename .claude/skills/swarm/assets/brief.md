@@ -29,5 +29,5 @@ End your reply with exactly one json block:
 
 Changes per skill:
 
-- **hill-climb**: the rubric holds one line per property saying what a 10 means. Add `"grades": {"PROPERTY": 0-10}` with every property.
+- **a climb**: the rubric holds one line per property saying what a 10 means. Add `"grades": {"PROPERTY": 0-10}` with every property.
 - **council**: the lens is the stance. Replace the rule "Edit no file; write only your reply." with "Write your whole reply, ending with the json block, to DIR/STANCE.md, and edit no other file; the tally reads only that name.", with DIR and STANCE filled. Drop `verdict`. Add `"vote": "LABEL", "reason": "...", "strongest_counter": "..."`, where LABEL is copied exactly from the question. Keep `findings` as the empty list `[]`: the tally refuses a vote whose `findings` holds a sentence or a severity other than `important`, `nit` or `pre-existing`.

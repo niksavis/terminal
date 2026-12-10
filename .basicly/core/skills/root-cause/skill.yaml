@@ -36,7 +36,7 @@ claude:
 instructions: |
   # Root Cause
 
-  Find the demonstrated cause of the observed failure and the control that would have refused it. The root cause is the first place the system did something it should not do, or failed to handle a state it should handle. It is often not the place where the failure surfaced. This skill diagnoses; `repair-in-place` or the owner fixes.
+  Find the demonstrated cause of the observed failure and the control that would have refused it. The root cause is the first place the system did something it should not do, or failed to handle a state it should handle. It is often not the place where the failure surfaced. This skill diagnoses; the owner fixes.
 
   ## Rules
 
@@ -86,6 +86,6 @@ instructions: |
 
   When the deciding fact took a deep dig, also recommend the cheap signal that is always on and would have shown it at first look: a log line, a status field or an error message that names the state.
 
-  Hand the fix to `repair-in-place`, or to the owner, with the Control row and the [fix contract](references/fix-contract.md). Record other improvements as separate recommendations.
+  Hand the fix to the owner, with the Control row and the [fix contract](references/fix-contract.md). Record other improvements as separate recommendations.
 
   For a worked chain from signal to control, read [example](references/example.md).
