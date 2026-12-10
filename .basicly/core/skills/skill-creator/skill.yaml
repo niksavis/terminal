@@ -4,6 +4,7 @@ token_cost:
   listing: 65
 name: skill-creator
 invocation: model
+opt_in: true
 upstream:
   - source: pstack
     parts:

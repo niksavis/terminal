@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../../schemas/agent.schema.json
 schema_version: 1
 name: validator
+opt_in: true
 purpose: Runs a verified change the way a consumer would, in the operational environment, against the requirement that asked for it.
 triggers: Invoked by the engine at VALIDATE, once `verification-evidence` is green.
 returns: Returns a `validation-transcript` that records what was run as a consumer, what it printed, and whether the original requirement is met.

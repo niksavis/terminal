@@ -70,6 +70,10 @@
       "items": {"enum": ["orchestration"]},
       "description": "Features a workspace must enable in basicly.toml before this agent is projected; absent means always projected."
     },
+    "opt_in": {
+      "type": "boolean",
+      "description": "true: the agent ships in the catalog but is projected only when basicly.toml lists its name in [catalog] agents."
+    },
     "codex_role": {
       "type": "boolean",
       "description": "Also project the agent as a Codex role file under .agents/roles, passed to Codex as developer instructions at session start."

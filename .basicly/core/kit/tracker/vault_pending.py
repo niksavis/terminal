@@ -68,7 +68,7 @@ def projection(published: Any, pending: Any, want: Any) -> tuple:
         *(line for line in pending if line.get("kind") == vault_view.LEDGER_KIND),
     ]
     held = {
-        record: (*state.holder, state.name)
+        record: (*state.holder, state.name, state.since)
         for record, state in vault_view.vault_fold.fold(combined).records.items()
         if state.holder is not None
     }

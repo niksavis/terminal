@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../../schemas/agent.schema.json
 schema_version: 1
 name: implementer
+opt_in: true
 purpose: Builds one planned child to green, and in repair mode fixes the named defect in the same worktree without a new plan.
 triggers: Invoked by the engine at BUILD when the plan gate is green and downstream work in progress is below the limit, and again at REPAIR when verify or validate failed.
 returns: Returns a `change-summary` that names what changed, what was run, and what was left undone, with the work committed on the unit's own branch.

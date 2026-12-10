@@ -4,6 +4,7 @@ token_cost:
   listing: 64
 name: hill-climb
 invocation: model
+opt_in: true
 upstream:
   - source: pstack
     parts:

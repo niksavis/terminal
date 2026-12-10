@@ -4,6 +4,7 @@ token_cost:
   listing: 54
 name: catalog-authoring
 invocation: model
+opt_in: true
 description: "Authors catalog sources in YAML (fragments, output styles, skill.yaml) and projects them. Use before editing a generated file such as SKILL.md, CLAUDE.md or AGENTS.md, or when adding a fragment or output style."
 instructions: |
   # Catalog Authoring

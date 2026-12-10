@@ -387,45 +387,7 @@ def claim(
     return _answered(vault_claim.claim(ask), "claim")
 
 
-def _fetched(clone: Any, clock: Clock) -> bool:
-    try:
-        shown = vault_clone.fetch(clone, clock=clock, timeout=vault_claim.PROBE)
-    except _UNREACHED:
-        return False
-    return bool(shown.get("fetched"))
-
-
-def release(target: Target, record: str, *, take: bool) -> dict[str, object]:
-
-    clone = target.clone
-    if not target.session:
-        fix = vault_claim.name_session("unassign", record)
-        return {"exit": vault_claim.FIX, "fix": fix}
-    if not _fetched(clone, target.clock):
-        return {
-            "exit": vault_claim.UNREACHABLE,
-            "record": record,
-            "check": f"git fetch {clone.url} refs/heads/main",
-        }
-    mine = (vault_queue.writer_of(target.state), target.session)
-    held = vault_claim.holder(clone, record)
-    if held is None:
-        return {"exit": vault_claim.FIX, "record": record, "fix": f"{record} has no holder"}
-    if held != mine and not take:
-        return {
-            "exit": vault_claim.LOST,
-            "record": record,
-            "holder": {"writer": held[0], "session": held[1]},
-            "next": f"unassign {record} --take",
-        }
-    kinds = (vault_claim.vault_fold.TAKE,) if held != mine else ()
-    drafts = [
-        {"kind": kind, "record": record} for kind in (*kinds, vault_claim.vault_fold.UNASSIGN)
-    ]
-    queued = vault_queue.write(clone, drafts, state=target.state, origin=target.origin())
-    shared = vault_hooks.due_share(clone, target.state, target.clock, now=target.immediate)
-    made = queued["events"]
-    return {"exit": vault_claim.LANDED, "record": record, "unassign": made[-1], "shared": shared}
+release = _load("vault_release.py", "basicly_tracker_kit_vault_release").release
 
 
 def unassign(

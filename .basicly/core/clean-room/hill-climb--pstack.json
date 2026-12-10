@@ -6,7 +6,7 @@
     "python_imports_ignored": true
   },
   "passed": true,
-  "target_sha256": "0c190c04d9ed983ceed1bb8d1b10346303b6e7ab141a745c362e161bae8a074c",
+  "target_sha256": "24e3dc4a2505e46951634140a696ac7f60fc447159fbab5f6d37cb6568b826dc",
   "files": [
     {
       "file": ".basicly/core/skills/hill-climb/assets/properties.md",

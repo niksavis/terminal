@@ -4,6 +4,7 @@ token_cost:
   listing: 89
 name: maintain-verification-skill
 invocation: model
+opt_in: true
 upstream:
   - source: pstack
     whole: maintain-verification-skill

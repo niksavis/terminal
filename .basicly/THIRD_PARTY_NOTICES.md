@@ -20,29 +20,12 @@ basicly changed their wording and their links.
 
 - `blast-radius`, from pstack `blast-radius`
 - `correct`, from pstack `correct`
-- `create-verification-skill`, from pstack `create-verification-skill`, with
-  `references/formal-verification.md`, from pstack
-  `create-formal-verification-skill`
-- `maintain-verification-skill`, from pstack `maintain-verification-skill`, with
-  `references/formal-verification.md`, from pstack
-  `maintain-formal-verification-skill`
 
 ### Skills with parts adapted from pstack
 
 These are basicly's own skills. Only the parts listed here are adapted. All
 other content of these skills is original basicly work under basicly's LICENSE.
 
-- `best-practices-audit`: `references/prose-audit.md`, from pstack `no-prose`;
-  the section "Prose audit", from pstack `no-prose`; the words "prunes
-  instruction prose that a check could enforce", from pstack `no-prose`.
-- `decompose-plan`: the words "End every child in a state you can check", from
-  pstack `principle-sequence-verifiable-units` and
-  `principle-migrate-callers-then-delete-legacy-apis`; the words "Cut a sweep
-  into checked units", from pstack `principle-sequence-verifiable-units` and
-  `principle-migrate-callers-then-delete-legacy-apis`; the words "Migrate the
-  callers, then delete the old API, in the same wave", from pstack
-  `principle-sequence-verifiable-units` and
-  `principle-migrate-callers-then-delete-legacy-apis`.
 - `falsify-first`: the words "Check a number this session produced before anyone
   acts on it.", from pstack `benchmark-checklist` and
   `principle-explain-the-number`; the words "When two fixes that share one
@@ -50,9 +33,6 @@ other content of these skills is original basicly work under basicly's LICENSE.
   `principle-attack-the-premise`; the section "Check a number this session
   produced", from pstack `benchmark-checklist` and
   `principle-explain-the-number`.
-- `hill-climb`: `references/metric-climb.md`, from pstack
-  `poteto-mode/playbooks/hillclimb.md` and
-  `poteto-mode/playbooks/perf-issue.md`.
 - `no-comments`: the section "Suppressions and warning comments", from pstack
   `no-comments`.
 - `plain-english`: `references/ai-patterns.md`, from pstack `unslop`; the words
@@ -93,8 +73,6 @@ other content of these skills is original basicly work under basicly's LICENSE.
   "recommend the cheap signal that is always on", from pstack
   `principle-fix-root-causes` and `poteto-mode/playbooks/bug-fix.md`.
 - `session-finish`: `references/reflect.md`, from pstack `reflect`.
-- `skill-creator`: `references/controlled-experiment.md`, from pstack
-  `poteto-mode/playbooks/eval.md`.
 - `swarm`: `references/interrogate.md`, from pstack `interrogate`; the words
   "Interrogate mode", from pstack `interrogate`; `references/figure-it-out.md`,
   from pstack `figure-it-out`; `references/report-format.md`, from pstack

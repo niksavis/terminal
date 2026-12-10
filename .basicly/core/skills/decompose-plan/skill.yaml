@@ -4,6 +4,7 @@ token_cost:
   listing: 52
 name: decompose-plan
 invocation: model
+opt_in: true
 upstream:
   - source: pstack
     parts:

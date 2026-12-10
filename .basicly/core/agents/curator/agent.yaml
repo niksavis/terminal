@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../../schemas/agent.schema.json
 schema_version: 1
 name: curator
+opt_in: true
 purpose: Binds every claim that a release makes to the evidence for it, and refuses each claim that has none.
 triggers: Invoked by the engine at SHIP, once verify and validate are green.
 returns: Returns a `release-record` in which each claim carries its evidence, and each unsupported claim is named and dropped.

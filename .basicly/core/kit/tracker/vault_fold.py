@@ -18,6 +18,7 @@ class Record:
     record: str
     holder: tuple | None = None
     name: str = ""
+    since: float | None = None
     status: str = "open"
     void: list = field(default_factory=list)
     upgrade_needed: str = ""
@@ -50,6 +51,11 @@ def holder_name_of(event: Mapping[str, object]) -> str:
     return _name(event)
 
 
+def _at(event: Mapping[str, object]) -> float | None:
+    at = event.get("at")
+    return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None
+
+
 def _void(state: Record, event: Mapping[str, object], why: str) -> None:
     state.void.append({"id": event.get("id"), "kind": event.get("kind"), "why": why})
 
@@ -61,6 +67,7 @@ def _claim(state: Record, event: Mapping[str, object]) -> None:
         return
     state.holder = wanted
     state.name = _name(event)
+    state.since = _at(event)
     state.status = "in_progress"
 
 
@@ -72,6 +79,7 @@ def _unassign(state: Record, event: Mapping[str, object]) -> None:
     target = payload.get("to") if isinstance(payload, Mapping) else None
     state.holder = tuple(target) if isinstance(target, (list, tuple)) and len(target) == 2 else None
     state.name = ""
+    state.since = _at(event) if state.holder is not None else None
 
 
 def _status(fold: Fold, state: Record, event: Mapping[str, object]) -> None:
@@ -107,6 +115,7 @@ def fold(events: Iterable[Mapping[str, object]]) -> Fold:
         elif kind == TAKE:
             state.holder = _holder(event)
             state.name = _name(event)
+            state.since = _at(event)
         elif kind == UNASSIGN:
             _unassign(state, event)
         elif kind == STATUS:

@@ -175,7 +175,7 @@ def digest(found: Sequence[Any], records: Collection[str]) -> str:
 def view_events(valid: Sequence[Mapping[str, object]], want: Any) -> list:
 
     held = {
-        name: (*state.holder, state.name)
+        name: (*state.holder, state.name, state.since)
         for name, state in vault_view.vault_fold.fold(valid).records.items()
         if state.holder is not None
     }

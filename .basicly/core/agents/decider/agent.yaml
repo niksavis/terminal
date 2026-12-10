@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../../schemas/agent.schema.json
 schema_version: 1
 name: decider
+opt_in: true
 purpose: Assigns an integrity level and a loop depth to a classified unit, and disposes the escalations that the engine routes to it.
 triggers: Invoked by the engine at CLASSIFY for L2 and above, and when an escalation reaches the decision queue.
 returns: Returns a `classification` with the level, the depth and the rule that produced them, or a disposition for the escalated question.

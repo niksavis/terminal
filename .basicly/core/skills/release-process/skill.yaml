@@ -4,6 +4,7 @@ token_cost:
   listing: 38
 name: release-process
 invocation: model
+opt_in: true
 description: "Cuts a release with basicly release, pushes it and confirms it published. Use when cutting, tagging or checking a release."
 instructions: |
   # Release Process

@@ -4,6 +4,7 @@ token_cost:
   listing: 70
 name: clean-room
 invocation: model
+opt_in: true
 description: "Brings an idea from another project into this repository without its words: source facts, a fit test, a requirement list, a separate writer and a similarity scan. Use when a task adopts, ports or adapts a skill, prompt, method, checklist, document or code idea from outside."
 instructions: |
   # Clean Room
