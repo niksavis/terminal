@@ -47,7 +47,9 @@
       "Bash(git reset --hard*)",
       "Bash(git clean*-f*)",
       "Bash(git *reset*--hard*)",
-      "Bash(git *clean*-f*)"
+      "Bash(git * clean *-f*)",
+      "Bash(git clean -*f*)",
+      "Bash(git * clean -*f*)"
     ],
     "copilot": [
       "shell(git reset --hard)",

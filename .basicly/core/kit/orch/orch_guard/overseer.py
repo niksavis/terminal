@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 
 import runner
 from orch_state import relay_guard, store
+from orch_state.overseer import HANDOVER
 
 from orch_guard import shell
 from orch_guard.places import WRITE_TOOLS, housed, is_repository, repository
@@ -313,7 +314,24 @@ def _orch(args: list[str], here: Path) -> bool:
         return not any(arg.startswith("--se") for arg in args)
     if args[:1] == ["report"] or args[:2] == ["pace", "note"]:
         return _writes_here(args, here)
-    return args in ORCH_READS or (args[:1] == ["overseer"] and set(args[1:]) <= ORCH_SEAT)
+    return args in ORCH_READS or _seat(args)
+
+
+def _seat(args: list[str]) -> bool:
+    if args[:1] != ["overseer"] or args[1:2] == [] or args[1] not in ORCH_SEAT:
+        return False
+    rest = args[2:]
+    if rest in ([], ["--help"]):
+        return True
+    if args[1] != "release":
+        return False
+    if len(rest) == 2 and rest[0] == "--handover":
+        given = rest[1]
+    elif len(rest) == 1 and rest[0].startswith("--handover="):
+        given = rest[0].partition("=")[2]
+    else:
+        return False
+    return HANDOVER.fullmatch(given) is not None
 
 
 def _basicly(args: list[str], here: Path) -> bool:

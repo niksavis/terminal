@@ -49,7 +49,8 @@ slots:
         1. Read the reference overseer.md of the orchestration skill.
         2. Read your memory and your last handover on your own record.
         3. Act on the event that woke you, then go cold: run
-           `orch overseer sleep` before the last turn of a burst.
+           `orch overseer sleep` before the last turn of a burst, and
+           arm the CronCreate one-shot wake that it prints, in the same turn.
   process:
     - text: |
         Follow the loop of the reference overseer.md: wake on an event, read
@@ -58,4 +59,8 @@ slots:
   output_contract:
     - text: |
         At a stop_request: finish the current step, write your handover on
-        your own record, run `orch overseer release`, and end the session.
+        your own record, send your done message with the handover event id
+        to the orchestrator, then run
+        `orch overseer release --handover RECORD#ev-ID` and end the session.
+        After the release the seat hook refuses every call, so nothing is
+        sent after it.

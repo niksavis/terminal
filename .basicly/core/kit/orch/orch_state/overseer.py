@@ -8,7 +8,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 
 from orch_lessons.log import RefusedError
@@ -33,6 +33,8 @@ CADENCE = re.compile(r"^(?P<count>\d+)\s*(?P<unit>[mh])$")
 FIELD = re.compile(r"^(?P<key>[a-z_]+):\s*(?P<value>.*?)\s*$", re.MULTILINE)
 START_LINE = "orch start --vendor claude --role overseer --name Overseer"
 WAKE = "orch overseer: stop_request"
+TICK = "orch overseer: cadence tick"
+HANDOVER = re.compile(r"^[a-z][a-z0-9]*-[a-z0-9]+(?:\.\d+)*#ev-[0-9a-f]+$")
 
 Alive = Callable[[int, int], bool | None]
 Sleep = Callable[[float], None]
@@ -273,7 +275,8 @@ def stop(
     while True:
         found = seat(root)
         if found.get("session") != current.get("session") or not found.get("lease_until"):
-            return f"{head}\nOverseer {who} released its seat"
+            handover = found.get("handover") or "not given"
+            return f"{head}\nOverseer {who} released its seat; handover {handover}"
         if _gone(found, alive):
             clear(root, clock(), "exited without release", handover="missing")
             return f"{head}\nOverseer {who} exited without release; lease cleared, handover missing"
@@ -316,20 +319,42 @@ def cadence(root: Path) -> timedelta:
     return timedelta(hours=count) if found["unit"] == "h" else timedelta(minutes=count)
 
 
-def sleep(root: Path, environ: dict[str, str], now: datetime) -> str:
+def wake_step(wake: datetime, zone: tzinfo | None = None) -> str:
+    local = wake.astimezone(zone)
+    cron = f"{local.minute} {local.hour} {local.day} {local.month} *"
+    return (
+        f"Arm the wake now, in this turn: CronCreate with cron {cron!r} (local time "
+        f"{local:%H:%M %Z}), recurring false, prompt {TICK!r}"
+    )
+
+
+def sleep(root: Path, environ: dict[str, str], now: datetime, zone: tzinfo | None = None) -> str:
     session = _own(root, environ)
-    refused = renew(root, session, now, cadence(root) + COLD_MARGIN)
+    tick = cadence(root)
+    refused = renew(root, session, now, tick + COLD_MARGIN)
     if refused:
         raise RefusedError(refused)
-    return f"Overseer lease until {seat(root).get('lease_until')}"
+    until = seat(root).get("lease_until")
+    wake = now + tick
+    return (
+        f"Overseer lease until {until}\nWake at {wake.isoformat(timespec='seconds')}\n"
+        f"{wake_step(wake, zone)}"
+    )
 
 
-def release(root: Path, environ: dict[str, str], now: datetime) -> str:
+def release(root: Path, environ: dict[str, str], now: datetime, handover: str) -> str:
     _own(root, environ)
+    if not HANDOVER.match(handover):
+        raise RefusedError(
+            f"orch overseer release needs --handover RECORD#ev-ID, the event id of the handover "
+            f"comment on your own record, not {handover!r}; write the handover and send your done "
+            "message to the Orchestrator first, because the seat hook refuses every call after "
+            "the release"
+        )
     with locked(root):
         stamp = now.isoformat(timespec="seconds")
-        _put(root, {**seat(root), "lease_until": "", "released_at": stamp})
-    return "Overseer seat released"
+        _put(root, {**seat(root), "lease_until": "", "released_at": stamp, "handover": handover})
+    return f"Overseer seat released; handover {handover}. End the session now."
 
 
 def require_stopped(root: Path | None, now: datetime, alive: Alive, here: str) -> None:
@@ -351,7 +376,7 @@ def add_parser(groups: argparse._SubParsersAction) -> None:
     halt.add_argument("--wait", action="store_true")
     halt.add_argument("--force", action="store_true")
     over.add_parser("sleep")
-    over.add_parser("release")
+    over.add_parser("release").add_argument("--handover", default="")
 
 
 def run(
@@ -368,4 +393,4 @@ def run(
         return stop(root, args, clock, Place(alive, here))
     if args.action == "sleep":
         return sleep(root, environ, clock())
-    return release(root, environ, clock())
+    return release(root, environ, clock(), args.handover)

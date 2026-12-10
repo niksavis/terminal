@@ -46,6 +46,7 @@ LT_PYTEST_VALUE_FLAGS = frozenset({
     "--dist",
 })
 LT_HELD_STATUSES = ("open", "in_progress")
+LT_HOLDER_VARIABLE = "BASICLY_HOLDER"
 LT_RUNNERS = frozenset({"uv", "uvx", "python", "python3", "env", "timeout", "nice"})
 LT_NPM = frozenset({"npm", "pnpm", "yarn"})
 LT_ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
@@ -229,7 +230,10 @@ def lt_planned_commands(review: object) -> list[str]:
 
 
 def lt_planned_files(cwd: Path) -> frozenset[str]:
-    holder = (lt_git(cwd, "config", "basicly.holder") or "").strip()
+    holder = (
+        os.environ.get(LT_HOLDER_VARIABLE, "").strip()
+        or (lt_git(cwd, "config", "basicly.holder") or "").strip()
+    )
     top = (lt_git(cwd, "rev-parse", "--show-toplevel") or "").strip()
     cli = Path(top) / ".basicly" / "core" / "kit" / "tracker" / "cli.py"
     if not holder or not top or not cli.is_file():
@@ -248,14 +252,16 @@ def lt_planned_files(cwd: Path) -> frozenset[str]:
 
 
 def lt_directory(command: str, cwd: Path) -> Path:
-    found = LT_LEADING_CD.match(command)
-    if found is None:
-        return cwd
-    try:
-        named = shlex.split(found["dir"])
-    except ValueError:
-        return cwd
-    return cwd / Path(named[0]).expanduser() if named else cwd
+    rest = command
+    while found := LT_LEADING_CD.match(rest):
+        try:
+            named = shlex.split(found["dir"])
+        except ValueError:
+            return cwd
+        if named:
+            cwd = cwd / Path(named[0]).expanduser()
+        rest = rest[found.end() :]
+    return cwd
 
 
 def lt_command(payload: dict) -> str | None:

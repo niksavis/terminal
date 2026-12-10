@@ -37,9 +37,9 @@ instructions: |
   - **When two causes predict the same result, change the probe until they differ.** One fact against a cause does not prove another.
   - **For a claim of complete coverage, name the list that the code reads.** A general mechanism does not prove which items it covers.
   - **Before you retire a source system, account for every original file.** A check of what the import carried cannot see a file that the import never read.
-  - **Check a number this session produced before anyone acts on it.** Name the limiter: the resource or code path that stops it from being twice as good, from a profile or counters, not from reading the code. List what else the number could measure (errors, cached or skipped work, code that never ran, an untuned side, noise, a part too small to matter) and rule out each with evidence. Keep the run count, the spread and the limiter with the number.
+  - **Check a number this session produced before anyone acts on it.** Name the bottleneck: the resource or code path that stops it from being twice as good, from a profile or counters, not from reading the code. Name everything else the number might reflect, such as errors, work that was cached or skipped, code that did not run, a side without tuning, noise, or a part whose share is negligible, and exclude each one with evidence. Report the number together with how many runs, the spread and the bottleneck.
   - **Pass on another person's number as theirs.** When the task is to report or summarize a number someone else measured, give it with its source and the conditions they stated, and stop there. Do not add the checklist, a list of doubts or an inconclusive verdict unless the person asks you to vet it.
-  - **When two fixes that share one premise fail the same gate, test the premise.** Write down the one sentence every failed fix assumed. Make an observation that comes out differently if it is false, before you write the next fix.
+  - **When two fixes that share one premise fail the same gate, test the premise.** State in one sentence the assumption that all of the failed fixes shared. Make an observation that comes out differently if it is false, before you write the next fix.
 
   ## Runbook
 

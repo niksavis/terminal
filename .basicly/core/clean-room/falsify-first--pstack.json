@@ -1,0 +1,46 @@
+{
+  "threshold": {
+    "max_run_words": 12,
+    "shingle_words": 8,
+    "max_share": 0.02,
+    "python_imports_ignored": true
+  },
+  "passed": true,
+  "target_sha256": "8612dcd2e80e62200d9392e3ca4cc56abcd6e0c6ddc0ae64a772fcb68eefb942",
+  "files": [
+    {
+      "file": ".basicly/core/skills/falsify-first/evals.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/falsify-first/references/measurement.md",
+      "longest_run": 10,
+      "share": 0.0033,
+      "runs": [],
+      "over": false,
+      "run_words": [
+        10
+      ]
+    },
+    {
+      "file": ".basicly/core/skills/falsify-first/references/third-party.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/falsify-first/skill.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    }
+  ]
+}

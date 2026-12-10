@@ -1,37 +1,39 @@
 # Search examples
 
-## Requests and searches
+## From a request to a search
 
-| The user asks | Search |
+| What the user says | The search to run |
 | --- | --- |
-| "how do I make my React app faster?" | `npx skills find react performance` |
-| "can you help me with PR reviews?" | `npx skills find pr review` |
-| "I need to create a changelog" | `npx skills find changelog` |
+| "our Postgres migrations keep breaking" | `npx skills find postgres migration` |
+| "write better commit messages for me" | `npx skills find commit message` |
+| "set up end-to-end tests for the checkout page" | `npx skills find e2e playwright` |
 
-## A presented option
+## How to offer a result
+
+This is a made-up skill. Show a real result in the same shape: what it does, who publishes it, how many installs it has, the install command and its page.
 
 ```text
-The "react-best-practices" skill gives React and Next.js performance guidelines
-from Vercel Engineering (185K installs).
+"sql-migration-review" (made up) checks database migrations for locking and
+rollback problems. Publisher: example-org. Installs: 12K.
 
-To install it in this project:
-npx skills add vercel-labs/agent-skills@react-best-practices
+Install it for this project with:
+npx skills add example-org/skills@sql-migration-review
 
-More: https://skills.sh/vercel-labs/agent-skills/react-best-practices
+Page: https://skills.sh/example-org/skills/sql-migration-review
 ```
 
-## Search terms
+## Words that find skills
 
-| Category | Example queries |
+| Area | Words to try |
 | --- | --- |
-| Web development | react, nextjs, typescript, css, tailwind |
-| Testing | testing, jest, playwright, e2e |
-| DevOps | deploy, docker, kubernetes, ci-cd |
-| Documentation | docs, readme, changelog, api-docs |
-| Code quality | review, lint, refactor, best-practices |
-| Design | ui, ux, design-system, accessibility |
-| Productivity | workflow, automation, git |
+| Frontend | react, vue, svelte, tailwind, nextjs |
+| Backend and data | postgres, sql, api, graphql, migration |
+| Tests | e2e, playwright, jest, pytest, coverage |
+| Shipping | docker, deploy, ci-cd, release, kubernetes |
+| Writing | readme, changelog, docs, commit message |
+| Review | code review, refactor, lint, security |
+| Interface | accessibility, design system, ux |
 
-- Use specific keywords: "react testing" finds more than "testing".
-- Try another term: when "deploy" finds nothing, try "deployment" or "ci-cd".
-- Many skills come from `vercel-labs/agent-skills` and `ComposioHQ/awesome-claude-skills`.
+- Two precise words beat one broad word. "playwright e2e" finds more useful skills than "tests".
+- If a word finds nothing, try a near word, for example "release" after "deploy".
+- Large collections include `vercel-labs/agent-skills` and `ComposioHQ/awesome-claude-skills`.

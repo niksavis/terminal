@@ -1,0 +1,39 @@
+{
+  "threshold": {
+    "max_run_words": 12,
+    "shingle_words": 8,
+    "max_share": 0.02,
+    "python_imports_ignored": true
+  },
+  "passed": true,
+  "target_sha256": "ed9c185c086a9aebe38193c251f2baddc0f9634b4383c8a49fc6138c44996621",
+  "files": [
+    {
+      "file": ".basicly/core/skills/find-skills/evals.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/find-skills/references/search.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/find-skills/skill.yaml",
+      "longest_run": 9,
+      "share": 0.0045,
+      "runs": [],
+      "over": false,
+      "run_words": [
+        9,
+        8
+      ]
+    }
+  ]
+}
