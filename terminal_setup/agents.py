@@ -263,31 +263,59 @@ def ensure_agents(
         with ThreadPoolExecutor(max_workers=len(AGENTS)) as pool:
             for agent in AGENTS:
                 pool.submit(latest_agent_version, agent)
+    shell_steps: list[Callable[[], object]] = []
+    windows_steps: list[Callable[[], object]] = []
     for agent in AGENTS:
         named = agent in selected
         if not named and not update:
             continue
         verb = "install" if named and not update else "update"
-        attempt(
-            runner,
-            f"{verb} {agent}",
+        shell_steps.append(
             partial(
-                _ensure_shell_agent,
+                attempt,
                 runner,
-                agent,
-                update=update,
-                wsl_distro=wsl_distro,
-                install=named,
-            ),
-        )
-        if windows_host:
-            attempt(
-                runner,
-                f"{verb} {agent} on Windows",
+                f"{verb} {agent}",
                 partial(
-                    _ensure_windows_agent, runner, platform, agent, update=update, install=named
+                    _ensure_shell_agent,
+                    runner,
+                    agent,
+                    update=update,
+                    wsl_distro=wsl_distro,
+                    install=named,
                 ),
             )
+        )
+        if windows_host:
+            windows_steps.append(
+                partial(
+                    attempt,
+                    runner,
+                    f"{verb} {agent} on Windows",
+                    partial(
+                        _ensure_windows_agent,
+                        runner,
+                        platform,
+                        agent,
+                        update=update,
+                        install=named,
+                    ),
+                )
+            )
+    if windows_steps and runner.unattended:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            sides = [pool.submit(_run_steps, steps) for steps in (shell_steps, windows_steps)]
+            for side in sides:
+                side.result()
+        return
+    for index, step in enumerate(shell_steps):
+        step()
+        if index < len(windows_steps):
+            windows_steps[index]()
+
+
+def _run_steps(steps: list[Callable[[], object]]) -> None:
+    for step in steps:
+        step()
 
 
 def installed_agents(runner: Runner, platform: PlatformInfo) -> tuple[str, ...]:

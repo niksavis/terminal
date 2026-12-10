@@ -6,6 +6,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -1024,3 +1026,67 @@ def test_agents_ps1_answers_version_and_help_with_exit_0(
     )
 
     assert (result.returncode, result.stdout.strip()) == (0, expected)
+
+
+def _run_both_sides(
+    tmp_path: Path,
+    *,
+    unattended: bool,
+    shell: Callable[..., None],
+    windows: Callable[..., None],
+) -> RecordingRunner:
+    runner = RecordingRunner(reporter=CapturingReporter(), unattended=unattended)
+    platform = replace(_windows_platform(), home=tmp_path)
+    with (
+        mock.patch.object(agents, "is_running_in_wsl", return_value=False),
+        mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=False),
+        mock.patch.object(agents, "latest_agent_version", return_value=""),
+        mock.patch.object(agents, "_ensure_shell_agent", side_effect=shell),
+        mock.patch.object(agents, "_ensure_windows_agent", side_effect=windows),
+    ):
+        ensure_agents(runner, platform, (), update=True)
+    return runner
+
+
+def test_an_unattended_windows_host_updates_both_sides_at_the_same_time(tmp_path: Path) -> None:
+    meet = threading.Barrier(2, timeout=5)
+
+    def side(*_args: object, **_kwargs: object) -> None:
+        meet.wait()
+
+    runner = _run_both_sides(tmp_path, unattended=True, shell=side, windows=side)
+
+    assert runner.failures == []
+
+
+def test_a_failed_agent_on_one_side_leaves_the_other_side_running(tmp_path: Path) -> None:
+    done: list[str] = []
+
+    def shell(_runner: object, agent: str, **_kwargs: object) -> None:
+        if agent == "claude":
+            raise RuntimeError("download failed")
+        done.append(f"{agent} shell")
+
+    def windows(_runner: object, _platform: object, agent: str, **_kwargs: object) -> None:
+        done.append(f"{agent} windows")
+
+    runner = _run_both_sides(tmp_path, unattended=True, shell=shell, windows=windows)
+
+    assert runner.failures == ["update claude"]
+    assert sorted(done) == sorted(
+        [f"{a} windows" for a in AGENTS] + [f"{a} shell" for a in AGENTS if a != "claude"]
+    )
+
+
+def test_an_attended_run_updates_the_agents_one_after_another(tmp_path: Path) -> None:
+    order: list[str] = []
+
+    def shell(_runner: object, agent: str, **_kwargs: object) -> None:
+        order.append(f"{agent} shell")
+
+    def windows(_runner: object, _platform: object, agent: str, **_kwargs: object) -> None:
+        order.append(f"{agent} windows")
+
+    _run_both_sides(tmp_path, unattended=False, shell=shell, windows=windows)
+
+    assert order == [f"{a} {side}" for a in AGENTS for side in ("shell", "windows")]

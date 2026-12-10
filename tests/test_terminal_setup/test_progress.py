@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -224,3 +225,15 @@ def test_a_run_changed_something_only_after_an_update_or_a_failure(tmp_path: Pat
     assert reporter.changed() is False
     reporter.info("installed sd 1.1.0 into /x/sd")
     assert reporter.changed() is True
+
+
+def test_nested_pauses_stop_and_restart_the_live_display_once() -> None:
+    display = progress.RichDisplay()
+    live = mock.Mock()
+    display._live = live
+
+    with display.pause(), display.pause():
+        assert live.stop.call_count == 1
+        assert live.start.call_count == 0
+
+    assert live.start.call_count == 1

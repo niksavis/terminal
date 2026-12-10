@@ -4,6 +4,7 @@ import os
 import re
 import shlex
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
@@ -182,6 +183,8 @@ class RichDisplay:
         self._console = Console(highlight=False)
         self._live = None
         self._name = ""
+        self._pause_lock = threading.Lock()
+        self._paused = 0
 
     def header(self, title: str, log: Path) -> None:
         self._console.print(title, style="bold", markup=False)
@@ -244,15 +247,18 @@ class RichDisplay:
 
     @contextmanager
     def pause(self) -> Iterator[None]:
-        live = self._live
-        if live is None:
-            yield
-            return
-        live.stop()
+        with self._pause_lock:
+            live = self._live
+            if live is not None and self._paused == 0:
+                live.stop()
+            self._paused += 1
         try:
             yield
         finally:
-            live.start()
+            with self._pause_lock:
+                self._paused -= 1
+                if live is not None and self._paused == 0 and self._live is live:
+                    live.start()
 
 
 def use_rich(stream: TextIO | None = None) -> bool:
@@ -284,6 +290,7 @@ class PhasedReporter:
         self._phases: list[Phase] = []
         self._current: Phase | None = None
         self.hints: list[str] = []
+        self._lock = threading.RLock()
 
     @property
     def log_path(self) -> Path:
@@ -294,8 +301,9 @@ class PhasedReporter:
         self._write("title", title)
 
     def _write(self, level: str, message: str) -> None:
-        self._log.write(f"{datetime.now():%H:%M:%S} {level:<7} {message}\n")
-        self._log.flush()
+        with self._lock:
+            self._log.write(f"{datetime.now():%H:%M:%S} {level:<7} {message}\n")
+            self._log.flush()
 
     def phase(self, name: str, side: str) -> None:
         self._close_phase()
@@ -312,6 +320,10 @@ class PhasedReporter:
         self._current = None
 
     def _record(self, level: str, message: str) -> None:
+        with self._lock:
+            self._record_locked(level, message)
+
+    def _record_locked(self, level: str, message: str) -> None:
         self._write(level, message)
         kind, item = classify(level, message)
         phase = self._current
@@ -348,8 +360,9 @@ class PhasedReporter:
         self._record("error", message)
 
     def step(self, message: str) -> None:
-        self._write("step", message)
-        self.hints.append(message)
+        with self._lock:
+            self._write("step", message)
+            self.hints.append(message)
 
     def plan(self, total: int) -> None:
         self._total = total
@@ -360,8 +373,9 @@ class PhasedReporter:
             self._display.line("question", message)
 
     def command(self, command: list[str], label: str | None = None) -> None:
-        self._write("run", command_line(command, label))
-        self._display.progress(label or shlex.join(command)[:80])
+        with self._lock:
+            self._write("run", command_line(command, label))
+            self._display.progress(label or shlex.join(command)[:80])
 
     def output(self, text: str) -> None:
         for line in text.splitlines():
