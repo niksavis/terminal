@@ -1274,7 +1274,7 @@ def _start_windows_tools(
     if not runner.unattended or not isinstance(reporter, progress.PhasedReporter):
         return None
     buffer = progress.BufferedReporter(reporter)
-    side_runner = replace(runner, reporter=buffer)
+    side_runner = replace(runner, reporter=buffer, capture_children=True)
     ended: list[float] = []
 
     def work() -> None:

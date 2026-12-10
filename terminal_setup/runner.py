@@ -129,6 +129,7 @@ class Runner:
     unattended: bool = False
     failures: list[str] = field(default_factory=list)
     """Steps that failed but were not allowed to abort the run. See ``attempt``."""
+    capture_children: bool = False
 
     def run(  # noqa: PLR0913
         self,
@@ -151,6 +152,8 @@ class Runner:
                 stdout="",
                 stderr="",
             )
+        if interactive and self.capture_children:
+            interactive = False
         if interactive and self.unattended:
             with progress.paused(self.reporter):
                 return _run_keeping_stderr(command, check=check, cwd=cwd, env=env)

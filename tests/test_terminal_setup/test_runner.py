@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import platform as platform_module
 import subprocess
 from pathlib import Path
@@ -7,6 +8,7 @@ from unittest import mock
 
 import pytest
 
+from terminal_setup import progress
 from terminal_setup.platform import wsl_exec_command
 from terminal_setup.runner import ConsoleReporter, Runner
 
@@ -164,3 +166,19 @@ def test_wsl_command_output_is_decoded_as_utf8() -> None:
 
 def test_other_command_output_keeps_the_locale_decoding() -> None:
     assert _captured_text(["tree", "--version"], b"\xa9\n") == "©\n"
+
+
+def test_a_runner_that_captures_children_logs_an_interactive_command(tmp_path: Path) -> None:
+    reporter = progress.PhasedReporter(
+        progress.PlainDisplay(io.StringIO()), tmp_path / "setup.log", 1
+    )
+    buffer = progress.BufferedReporter(reporter)
+    runner = Runner(reporter=buffer, unattended=True, capture_children=True)
+
+    with mock.patch("terminal_setup.runner.subprocess.run") as run:
+        run.return_value = subprocess.CompletedProcess(["x"], 0, "installed x\n", "")
+        runner.run(["x"], interactive=True, label="install x")
+    buffer.replay()
+
+    assert run.call_args.kwargs["capture_output"] is True
+    assert "installed x" in (tmp_path / "setup.log").read_text(encoding="utf-8")
