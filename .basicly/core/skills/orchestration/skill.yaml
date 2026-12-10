@@ -71,7 +71,7 @@ instructions: |
   3. Before a proposal deletes a path or runs git gc on it, record for each path its git status, its commits on no remote branch and every repository whose objects/info/alternates file names it. Propose no delete or gc from folder sizes alone. `orch cleanup-check PATH --scan DIR` prints those three facts and exits 1 when it finds any.
   4. Run every workspace tracker write with an explicit working folder or an absolute ledger path. One call's working folder can become the default of later calls, so after a shell call that ran in a project folder, reset the working folder to the workspace root before the next tracker write.
   5. Name a commit by its full 40-character hash in every proof command. `gh run list --commit` with a short hash prints an empty list.
-  6. A delete of data that git does not hold goes straight to one verify-first owner script. Write it with `orch owner-delete --pair TARGET=ARCHIVE --out FILE` and assign its run line to the principal on the board. Never run that delete from an agent window.
+  6. A delete of data that git does not hold goes straight to one verify-first principal script. Write it with `orch owner-delete --pair TARGET=ARCHIVE --out FILE` and assign its run line to the principal on the board. Never run that delete from an agent window.
   7. Check branch and pull request facts by command before a decision, for example `gh pr view NUMBER --json headRefName`, because a worker acts on a relay at once. `orch decide` takes that branch as `--pr-head`.
   8. Name the facts a decision rests on with `orch decide --fact`. When one of them changes, void every open relay that rests on it with `orch void --stamp STAMP --reason TEXT`, and send a new one.
 

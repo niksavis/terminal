@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,6 +19,7 @@ from guard_shell import (
 )
 
 DG_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
+DG_ALIAS_PREFIX = "alias."
 DG_STASH_READS = frozenset({"list", "show"})
 DG_CLEAN_DRY = re.compile(r"^-[A-Za-z]*n[A-Za-z]*$")
 DG_APPROVAL = re.compile(
@@ -43,11 +45,27 @@ DG_FORCE_ADVICE = (
 )
 
 
+def dg_alias_words(value: str) -> list[str]:
+    try:
+        words = shlex.split(value.removeprefix("!"))
+    except ValueError:
+        words = value.removeprefix("!").split()
+    if not value.startswith("!"):
+        return words
+    return dg_git_words(words) if words and Path(words[0]).name == "git" else []
+
+
 def dg_git_words(tokens: list[str]) -> list[str]:
     rest = tokens[1:]
+    aliases: dict[str, str] = {}
     while rest and rest[0].startswith("-"):
+        if rest[0] == "-c" and len(rest) > 1:
+            key, sep, value = rest[1].partition("=")
+            if sep and key.lower().startswith(DG_ALIAS_PREFIX):
+                aliases[key[len(DG_ALIAS_PREFIX) :].lower()] = value
         rest = rest[2:] if rest[0] in DG_GIT_VALUE_FLAGS else rest[1:]
-    return rest
+    value = aliases.get(rest[0].lower()) if rest else None
+    return rest if value is None else [*dg_alias_words(value), *rest[1:]]
 
 
 def dg_restores_files(args: list[str]) -> bool:

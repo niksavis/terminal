@@ -247,11 +247,11 @@
     },
     {
       "id": "owner-delete-script",
-      "rule": "A delete of data git does not hold goes to one verify-first owner script.",
+      "rule": "A delete of data git does not hold goes to one verify-first principal script.",
       "source": "Orchestrator finding 18, 2026-11-28 (basicly-mws2d57)",
       "place": "skill",
       "file": ".basicly/core/skills/orchestration/skill.yaml",
-      "anchor": "A delete of data that git does not hold goes straight to one verify-first owner script"
+      "anchor": "A delete of data that git does not hold goes straight to one verify-first principal script"
     },
     {
       "id": "check-branch-facts",
