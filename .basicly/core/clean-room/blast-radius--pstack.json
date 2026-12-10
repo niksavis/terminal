@@ -6,7 +6,7 @@
     "python_imports_ignored": true
   },
   "passed": true,
-  "target_sha256": "428298d521e22db179b87ed2296d4727ead8aeddc38b104937704637d3644b87",
+  "target_sha256": "30b75b34e399773917a2d2f6dea501d7759eff82be5623a1026fc433f475697b",
   "files": [
     {
       "file": ".basicly/core/skills/blast-radius/evals.yaml",
@@ -21,7 +21,7 @@
     {
       "file": ".basicly/core/skills/blast-radius/skill.yaml",
       "longest_run": 10,
-      "share": 0.015,
+      "share": 0.0152,
       "runs": [],
       "over": false,
       "run_words": [

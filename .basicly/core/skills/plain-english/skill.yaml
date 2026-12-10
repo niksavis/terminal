@@ -37,7 +37,7 @@ description: "Writes plain prose for readers of any language: READMEs, docs page
 instructions: |
   # Plain English
 
-  Write prose that a reader with a different first language and culture understands on the first pass. The skill covers a README, a landing page, a release note, a design document, a commit body, a tracker record and an error message. For a catalog guidance body, use the `catalog-authoring` skill.
+  Write prose that a reader with a different first language and culture understands on the first pass. The skill covers a README, a landing page, a release note, a design document, a commit body, a tracker record and an error message.
 
   ## Rules
 

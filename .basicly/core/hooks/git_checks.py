@@ -56,7 +56,8 @@ def checks(
 ) -> tuple[int, str]:
     specs, command_env = load(run_root, stage, env)
     job_env = with_project_venv(run_root, {**env, **command_env})
-    return run_specs(specs, run_root, job_env, arguments)
+    keep_going = stage in {"pre-commit", "commit-msg"}
+    return run_specs(specs, run_root, job_env, arguments, keep_going=keep_going)
 
 
 def in_process(hook: Hook) -> tuple[int, str]:

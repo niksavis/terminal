@@ -121,10 +121,22 @@ def as_subprocess(script: Path, argv: list[str], cwd: Path) -> int:
     ).returncode
 
 
+REFUSED = (
+    "commit refused by {count} checks: {names}. Each check above names its fault and repair; "
+    "repair all of them, stage the repairs with git add PATH, then run the same git commit again"
+)
+
+
 def run_specs(
-    specs: list[dict], root: Path, env: Mapping[str, str], hook_args: list[str]
+    specs: list[dict],
+    root: Path,
+    env: Mapping[str, str],
+    hook_args: list[str],
+    *,
+    keep_going: bool = False,
 ) -> tuple[int, str]:
     inline = utf8_process()
+    failures: list[tuple[int, str]] = []
     with job(env, root):
         paths = kept(staged_paths(root, env), env.get("BASICLY_SECRET_EXCLUDE", ""))
         for spec in specs:
@@ -137,5 +149,12 @@ def run_specs(
             else:
                 code = as_subprocess(script, argv, root)
             if code:
-                return code, spec.get("id", "")
-    return 0, ""
+                failures.append((code, spec.get("id", "")))
+                if not keep_going:
+                    break
+    if not failures:
+        return 0, ""
+    names = ", ".join(name for _, name in failures)
+    if len(failures) > 1:
+        print(REFUSED.format(count=len(failures), names=names), file=sys.stderr)
+    return failures[0][0], names

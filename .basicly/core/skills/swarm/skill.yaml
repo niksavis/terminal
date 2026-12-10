@@ -29,7 +29,7 @@ description: "Runs fresh agents on one artifact, one lens each, and merges their
 instructions: |
   # Swarm
 
-  Run fresh agents on one artifact, one lens each. Merge only what they prove. `council` and `hill-climb` reuse these steps by name.
+  Run fresh agents on one artifact, one lens each. Merge only what they prove. `council` reuses these steps by name.
 
   The script is `${CLAUDE_SKILL_DIR}/scripts/swarm.py`, in the folder of this SKILL.md. `DIR` is a new folder per run in the session scratchpad, such as `swarm-merge-review-1`. Keep the artifact under review outside `DIR`: `check` refuses every `.md` file in it that `--lenses` does not name.
 
@@ -41,7 +41,7 @@ instructions: |
 
   1. **Frame.** Name the artifact, the question and 3 to 6 lenses that do not overlap, with rubrics from [lenses](references/lenses.md). In teardown mode the question is "what is wrong with this artifact?" and the lenses are the preset for its type. When the principal names fewer than 3, add the closest lenses and say which. For one claim, propose `falsify-first` by a fresh agent that did not make the claim; run the swarm if the principal still asks.
   2. **Brief.** Fill [the brief](assets/brief.md) once per lens: its rubric, a reading list of at most 6 items, a word cap of 400 unless the principal sets one. When the agents check or measure commits, name the exact commit SHAs, and for a measurement the method: how many samples, what one sample is, and their order. Pass the artifact, not your conclusion, so each agent judges it blind.
-  3. **Launch.** Start all agents in one message so they run in parallel, with the agent that [lenses](references/lenses.md) names for each lens. A named agent runs on the tier of its definition. For a general-purpose agent, pass `model`, because the tier hook denies that call without it: the `alias` that `python3 .basicly/core/kit/tier/tier_resolver.py --host claude --tier medium` prints, or the one for `high` when the lens needs more judgement. For a start without an explicit model, follow the model selection order in `tier-injection`. Do not start a reviewer on `maximum`, because that tier advises or orchestrates and is not a worker. Use lower effort for a mechanical lens.
+  3. **Launch.** Start all agents in one message so they run in parallel, with the agent that [lenses](references/lenses.md) names for each lens. A named agent runs on the tier of its definition. For a general-purpose agent, pass `model`, because the tier hook denies that call without it: the `alias` that `python3 .basicly/core/kit/tier/tier_resolver.py --host claude --tier medium` prints, or the one for `high` when the lens needs more judgement. Do not start a reviewer on `maximum`, because that tier advises or orchestrates and is not a worker. Use lower effort for a mechanical lens.
   4. **Collect.** Wait for each agent's completion notice, then save its reply as `DIR/LENS.md` from the output file that the notice names. When the agent wrote `DIR/LENS.md` itself and its file ends with a json block, `collect.py` keeps that file; only `--replace` overwrites it:
 
      ```sh
@@ -62,7 +62,7 @@ instructions: |
   ## Teardown mode: answer and fix
 
   1. **Answer.** Fill [the responses table](assets/responses.md) for every finding, each with its evidence. For each contested important finding, start one fresh agent with the finding and the counter-evidence; its answer stands.
-  2. **Fix.** Fix every finding marked fixed and run the check that proves it. Ask before editing a file the principal wrote or a file outside the repository. After 3 teardowns of one artifact, report what is still open; use `hill-climb` when the goal is a higher grade.
+  2. **Fix.** Fix every finding marked fixed and run the check that proves it. Ask before editing a file the principal wrote or a file outside the repository. After 3 teardowns of one artifact, report what is still open.
 
   ## Rules
 

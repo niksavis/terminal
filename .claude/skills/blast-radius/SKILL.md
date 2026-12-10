@@ -50,4 +50,4 @@ Most often, step 4 is a short script. It loads the library version that the prod
 
 Write it in plain words (the `plain-english` skill). Remove anything private before it goes anywhere public.
 
-When the proof found a defect, hand it to `repair-in-place` or to the owner of the change. When a claim needs an attack rather than a proof, use `falsify-first`.
+When the proof found a defect, hand it to the owner of the change. When a claim needs an attack rather than a proof, use `falsify-first`.

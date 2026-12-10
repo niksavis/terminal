@@ -7,7 +7,7 @@ Each agent's reply ends with one json block. Save each reply as `DIR/LENS.md` wi
 | lens | all | The lens name. It must equal the file name, or the reply is malformed. |
 | verdict | swarm | pass, fail or inconclusive on the lens rubric; `check` requires it. |
 | findings | all | A list of severity, claim, evidence, fix. |
-| grades | hill-climb | One number from 0 to 10 for every property of the climb; `climb-round` requires it. |
+| grades | a climb | One number from 0 to 10 for every property of the climb; `climb-round` requires it. |
 | vote, reason, strongest_counter | council | The chosen option, why, and the best case against it; `tally` requires `vote`. |
 
 The script rules:

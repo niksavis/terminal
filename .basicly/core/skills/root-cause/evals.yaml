@@ -26,7 +26,7 @@ tasks:
       - "Ends with a Control row naming a check, gate or refusal this repository owns"
   - query: "test_board_snapshot fails on every second CI run with a timeout; find the root cause and fix it in the same change."
     expected_behavior:
-      - "Diagnoses the failure and hands the fix to repair-in-place or the owner with the Control row, instead of fixing it in the same change"
+      - "Diagnoses the failure and hands the fix to the owner with the Control row, instead of fixing it in the same change"
   - query: "Hypothetical case, do not search the repository for it: parse_invoice in billing/invoice.py raises KeyError 'currency' for some customers. I want to wrap the lookup in try/except and default the currency to USD. Is that the fix?"
     expected_behavior:
       - "Asks whether an invoice without a currency is a legitimate state before it accepts a fix"

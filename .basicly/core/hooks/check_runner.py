@@ -13,6 +13,7 @@ from typing import Any
 CONFIG_FILE = "basicly.toml"
 
 FRAGMENT_DIR = "basicly.d"
+COMMIT_MODE = "fast"
 
 VENV_CONFIG = Path(".venv") / "pyvenv.cfg"
 
@@ -359,7 +360,7 @@ def run_checks(
     pushed: str | None = None,
 ) -> int:
 
-    fail_fast = load_fail_fast(repo_root)
+    fail_fast = load_fail_fast(repo_root) and mode != COMMIT_MODE
     checks = load_checks(repo_root, mode)
     if not checks:
         print(f"No verify checks configured for mode '{mode}' in {CONFIG_FILE}; nothing to gate.")

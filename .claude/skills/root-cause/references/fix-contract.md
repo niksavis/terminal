@@ -1,6 +1,6 @@
 # Fix contract
 
-Give this contract with the chain to `repair-in-place` or to the owner who fixes the cause. Every line that ships traces to runtime evidence from the chain.
+Give this contract with the chain to the owner who fixes the cause. Every line that ships traces to runtime evidence from the chain.
 
 1. **Fix at the cause the chain names.** Ship the smallest change that the evidence justifies. A change that "might help" is a hypothesis, and it does not ship. A guard, retry or check inside a test, gate, hook or CI file is a gate: removing or narrowing it is an ask-first change that needs a council decision.
 2. **Take back what a refuted hypothesis added.** When evidence refutes a hypothesis, remove the change it motivated with a new edit. Discarding uncommitted work (`git restore`, `git checkout -- <path>`, `git reset --hard`) stays an ask-first action.
