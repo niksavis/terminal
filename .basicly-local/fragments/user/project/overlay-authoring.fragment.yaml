@@ -10,9 +10,6 @@ tags:
 - overlay
 - customization
 source: user
-override: true
-replaces:
-- catalog-authoring
 status: active
 body: |
   - Customize agent guidance only via YAML fragments under `.basicly-local/fragments/user/`; never edit `.basicly/core/` or any generated file.
