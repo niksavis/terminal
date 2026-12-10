@@ -2,6 +2,21 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.29.1 - 2026-12-10
+
+Delta: v0.29.0..v0.29.1
+
+### Highlights
+
+- **Setup installs the WSL and Windows tools at the same time.** In an unattended run on a Windows host, setup installs the Windows release tools while it installs the WSL tools. Each phase still reports its own counts and time. The end-to-end install test on Windows with WSL went from 256 s and 293 s to 221 s and 241 s (term-ujqai4).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-lvoltu) (62cf071)
+- fix(setup): keep windows installer output out of the wsl phase (term-ujqai4) (3345c3a)
+- fix(setup): wait for the windows side when the wsl side fails (term-ujqai4) (aa7034e)
+- perf(setup): run the wsl and windows tool phases at the same time (term-ujqai4) (7e35a1e)
+
 ## v0.29.0 - 2026-12-10
 
 Delta: v0.28.0..v0.29.0

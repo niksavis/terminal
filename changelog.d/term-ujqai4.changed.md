@@ -1,1 +1,0 @@
-- **Setup installs the WSL and Windows tools at the same time.** In an unattended run on a Windows host, setup installs the Windows release tools while it installs the WSL tools. Each phase still reports its own counts and time (term-ujqai4).
