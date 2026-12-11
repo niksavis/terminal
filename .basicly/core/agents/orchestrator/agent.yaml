@@ -117,7 +117,8 @@ slots:
     - text: |
         At the end of a session:
 
-        1. Run `orch overseer stop --wait`. Then write each lesson of the session
+        1. Run `steerly seat stop --request` and wait for the Overseer's done
+           message with its handover event id. Then write each lesson of the session
            with `orch lesson add --scope local|basicly`, and run
            `orch lessons end-session`; it refuses a session with no lesson and
            while an Overseer lease is live.

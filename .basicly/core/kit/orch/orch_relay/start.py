@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from orch_lessons.log import RefusedError
@@ -11,6 +11,8 @@ from orch_state import overseer, store
 VENDORS = ("claude", "copilot", "codex")
 ROLE_FILES = Path(".agents/roles")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+SESSION_ENV = "BASICLY_TRACKER_SESSION"
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 ADAPTER = Path("bin") / "session"
 WORKER = "worker"
 ORCHESTRATOR = "orchestrator"
@@ -32,6 +34,7 @@ class Plan:
     argv: list[str]
     run: bool
     note: str
+    env: dict[str, str] = field(default_factory=dict[str, str])
 
 
 def _name(name: str) -> None:
@@ -39,6 +42,10 @@ def _name(name: str) -> None:
         raise RefusedError(
             "orch start refuses --name: give a non-empty name with no control characters"
         )
+
+
+def session_env(name: str) -> dict[str, str]:
+    return {SESSION_ENV: name} if SAFE_NAME.fullmatch(name) else {}
 
 
 def launch(vendor: str, role: str, name: str, repo: Path) -> list[str]:
@@ -70,6 +77,12 @@ class Request:
 
 def _worker(ask: Request, store_root: Path | None) -> Plan:
     _name(ask.name)
+    if not SAFE_NAME.fullmatch(ask.name):
+        raise RefusedError(
+            f"orch start refuses --name {ask.name!r} for a worker: the name becomes "
+            f"{SESSION_ENV}, which owns the worker's lanes; use letters, digits, '.', '_' "
+            "and '-', starting with a letter or digit, at most 128 characters"
+        )
     adapter = store_root / ADAPTER if store_root is not None else Path(".orchestrator") / ADAPTER
     usage = f"{adapter} start NAME --dir DIR [--codex] [--prompt FILE]"
     if store_root is None or not adapter.is_file():
@@ -90,7 +103,7 @@ def _worker(ask: Request, store_root: Path | None) -> Plan:
     argv = [str(adapter), "start", ask.name, "--dir", str(ask.folder)]
     argv += ["--codex"] if ask.vendor == "codex" else []
     argv += ["--prompt", ask.prompt] if ask.prompt else []
-    return Plan(argv, True, "")
+    return Plan(argv, True, "", session_env(ask.name))
 
 
 def _overseer(ask: Request, store_root: Path | None) -> Plan:
@@ -113,7 +126,8 @@ def _overseer(ask: Request, store_root: Path | None) -> Plan:
             "front matter; add a line such as model: opus"
         )
     argv = ["claude", "--agent", overseer.ROLE, "-n", overseer.OVERSEER, "--model", model]
-    return Plan(argv, False, PRINTED.format(vendor=ask.vendor, role=ask.role))
+    note = PRINTED.format(vendor=ask.vendor, role=ask.role)
+    return Plan(argv, False, note, session_env(overseer.OVERSEER))
 
 
 def plan(ask: Request, repo: Path, store_root: Path | None, live: list[str]) -> Plan:
@@ -128,4 +142,5 @@ def plan(ask: Request, repo: Path, store_root: Path | None, live: list[str]) -> 
     if ask.role.strip() == WORKER:
         return _worker(ask, store_root)
     argv = launch(ask.vendor, ask.role, ask.name, repo)
-    return Plan(argv, False, PRINTED.format(vendor=ask.vendor, role=ask.role))
+    note = PRINTED.format(vendor=ask.vendor, role=ask.role)
+    return Plan(argv, False, note, session_env(ask.name))

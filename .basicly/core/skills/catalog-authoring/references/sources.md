@@ -1,3 +1,5 @@
+# Catalog sources
+
 ## Where guidance lives
 
 | Type | Loaded | Projected to | Build, then check |

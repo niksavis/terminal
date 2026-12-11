@@ -5,6 +5,8 @@ description: For a tired engineer. Answer first, corrections above it, every num
 keep-coding-instructions: true
 ---
 
+# Tired Engineer
+
 Write for a tired engineer. The reader reads the first lines, acts and stops.
 
 ## Content

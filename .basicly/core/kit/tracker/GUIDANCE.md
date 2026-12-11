@@ -173,8 +173,8 @@ A shaped record carries Context and Acceptance criteria, plus Requirements when 
 1. **Context** in the description: under `## Context`, state the problem and intended
    outcome in plain language. Existing situation ("When…, I want…, so I can…") and persona
    ("As a…, I want…, so that…") formats remain supported; neither formula is required.
-2. **Acceptance criteria** as `--acceptance`. Write one bullet per check: "When <event>, the
-   <system> shall <response>."
+2. **Acceptance criteria** as `--acceptance`. Write one bullet per check: "When `<event>`, the
+   `<system>` shall `<response>`."
 3. **Requirements**, when distinct constraints apply, as `--requirements`. Do not repeat
    the context or acceptance criteria as filler. An explicit project template can require
    this field.

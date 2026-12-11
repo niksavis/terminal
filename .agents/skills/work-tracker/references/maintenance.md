@@ -1,3 +1,5 @@
+# Tracker maintenance
+
 ## Fold the writer shards
 
 A writer appends to `pending-<branch>.jsonl`, never to the trunk log, so two branches do

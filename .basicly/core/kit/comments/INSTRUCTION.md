@@ -1,3 +1,7 @@
+---
+title: Code Is Authoritative
+---
+
 ## Code Is Authoritative
 
 **A code file carries no prose.** No comment, no docstring: the code is the only source

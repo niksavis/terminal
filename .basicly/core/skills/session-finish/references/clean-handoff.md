@@ -1,3 +1,5 @@
+# Clean handoff
+
 ## 3. Clean handoff
 
 1. Run `git status`. Remove partial edits, debug output and stray files. Name in the summary anything that you leave on purpose.

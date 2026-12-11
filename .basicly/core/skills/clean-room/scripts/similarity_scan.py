@@ -96,9 +96,10 @@ def scan(
         report.append({
             "file": path.as_posix(),
             "longest_run": longest,
-            "share": round(share, 4),
+            "share": round(share, 4) or 0,
             "runs": [" ".join(tokens[a:b])[:400] for a, b in spans[:5]],
             "over": longest > max_run or share > max_share,
+            "run_words": [b - a for a, b in spans[:5]],
         })
     return {
         "threshold": {
@@ -123,10 +124,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--shingle", type=int, default=DEFAULT_SHINGLE)
     parser.add_argument("--max-share", type=float, default=DEFAULT_MAX_SHARE)
     parser.add_argument("--json", type=Path)
+    parser.add_argument(
+        "--stored",
+        action="store_true",
+        help="write run lengths instead of shared text, the form that a repository stores",
+    )
     args = parser.parse_args(argv)
     if args.shingle < 2 or args.max_run < args.shingle:
         parser.error("--shingle must be at least 2 and --max-run at least --shingle")
     result = scan(args.source, args.target, args.max_run, args.shingle, args.max_share)
+    for item in result["files"]:
+        if args.stored:
+            item["runs"] = []
+        else:
+            del item["run_words"]
     text = json.dumps(result, indent=2)
     if args.json:
         args.json.write_text(text + "\n", encoding="utf-8")

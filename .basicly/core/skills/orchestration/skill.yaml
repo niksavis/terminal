@@ -59,7 +59,7 @@ instructions: |
   ## Sessions
 
   1. A session is missing only when it is absent from the live list and its project has no commit for two hours. If another session works in that folder, ask the principal before you start a replacement.
-  2. Start a worker session only through the session adapter, with `orch start --role worker --dir DIR`, never with a plain client command such as `claude -n NAME`. Before you start one, verify the start command of the installed client against its documentation, then check that the new name appears in the live list. If it does not, report the failed start and start no more sessions for that project.
+  2. Start a worker session only through the session adapter, with `orch start --role worker --dir DIR`, never with a plain client command such as `claude -n NAME`. orch start passes the worker name to the adapter as `BASICLY_TRACKER_SESSION`, so a later session under the same name owns that worker's lanes; it refuses a name other than letters, digits, `.`, `_` and `-`. Before you start one, verify the start command of the installed client against its documentation, then check that the new name appears in the live list. If it does not, report the failed start and start no more sessions for that project.
   3. A session and its window or tab share one name where the host allows naming. A tab with several sessions shows all their names, joined by ` + `.
   4. The start prompt holds the goal, the ordered record ids, the limits, the report protocol, the items that stay with the principal and the cleanup steps after a merge.
   5. Silent session: after 60 minutes without a report, read its tracker and git log, then send a reminder. After 30 more minutes, record `silent since <time>` and tell the principal. Go on with the other sessions.
@@ -77,9 +77,9 @@ instructions: |
 
   ## The Overseer
 
-  1. After `orch brief`, and in each hourly flow check, run `orch overseer check`. When it finds no live Overseer, start one with the start line it prints.
+  1. After `orch brief`, and in each hourly flow check, run `steerly overseer check`. When it finds no live Overseer, start one with the start line it prints.
   2. Send each order that the Overseer drafts with `orch send`; the Overseer sends no order itself.
-  3. At the end of your session, run `orch overseer stop --wait` before `orch lessons end-session`.
+  3. At the end of your session, run `steerly seat stop --request` and wait for the Overseer's done message with its handover event id before `orch lessons end-session`.
   4. The Overseer's loop, record template and limits are in [overseer](references/overseer.md).
 
   ## Guiding a project session

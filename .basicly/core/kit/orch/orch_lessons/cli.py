@@ -255,10 +255,12 @@ def run_start(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
     found = start.plan(ask, repo, root, live)
     if not found.run:
         print(found.note)
-        print(shlex.join(found.argv))
+        pairs = [f"{key}={value}" for key, value in found.env.items()]
+        prefix = ["env", *pairs] if pairs else []
+        print(shlex.join([*prefix, *found.argv]))
         return 0
     stop_gate("orch start --role worker", args, cwd, environ)
-    done = runner.bounded(found.argv, START_TIMEOUT)
+    done = runner.bounded(found.argv, START_TIMEOUT, env={**environ, **found.env})
     if done.code == runner.TIMED_OUT and not done.out:
         raise log.RefusedError(
             f"the session adapter did not finish within {START_TIMEOUT} s: "
