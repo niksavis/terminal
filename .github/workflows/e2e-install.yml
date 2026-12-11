@@ -247,7 +247,7 @@ jobs:
           if (-not $full -or -not (Test-Path -LiteralPath $full)) { throw 'Setup named no log file' }
           $output = Get-Content -Raw -LiteralPath $full
           Write-Output "first run full log: $full"
-          Get-Content -LiteralPath $full | Select-String -Pattern '(uv|Python 3\.14|Node\.js)\b.*(present|up to date|install)' | ForEach-Object { $_.Line }
+          Get-Content -LiteralPath $full | Select-String -Pattern '(uv|Python|Node\.js)\b.*(is present|is up to date)|: install (uv|Python 3\.14|Node\.js)' | ForEach-Object { $_.Line }
           if ($output -notmatch 'Setup complete\.') { throw 'The first run did not end with Setup complete.' }
       - name: Check the version lines on Windows
         shell: powershell
@@ -286,10 +286,10 @@ jobs:
           if (-not $full -or -not (Test-Path -LiteralPath $full)) { throw 'Setup named no log file' }
           $output = Get-Content -Raw -LiteralPath $full
           Write-Output "second run full log: $full"
-          Get-Content -LiteralPath $full | Select-String -Pattern '(uv|Python 3\.14|Node\.js)\b.*(present|up to date|install)' | ForEach-Object { $_.Line }
+          Get-Content -LiteralPath $full | Select-String -Pattern '(uv|Python|Node\.js)\b.*(is present|is up to date)|: install (uv|Python 3\.14|Node\.js)' | ForEach-Object { $_.Line }
           if ($output -notmatch 'Setup complete\.') { throw 'The second run did not end with Setup complete.' }
           if ($output -notmatch 'uv is present on Windows') { throw 'uv was not reported as present on Windows' }
-          if ($output -notmatch 'Python 3\.14\.\d+ is present') { throw 'Python was not reported as present' }
+          if ($output -notmatch 'Python 3\.14\.\d+ is present on Windows') { throw 'Python was not reported as present on Windows' }
           if ($output -notmatch 'Node\.js v26\.[\d.]+ is (present|up to date) on Windows') { throw 'Node.js was not reported as present or up to date on Windows' }
           if ($output -match ': install (uv|Node\.js|Python 3\.14)\b') { throw 'The second run installed uv, Node.js or Python again' }
           Write-Output 'The second run asked nothing and reported uv, Python and Node.js as present.'
