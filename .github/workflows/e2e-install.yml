@@ -243,7 +243,12 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 --unattended --agents $env:AGENTS *>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 failed with exit code $LASTEXITCODE" }
           $global:LASTEXITCODE = 0
-          if ((Get-Content -Raw $log) -notmatch 'Setup complete\.') { throw 'The first run did not end with Setup complete.' }
+          $full = ([regex]::Matches((Get-Content -Raw $log), 'Full log: (\S+)') | Select-Object -Last 1).Groups[1].Value
+          if (-not $full -or -not (Test-Path -LiteralPath $full)) { throw 'Setup named no log file' }
+          $output = Get-Content -Raw -LiteralPath $full
+          Write-Output "first run full log: $full"
+          Get-Content -LiteralPath $full | Select-String -Pattern '(uv|Python 3\.14|Node\.js)\b.*(present|up to date|install)' | ForEach-Object { $_.Line }
+          if ($output -notmatch 'Setup complete\.') { throw 'The first run did not end with Setup complete.' }
       - name: Check the version lines on Windows and in WSL
         shell: powershell
         run: |
@@ -268,7 +273,12 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP 'second.log'
           powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 --unattended --agents $env:AGENTS *>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 failed with exit code $LASTEXITCODE" }
-          $output = Get-Content -Raw $log
+          $global:LASTEXITCODE = 0
+          $full = ([regex]::Matches((Get-Content -Raw $log), 'Full log: (\S+)') | Select-Object -Last 1).Groups[1].Value
+          if (-not $full -or -not (Test-Path -LiteralPath $full)) { throw 'Setup named no log file' }
+          $output = Get-Content -Raw -LiteralPath $full
+          Write-Output "second run full log: $full"
+          Get-Content -LiteralPath $full | Select-String -Pattern '(uv|Python 3\.14|Node\.js)\b.*(present|up to date|install)' | ForEach-Object { $_.Line }
           if ($output -notmatch 'Setup complete\.') { throw 'The second run did not end with Setup complete.' }
           if ($output -notmatch 'uv is present on Windows') { throw 'uv was not reported as present on Windows' }
           if ($output -notmatch 'Python 3\.14\.\d+ is present') { throw 'Python was not reported as present' }
