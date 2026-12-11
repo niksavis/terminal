@@ -249,7 +249,7 @@ jobs:
           Write-Output "first run full log: $full"
           Get-Content -LiteralPath $full | Select-String -Pattern '(uv|Python 3\.14|Node\.js)\b.*(present|up to date|install)' | ForEach-Object { $_.Line }
           if ($output -notmatch 'Setup complete\.') { throw 'The first run did not end with Setup complete.' }
-      - name: Check the version lines on Windows and in WSL
+      - name: Check the version lines on Windows
         shell: powershell
         run: |
           $ErrorActionPreference = 'Continue'
@@ -262,9 +262,17 @@ jobs:
           }
           if ((python --version 2>&1) -notmatch '^Python 3\.14\.') { throw 'python on Windows is not 3.14' }
           if ((node --version 2>&1) -notmatch '^v26\.') { throw 'node on Windows is not v26' }
-          wsl -- bash -lc 'export PATH="$HOME/.local/bin:$PATH"; for t in uv python3 node claude copilot codex; do command -v "$t" >/dev/null || { echo "$t is missing in WSL"; exit 1; }; printf "wsl %s: %s\n" "$t" "$("$t" --version 2>&1 | head -n 1)"; done; python3 --version | grep -Eq "^Python 3\.14\." && node --version | grep -Eq "^v26\."'
-          if ($LASTEXITCODE -ne 0) { throw 'The WSL version check failed' }
           $global:LASTEXITCODE = 0
+      - name: Check the version lines in WSL
+        shell: wsl-bash {0}
+        run: |
+          export PATH="${HOME}/.local/bin:${PATH}"
+          for tool in uv python3 node claude copilot codex; do
+            command -v "${tool}" >/dev/null || { echo "${tool} is missing in WSL"; exit 1; }
+            printf 'wsl %s: %s (%s)\n' "${tool}" "$("${tool}" --version 2>&1 | head -n 1)" "$(command -v "${tool}")"
+          done
+          python3 --version | grep -Eq '^Python 3\.14\.' || { echo "python3 in WSL is not 3.14"; exit 1; }
+          node --version | grep -Eq '^v26\.' || { echo "node in WSL is not v26"; exit 1; }
       - name: Run setup again and expect present tools
         shell: powershell
         run: |
