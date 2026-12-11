@@ -156,12 +156,15 @@ def test_windows_only_advises_on_a_machine_wide_python(
 
 
 def test_windows_skips_a_present_user_python(tmp_path: Path) -> None:
-    runner = _windows_runner(_user_python(tmp_path), (0, "3.14.7\n"))
+    python = _user_python(tmp_path)
+    runner = _windows_runner(python, (0, "3.14.7\n"))
 
     _run(runner, tmp_home=tmp_path)
 
     assert [WINDOWS_UV, *UV_PYTHON_INSTALL_ARGS] not in runner.commands
     assert runner.failures == []
+    expected = ("success", f"Python 3.14.7 is present on Windows ({python})")
+    assert expected in runner.reporter.messages  # type: ignore[attr-defined]
 
 
 def test_windows_installs_python_and_adds_the_bin_dir(tmp_path: Path) -> None:

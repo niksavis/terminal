@@ -1410,7 +1410,7 @@ def _ensure_python_windows(runner: Runner, platform: PlatformInfo, *, update: bo
         report_machine_scope(runner, "Python", installed, path, minimum=minimum)
         return
     if python_meets_target(installed):
-        runner.reporter.success(f"Python {installed} is present")
+        runner.reporter.success(f"Python {installed} is present on Windows ({path})")
         managed = runner.run([uv, *UV_PYTHON_MANAGED_ARGS], check=False, dry_run_safe=True)
         if update and managed.returncode == 0:
             listing = runner.run([uv, *UV_PYTHON_LIST_ARGS], check=False, dry_run_safe=True)
