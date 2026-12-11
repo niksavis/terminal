@@ -18,6 +18,7 @@ SESSION_START = HOOKS_DIR / "session-start.py"
 ASKED = json.dumps([None, ""], sort_keys=True)
 VIEW_KEY = "pending.key"
 TOP = 3
+TITLE_CAP = 80
 LOCK_NAME = "start-refresh.lock"
 STATUS_NAME = "start-refresh.json"
 LOCK_STALE_S = 300.0
@@ -91,11 +92,27 @@ def ready_lines(answer: dict, fresh: bool) -> list[str]:
     count = answer.get("count", 0)
     head = f"ready: {count} record{'' if count == 1 else 's'}; `basicly tracker ready` lists them"
     rows = [
-        f"  {row.get('record', '')} {row.get('title', '')}"
+        f"  {row.get('record', '')} {str(row.get('title', ''))[:TITLE_CAP]}"
         for row in answer.get("records", [])[:TOP]
         if isinstance(row, dict)
     ]
     return [head + ("" if fresh else STALE), *rows]
+
+
+def take_lines(answer: dict, root: Path) -> list[str]:
+    free = (
+        str(row.get("record", ""))
+        for row in answer.get("records", [])
+        if isinstance(row, dict) and not row.get("holder")
+    )
+    record = next(free, "")
+    if not record:
+        return []
+    typed = kit("locate").typed_in(KIT_DIR / "cli.py", root)
+    return [
+        f"next free task {record}, claim: {typed} claim .basicly/ledger {record}",
+        f"commit subject: type(scope): subject ({record})",
+    ]
 
 
 def refresh_failure(clone: Path | None) -> str | None:
@@ -218,7 +235,7 @@ def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -
     failure = refresh_failure(found.clone)
     if answer is None:
         return [failure or (NOT_STORED if has_status(found.clone) else f"tracker: {BOOTSTRAP}")]
-    return [*ready_lines(answer, fresh), failure or POINTER]
+    return [*ready_lines(answer, fresh), *take_lines(answer, found.root), failure or POINTER]
 
 
 def start(

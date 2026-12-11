@@ -107,7 +107,15 @@ def _echoed(subject: str) -> str | None:
         echoed = subject
 
 
-def _reached(commit: Commit) -> bool:
+def _why(error: BaseException | None) -> str:
+    causes = []
+    while error is not None:
+        causes.append(f"{type(error).__name__}: {error}")
+        error = error.__cause__
+    return "; caused by ".join(causes)
+
+
+def _unreached(commit: Commit) -> str:
     folder = commit.clone.folder
     stamp = folder / vault_clone.FETCHED_NAME
     try:
@@ -115,7 +123,7 @@ def _reached(commit: Commit) -> bool:
     except _UNSTAMPED:
         age = None
     if age is not None and 0 <= age < vault_hooks.FETCH_EVERY:
-        return True
+        return ""
     try:
         fetched = vault_clone.fetch(
             commit.clone,
@@ -125,10 +133,10 @@ def _reached(commit: Commit) -> bool:
             lock_wait=vault_hooks.HOOK_DEADLINE,
         )
     except events.LockUnavailableError:
-        return True
-    except _UNREACHED:
-        return False
-    return bool(fetched.get("fetched"))
+        return ""
+    except _UNREACHED as error:
+        return _why(error)
+    return "" if fetched.get("fetched") else f"git fetch failed: {fetched.get('fetch_error')}"
 
 
 def _of_prefix(record: str, prefix: str) -> bool:
@@ -249,19 +257,17 @@ def check(commit: Commit) -> dict[str, object]:
         return {"exit": ACCEPTED, "exempt": subject.split(" ", 1)[0], "record": inherited}
     if _says_none(text):
         return {"exit": ACCEPTED, "record": None}
-    reached = _reached(commit)
+    unreached = _unreached(commit)
+    reached = not unreached
+    seen = {"reached": reached, **({"unreached": unreached} if unreached else {})}
     writer = vault_queue.writer_of(commit.state)
     record = _named(text)
     folded = vault_fold.fold(vault_clone.valid_events(commit.clone))
-    report: dict[str, object] = {"exit": ACCEPTED, "reached": reached, "session": commit.session}
+    report: dict[str, object] = {"exit": ACCEPTED, **seen, "session": commit.session}
     if record is None:
         held = _held(folded, writer, commit.session, commit.prefix)
         if len(held) != 1:
-            return {
-                **_refusal(commit.clone.url, held),
-                "reached": reached,
-                "session": commit.session,
-            }
+            return {**_refusal(commit.clone.url, held), **seen, "session": commit.session}
         record = held[0]
         subject = _append_id(commit.message, record)
         report["filled"] = record

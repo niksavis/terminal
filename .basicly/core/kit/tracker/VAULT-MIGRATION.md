@@ -39,7 +39,7 @@ Vault checkouts and linked worktrees always refuse, even when ignored.
 An existing file requires `--overwrite-private-map`.
 The tool never edits ignore files.
 
-By default the tool redacts the git `user.name`, `user.email`, the "Name <email>" form, the login name and the host name of the machine that runs it.
+By default the tool redacts the git `user.name`, `user.email`, the `Name <email>` form, the login name and the host name of the machine that runs it.
 Before it publishes, it scans the prepared events for those values and the home path, and refuses with the count per kind when any remains.
 A preview reports the same counts as `personal_data`.
 The tool reads `user.name` and `user.email` from the source repository and refuses when either does not resolve.

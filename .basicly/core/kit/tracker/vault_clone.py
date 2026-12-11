@@ -185,15 +185,17 @@ def ref(clone: Clone, name: str, runner: Runner, timeout: float) -> str:
         return ""
 
 
-def _fetch_twice(clone: Clone, runner: Runner, timeout: float) -> bool:
+def _fetch_twice(clone: Clone, runner: Runner, timeout: float) -> Exception | None:
     argv = ["fetch", "--quiet", "--no-tags", "origin", FETCH_REFSPEC]
+    failed = None
     for _attempt in range(2):
         try:
             runner(argv, clone.bare, timeout=timeout, allow_file=clone.allow_file)
-        except git_runner.GitRunnerError:
+        except git_runner.GitRunnerError as error:
+            failed = error
             continue
-        return True
-    return False
+        return None
+    return failed
 
 
 def durable(path: Path, text: str, *, append: bool = False) -> None:
@@ -420,10 +422,12 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
                 joined = False
         covered = _covered_head(clone, runner, timeout) if joined else ""
         joined = bool(covered)
-        fetched = joined or _fetch_twice(clone, runner, timeout)
+        failed = None if joined else _fetch_twice(clone, runner, timeout)
+        fetched = failed is None
         head = covered if joined else ref(clone, HEAD_REF, runner, timeout)
         if not head:
-            raise CloneError(f"could not fetch {clone.url} and no earlier fetch exists; retry")
+            message = f"could not fetch {clone.url} and no earlier fetch exists; retry"
+            raise CloneError(message) from failed
         if joined:
             seen = {"seen": head, "moved": False}
         elif fetched:
@@ -441,5 +445,6 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
         "age_s": age,
         "fetch_lock_wait_s": waited,
         **({"coalesced": True} if joined else {}),
+        **({"fetch_error": f"{type(failed).__name__}: {failed}"} if failed else {}),
         **seen,
     }

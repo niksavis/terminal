@@ -1,3 +1,7 @@
+---
+title: Tracker Board
+---
+
 ## Tracker Board
 
 **`python3 .basicly/kit/board/server.py serve .basicly/ledger` serves the backlog as a page

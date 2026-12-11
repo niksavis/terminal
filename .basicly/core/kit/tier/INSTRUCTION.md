@@ -1,3 +1,7 @@
+---
+title: Model Tier
+---
+
 ## Model Tier
 
 **A subagent declares a portable tier, never a model id** — `low`, `medium`, `high`,

@@ -1,3 +1,5 @@
+# Commit examples and enforcement
+
 ## Examples
 
 Valid:

@@ -1,3 +1,7 @@
+---
+title: Work Tracker
+---
+
 ## Work Tracker
 
 **Use this repository's tracker before proposing work and as work moves.**

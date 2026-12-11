@@ -181,6 +181,15 @@ class QuarantinedLineError(ValueError):
     pass
 
 
+def _fsck_command(directory: Path) -> str:
+    vault_config = _load_kit("vault_config.py", "basicly_tracker_kit_vault_config")
+    config = vault_config.load(directory.resolve())
+    if config is None:
+        return f"`fsck {directory.as_posix()}`"
+    vault = config.vault
+    return f"`fsck --vault {vault}`"
+
+
 def read_ledger(directory: Path | str) -> list[Any]:
 
     found, quarantined = events.read_events(directory)
@@ -188,8 +197,7 @@ def read_ledger(directory: Path | str) -> list[Any]:
         named = ", ".join(f"{bad.path.name}:{bad.line_number}" for bad in quarantined)
         raise QuarantinedLineError(
             f"the ledger holds {len(quarantined)} line(s) that are not events ({named}), so its "
-            "records cannot be read whole; run `fsck --vault URL` in a vault consumer, or "
-            f"`fsck {Path(directory).as_posix()}` for a local ledger, to see each line, then "
-            "restore the file from git or remove the merge-conflict lines"
+            f"records cannot be read whole; run {_fsck_command(Path(directory))} to see each "
+            "line, then restore the file from git or remove the merge-conflict lines"
         )
     return found

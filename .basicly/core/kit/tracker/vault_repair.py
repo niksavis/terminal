@@ -243,6 +243,11 @@ def check(
     clone: Any, state: Path, args: Mapping[str, Any], clock: Callable[[], float]
 ) -> dict[str, object]:
 
+    if not (clone.bare / "HEAD").is_file():
+        raise vault_clone.CloneError(
+            f"this machine has no clone of the vault {clone.url}; "
+            f"run `fetch --vault {clone.url}`, then run fsck again"
+        )
     if args.get("accept_rewrite"):
         return accept_rewrite(clone, args["accept_rewrite"], purge=bool(args.get("purge")))
     if args.get("repair"):

@@ -1,3 +1,5 @@
+# Commit message format
+
 ## Default: basicly commit
 
 ```sh
