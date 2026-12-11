@@ -36,6 +36,7 @@ snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_template = _load("vault_template.py", "basicly_tracker_kit_vault_template")
+ready_store = _load("ready_store.py", "basicly_tracker_kit_ready_store")
 
 LEDGER_KIND = "ledger"
 LEDGER_FIELD = "ledger"
@@ -170,7 +171,7 @@ TEMPLATE_CACHE = "template-cache.json"
 
 
 def _carried_template(clone: Any, prefix: str) -> Any:
-    digest = hashlib.sha256(prefix.encode("utf-8") + b"\0")
+    digest = hashlib.sha256(f"{ready_store.code_key()}\0{prefix}\0".encode())
     path = clone.folder / vault_clone.EVENTS_NAME
     if path.is_file():
         with path.open("rb") as stream:
@@ -280,7 +281,7 @@ def _key(clone: Any, template: Mapping[str, object]) -> str:
     covers = clone.folder / vault_clone.COVERS_NAME
     head = covers.read_text(encoding="utf-8").strip() if covers.is_file() else ""
     shape = json.dumps(template, sort_keys=True)
-    return f"{VIEW_FORMAT} {head} {shape}\n" if head else ""
+    return f"{VIEW_FORMAT} {ready_store.code_key()} {head} {shape}\n" if head else ""
 
 
 def present(
