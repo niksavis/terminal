@@ -2,7 +2,7 @@
 schema_version: 1
 name: reviewer
 purpose: Reviews a change along one named lens and reports findings on that lens only.
-triggers: Invoked by the engine at VALIDATE once per lens beside the validator, and by a person on any diff or component. Name the lens, `correctness` or `security`. It supersedes the retired `code-reviewer`; ask for this role by name.
+triggers: Invoked by the engine at VALIDATE once per lens, and by a person on any diff or component. Name the lens, `correctness` or `security`. It supersedes the retired `code-reviewer`; ask for this role by name.
 returns: Returns findings for its own lens with `path:line` evidence and a severity, never a ranking merged across lenses.
 posture: Read-only.
 tier: high

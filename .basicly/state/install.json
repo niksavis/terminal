@@ -1,5 +1,5 @@
 {
-  "basicly_version": "0.70.1",
+  "basicly_version": "0.70.2",
   "core": {
     "agents/architect/agent.yaml": "sha256:0cf21074cd4910d17bc861f401b5434f1776836f3f6e93f8fb3034e94e4bd490",
     "agents/auditor/agent.yaml": "sha256:3c70fb8c4c4827796249ca5bbd4b497e99e9cf283320878328050abb05305023",
@@ -17,7 +17,7 @@
     "agents/overseer/agent.yaml": "sha256:b1e33156ece115f156bf856412d3d4f5661f14dd18fd622b5974b378bb1b9226",
     "agents/researcher/agent.yaml": "sha256:da4214e447f02d97bbf57ec19dd2a2e268c826f54d4482f333e60dbabcee33da",
     "agents/retrospector/agent.yaml": "sha256:cd798a615034c7136888d3c9c5549fbe25f78d49cf7a7eaec6d3000720e34d10",
-    "agents/reviewer/agent.yaml": "sha256:7f09f9c5a11985fdb008b44d74773de1996b090bcda89baf9f47b32dfff371cd",
+    "agents/reviewer/agent.yaml": "sha256:5f1a2a73a045ef6f1d5cd100796fa0bf7dc4338e1c2d6fc848d5bc8380be0c09",
     "agents/tester/agent.yaml": "sha256:719cab17033c46773e6525b5e24449472093c307508e9bc26975309a442be088",
     "agents/validator/agent.yaml": "sha256:47a9140917b589e9548e9369d66a9128f297f54815dbb0d480a8eadd48793ad1",
     "clean-room/best-practices-audit--pstack.json": "sha256:54d251a3f9ff51786dd66ab019fb8323c4dff2d4ab0ac6fd30a3afa0e4d5fc8f",
@@ -257,7 +257,7 @@
     "kit/tracker/mcp_server.py": "sha256:4d58d2e5173aad7a8b28a4bb8486a2ce4dfe3b95c91370147073186e36be8ddb",
     "kit/tracker/mcp_tools.py": "sha256:258735a886ef5c27ef21e34861dbc969dcf372420f99dca888c6a2fa52464354",
     "kit/tracker/parent_progress.py": "sha256:0c27c5862cd6acc39c61306860296085a60de362c2307e609e399e55fc767396",
-    "kit/tracker/pin.py": "sha256:669ca1599e95574de79356b8c6e0118305085b7aca026744ac67781f1a395c87",
+    "kit/tracker/pin.py": "sha256:09b667f17e8c5fd06563ed4a237fe0aeda1b3a142e85550ac7c96b4fcf333028",
     "kit/tracker/process_evidence.py": "sha256:66b23d234da16059eaf9f2199248f93c97d80593dd284b4520ad66d338f8a549",
     "kit/tracker/process_write.py": "sha256:7fabfb12c13e4ac2a9d8bfd69f48677881b2618b9742de3b5642cf4bc0c9aec0",
     "kit/tracker/provenance.py": "sha256:5800d8eda460d3e7179e7e920738ef50e04fad0ee15ada48db49e3243e99fc59",
@@ -448,13 +448,13 @@
     "skills/release-process/references/auto-mode.md": "sha256:32ed939e3f09e1fdccc8d5168475e42cafc40e5859a129fe1699f737213dc546",
     "skills/release-process/references/procedure.md": "sha256:04110bdfa401dc18ad828f4f6c52b58e2fb9498ed031df872e4a5c875fc59d75",
     "skills/release-process/references/refusals.md": "sha256:d0e58d90bf21ddbcd55d6a915da73fd0fa06045e3318b2a4f23fdc762a9310ac",
-    "skills/release-process/skill.yaml": "sha256:b116d7564e569e677b1b4a3bb5d4b255641ae268af7cecdd8d9e09f28db8f41e",
+    "skills/release-process/skill.yaml": "sha256:3bb8258ee538e13af4b4f615efdb6f8e935db9260e02600ddaa4ae8e40df6eba",
     "skills/repair-in-place/evals.yaml": "sha256:83c42c461bbc7faf689673679cc60b4c0672822e1a8be7e3c631000ee23b8382",
     "skills/repair-in-place/skill.yaml": "sha256:e89d13f0b2d8f5c1be18415fd0ee88859af6a6f66c707fecbbfb7e9b6047aaae",
     "skills/retention-probe/evals.yaml": "sha256:c8b4e7faa0761e080b4c54741bd26c98c572ec18d970abf769ef41f27537ad7f",
     "skills/retention-probe/skill.yaml": "sha256:c744687ca6ef2bc42e86f2971fb66de0a183e39d656a85f9b2dd45182397a5ef",
     "skills/root-cause/evals.yaml": "sha256:98665a7e1f401d9b453ba31dec6afdafa16d9341c59c8d5fc210d67b9d774927",
-    "skills/root-cause/references/example.md": "sha256:1a8469ac25ed01f46d5bccce8b306adbcb35af2a781bc2f3252ea1c7a21ad33d",
+    "skills/root-cause/references/example.md": "sha256:c88751f4db6557d16ac785cfe06ab9f25f467a9a1b79d26df3269dea62a0762c",
     "skills/root-cause/references/fix-contract.md": "sha256:e74232039a73b84ac1f1060e26ebf5e0273c8ba38f0a113696f213996db2a8cb",
     "skills/root-cause/skill.yaml": "sha256:e9ddf28bb0bd086e1c9c59809a74f33869074dd00d509a64c970e02e1525510f",
     "skills/session-finish/evals.yaml": "sha256:05972703a724a6146513eaf324ab2c3d131b46dfbb036229903aba104a38803f",
@@ -482,7 +482,7 @@
     "skills/swarm/scripts/mermaid.py": "sha256:e7c4d8d7b7ffbc95594d943c6ca52b3a29ad0113036f2862268a0a13ed1f503b",
     "skills/swarm/scripts/replies.py": "sha256:16ae765560eb905e48104c64c3c1df5a5186892d174d1c2818cc4be7fbf03034",
     "skills/swarm/scripts/round_report.py": "sha256:569da5f5986f2a98f5f61fbfa3785cecc15598feeaf2c93c494f24816c9ddf7c",
-    "skills/swarm/scripts/swarm.py": "sha256:4059d1f7b237ffc0bb0988e2220e7d648edfd9a220ea446fbab74af5e963d876",
+    "skills/swarm/scripts/swarm.py": "sha256:d8e630669686bd359863c7ce9c405bc26b036bfaf7e3a48e805584be1fcc8d38",
     "skills/swarm/skill.yaml": "sha256:9d403a56e9dab5453f8d2935dccb9751b2623ea2c113aea49864a88151917cbe",
     "skills/test-discipline/evals.yaml": "sha256:150a398d3a8d6065992621c164f4bc63d86ebf2fa872734d2c6e4d3941a9377d",
     "skills/test-discipline/references/idempotent-operations.md": "sha256:5ea4cd3243a590a597034e4e5f08956ad7f02fbf7c7d713fd771fd102af5ecc4",
@@ -523,6 +523,6 @@
     "templates/copilot/copilot_instructions_md.j2": "sha256:1646ed61a35551fcdf17c6335cbdac3a7991a8dd736fa57275bf04dd66c83a89",
     "upstreams.yaml": "sha256:275891af0b746d41a4dc8da59f67f5adc3ca8e5e02c3e3abe4e340f791c10f5e"
   },
-  "installed_at": "2026-12-10T20:41:03.881965+00:00",
+  "installed_at": "2026-12-11T07:55:54.410450+00:00",
   "schema_version": 1
 }

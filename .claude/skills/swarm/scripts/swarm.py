@@ -185,23 +185,23 @@ def cmd_tally(args: argparse.Namespace) -> int:
 def _load_state(path: Path) -> dict:
     start = "start a new climb with: climb-init --state NEW.json --properties a,b,c"
     if not path.is_file():
-        raise SystemExit(f"hill-climb: no state at {path}; {start}")
+        raise SystemExit(f"swarm climb: no state at {path}; {start}")
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
-        raise SystemExit(f"hill-climb: {path} is not a climb state file; {start}") from None
+        raise SystemExit(f"swarm climb: {path} is not a climb state file; {start}") from None
     if not isinstance(state, dict) or not {"properties", "cap", "rounds"} <= set(state):
-        raise SystemExit(f"hill-climb: {path} is not a climb state file; {start}")
+        raise SystemExit(f"swarm climb: {path} is not a climb state file; {start}")
     return state
 
 
 def cmd_climb_init(args: argparse.Namespace) -> int:
     if args.state.exists():
-        raise SystemExit(f"hill-climb: {args.state} exists; one state file per climb")
+        raise SystemExit(f"swarm climb: {args.state} exists; one state file per climb")
     properties = _names(args.properties, "property")
     low, high = PROPERTY_RANGE
     if not low <= len(properties) <= high:
-        raise SystemExit(f"hill-climb: fix {low} to {high} properties in round 0")
+        raise SystemExit(f"swarm climb: fix {low} to {high} properties in round 0")
     args.state.parent.mkdir(parents=True, exist_ok=True)
     state = {"properties": properties, "cap": args.cap, "rounds": []}
     args.state.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
@@ -258,7 +258,7 @@ def cmd_climb_round(args: argparse.Namespace) -> int:
     lenses = _names(args.lenses, "lens")
     refusal = _round_refusal(state, args, lenses)
     if refusal:
-        raise SystemExit(f"hill-climb: {refusal}")
+        raise SystemExit(f"swarm climb: {refusal}")
     refuse_unlisted(args.dir, lenses, "--lenses")
     reports = [read_report(args.dir, lens, "grades") for lens in lenses]
     broken = [report for report in reports if report.status != "ok"]
@@ -290,11 +290,11 @@ def cmd_climb_round(args: argparse.Namespace) -> int:
         return 1
     important = sum(item["severity"] == "important" for item in merge(reports))
     if not 0 <= args.refuted <= important:
-        raise SystemExit(f"hill-climb: --refuted must be 0 to {important}, the important count")
+        raise SystemExit(f"swarm climb: --refuted must be 0 to {important}, the important count")
     try:
         metrics = round_metrics(args.dir, lenses, state["rounds"], merge(reports), args.usage)
     except (OSError, ValueError) as error:
-        raise SystemExit(f"hill-climb: usage evidence refused: {error}") from error
+        raise SystemExit(f"swarm climb: usage evidence refused: {error}") from error
     state["rounds"].append({
         "lenses": lenses,
         "dir": str(args.dir.resolve()),
