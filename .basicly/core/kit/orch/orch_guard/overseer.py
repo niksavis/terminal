@@ -43,6 +43,7 @@ OTHER_TOOLS = frozenset({
 LANE_PREFIX = "overseer-"
 LANES = ".worktrees"
 LANE_NAME = re.compile(r"overseer-[a-z0-9][a-z0-9-]*")
+RECORD_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 STATE_FILES = ("memory.md", "state.json")
 PART = r"(?!\.)[^/]+"
 GUIDE = re.compile(
@@ -249,7 +250,8 @@ def write_refusal(event: dict[str, object], environ: dict[str, str]) -> str | No
     if home is None:
         return (
             f"overseer guard: {path} is outside your lane. Make a lane with "
-            f"`basicly worktree create {LANE_PREFIX}NAME` and write there, or file a record."
+            f"`basicly worktree create {LANE_PREFIX}NAME --record RECORD` and write there, "
+            "or file a record."
         )
     name = path.relative_to(home.resolve()).as_posix()
     if not allowed_path(name):
@@ -337,8 +339,11 @@ def _seat(args: list[str]) -> bool:
 def _basicly(args: list[str], here: Path) -> bool:
     if args[:1] == ["tracker"]:
         return args[1:2] != [] and args[1] in TRACKER_READS
+    if args[:1] == ["worktree"] and len(args) == 5 and args[1:2] == ["create"]:
+        named = args[3] == "--record" and RECORD_ID.fullmatch(args[4]) is not None
+        return named and LANE_NAME.fullmatch(args[2]) is not None
     if args[:1] == ["worktree"] and len(args) == 3:
-        return args[1] in {"create", "cleanup"} and LANE_NAME.fullmatch(args[2]) is not None
+        return args[1] == "cleanup" and LANE_NAME.fullmatch(args[2]) is not None
     return lane(here) is not None and (args == STAGED or (len(args) == 1 and args[0] in CHECKS))
 
 

@@ -200,7 +200,11 @@ def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str |
             found,
             brief.notes(held),
             commands.session_lines(cwd, environ),
-            today=brief.Today(goals.brief_lines(held, day), goal_gate.brief_lines(held, day)),
+            today=brief.Today(
+                goals.brief_lines(held, day),
+                goal_gate.brief_lines(held, day),
+                brief.read(store.find(cwd, environ), log.repo_root(cwd)),
+            ),
         )
         start_steps.mark(cwd, environ)
         return rendered
