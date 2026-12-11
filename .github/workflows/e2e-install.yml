@@ -214,7 +214,7 @@ jobs:
               $dir = [Environment]::ExpandEnvironmentVariables($entry).TrimEnd('\')
               $protected = @($keep | Where-Object { $dir -like "$_*" }).Count -gt 0
               $hit = @($tools | Where-Object { Test-Path -LiteralPath (Join-Path $dir $_) })
-              if ($hit.Count -gt 0 -and -not $protected) { Write-Output "removed from $scope PATH: $dir ($($hit -join ', '))" } else { $entry }
+              if ($hit.Count -gt 0 -and -not $protected) { Write-Host "removed from $scope PATH: $dir ($($hit -join ', '))" } else { $entry }
             }
             [Environment]::SetEnvironmentVariable('Path', ($kept -join ';'), $scope)
           }
@@ -237,14 +237,17 @@ jobs:
       - name: Install as a consumer on the bare host
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
           $log = Join-Path $env:RUNNER_TEMP 'first.log'
           powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 --unattended --agents $env:AGENTS *>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 failed with exit code $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0
           if ((Get-Content -Raw $log) -notmatch 'Setup complete\.') { throw 'The first run did not end with Setup complete.' }
       - name: Check the version lines on Windows and in WSL
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
           foreach ($tool in 'uv', 'python', 'node', 'claude', 'copilot', 'codex') {
             $cmd = Get-Command $tool -ErrorAction SilentlyContinue
@@ -256,9 +259,11 @@ jobs:
           if ((node --version 2>&1) -notmatch '^v26\.') { throw 'node on Windows is not v26' }
           wsl -- bash -lc 'export PATH="$HOME/.local/bin:$PATH"; for t in uv python3 node claude copilot codex; do command -v "$t" >/dev/null || { echo "$t is missing in WSL"; exit 1; }; printf "wsl %s: %s\n" "$t" "$("$t" --version 2>&1 | head -n 1)"; done; python3 --version | grep -Eq "^Python 3\.14\." && node --version | grep -Eq "^v26\."'
           if ($LASTEXITCODE -ne 0) { throw 'The WSL version check failed' }
+          $global:LASTEXITCODE = 0
       - name: Run setup again and expect present tools
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
           $log = Join-Path $env:RUNNER_TEMP 'second.log'
           powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 --unattended --agents $env:AGENTS *>&1 | Tee-Object -FilePath $log
@@ -270,6 +275,7 @@ jobs:
           if ($output -notmatch 'Node\.js v26\.[\d.]+ is (present|up to date) on Windows') { throw 'Node.js was not reported as present or up to date on Windows' }
           if ($output -match ': install (uv|Node\.js|Python 3\.14)\b') { throw 'The second run installed uv, Node.js or Python again' }
           Write-Output 'The second run asked nothing and reported uv, Python and Node.js as present.'
+          $global:LASTEXITCODE = 0
 
   windows-without-wsl:
     runs-on: windows-latest
