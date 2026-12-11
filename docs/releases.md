@@ -44,6 +44,8 @@ The scripts in the repository default to `main`, so a clone and the e2e test run
   | `linux` | `ubuntu-latest` | `install.sh --unattended --agents all --herdr`, then `install.sh --only report`, each exit with code 0 |
   | `macos` | `macos-latest` | the same, after `wget` is present |
   | `windows-wsl` | `windows-latest`, with Ubuntu 24.04 from `Vampire/setup-wsl` | `install.ps1 --unattended --agents all --herdr`, then `install.ps1 --only report`, each exit with code 0 |
+  | `linux-container` | `ubuntu:24.04` and `debian:12` containers with only `curl`, `git`, `wget`, `ca-certificates` and `sudo` | `install.sh --unattended --agents all` installs uv, Python 3.14 and Node 26; a second run reports them as present and installs none again |
+  | `windows-bare` | `windows-latest` with uv, Python and Node.js removed from `PATH`, and Ubuntu 24.04 from `Vampire/setup-wsl` | the same two runs with `install.ps1`; the job first names each tool it still finds, and fails when uv, Python or Node.js is still on `PATH` |
   | `windows-without-wsl` | `windows-latest`, no distro | setup stops at the prerequisite check and installs nothing |
 
 - Triggers: `release.yml` runs it for each tag push (`v*`), next to `quality-gates`, and the weekly schedule and **Run workflow** on the Actions tab run it too. On demand, you can set the ref to install and the `--agents` value.
