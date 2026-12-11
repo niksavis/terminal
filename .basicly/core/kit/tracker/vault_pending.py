@@ -76,7 +76,8 @@ def projection(published: Any, pending: Any, want: Any) -> tuple:
 
 
 def _digest(paths: tuple[Path, ...], template: Any) -> str:
-    digest = hashlib.sha256(json.dumps(template, sort_keys=True).encode("utf-8"))
+    shape = json.dumps(template, sort_keys=True)
+    digest = hashlib.sha256(f"{vault_view.ready_store.code_key()}\0{shape}".encode())
     for path in paths:
         digest.update(b"\0" + path.name.encode("utf-8") + b"\0")
         if path.is_file():

@@ -1,5 +1,5 @@
 {
-  "basicly_version": "0.71.0",
+  "basicly_version": "0.71.1",
   "core": {
     "agents/architect/agent.yaml": "sha256:0cf21074cd4910d17bc861f401b5434f1776836f3f6e93f8fb3034e94e4bd490",
     "agents/auditor/agent.yaml": "sha256:3c70fb8c4c4827796249ca5bbd4b497e99e9cf283320878328050abb05305023",
@@ -257,7 +257,7 @@
     "kit/tracker/mcp_server.py": "sha256:4d58d2e5173aad7a8b28a4bb8486a2ce4dfe3b95c91370147073186e36be8ddb",
     "kit/tracker/mcp_tools.py": "sha256:258735a886ef5c27ef21e34861dbc969dcf372420f99dca888c6a2fa52464354",
     "kit/tracker/parent_progress.py": "sha256:0c27c5862cd6acc39c61306860296085a60de362c2307e609e399e55fc767396",
-    "kit/tracker/pin.py": "sha256:bf79dcc5374b9befddcc4f2e09e952b86a934306aab12768e10234506f86fc4d",
+    "kit/tracker/pin.py": "sha256:ef456e1df1599786cc3b128c084a26f1cc02167b54176bc0123d600423654830",
     "kit/tracker/process_evidence.py": "sha256:66b23d234da16059eaf9f2199248f93c97d80593dd284b4520ad66d338f8a549",
     "kit/tracker/process_write.py": "sha256:7fabfb12c13e4ac2a9d8bfd69f48677881b2618b9742de3b5642cf4bc0c9aec0",
     "kit/tracker/provenance.py": "sha256:5800d8eda460d3e7179e7e920738ef50e04fad0ee15ada48db49e3243e99fc59",
@@ -295,7 +295,7 @@
     "kit/tracker/vault_migrate.py": "sha256:a839b98773e548fd60a7448fa75b5570b202abed2554b7178817cef85663c9ea",
     "kit/tracker/vault_migration_cli.py": "sha256:014ee644b466eb05caf55ac98131814c60cba0501171d38fe7e304fd7932ae40",
     "kit/tracker/vault_orch.py": "sha256:69fff356d3e172f0e7ed636817cd6276d6240e5eac37ac56bd96a867988eaf90",
-    "kit/tracker/vault_pending.py": "sha256:ccb113ea79fd7e19d1273e49ba946ef81b64a8491236b518a256f89707519c77",
+    "kit/tracker/vault_pending.py": "sha256:e7868434c1f22af450dc998c12c311fecb6eaed303c51f2cdc54a511a3cd1aaa",
     "kit/tracker/vault_personal.py": "sha256:77d595c83698ec74c353fa11e17bfeb681d847d80d59e478f3670055ae0ac1b5",
     "kit/tracker/vault_private.py": "sha256:d9e02b9bc51e4b0c02ed966ae75288fa2f12910953e88d91e3d950f496681323",
     "kit/tracker/vault_push_guard.py": "sha256:58e62583ee4f917d5d8f1cce6e13df3a367a2ddd6acb1bb037728a43dc690059",
@@ -308,7 +308,7 @@
     "kit/tracker/vault_shapes.py": "sha256:b31c147948154ea47cd6f3407b18cf9c4efda4aacdcea2c04671e6565644f51b",
     "kit/tracker/vault_share.py": "sha256:40c8958adae169f694f249e782d4bb3892a14a01e08b80154d042442eb323d3f",
     "kit/tracker/vault_template.py": "sha256:a19b55c3458842508ccbd90ab8ab150a5da9c0b3de80ca5c9db21ec4cbb639f3",
-    "kit/tracker/vault_view.py": "sha256:0513d56837c0f67e1ac3c71869ce0e83d69cc6ee73fd89fc6163ff5175d61043",
+    "kit/tracker/vault_view.py": "sha256:58a70d68398e832d350716943a35e4f5ad2510be7438f36541444efb45774b5a",
     "kit/tracker/vault_write.py": "sha256:9fb417a48c39ec796daf7d75002e97964cf19446f62544f4f4c9edde4c2412c5",
     "kit/tracker/verdict_merge.py": "sha256:f48af4d897bfbd2bda6ad758765cc7de90dc0d02536e572dc5078b346e4dbb9e",
     "kit/tracker/views.py": "sha256:a28d0ed6ebd0e608dd722e8fb644c2740d85e9c545f2c282b5fecf43035b05c6",
@@ -523,6 +523,6 @@
     "templates/copilot/copilot_instructions_md.j2": "sha256:1646ed61a35551fcdf17c6335cbdac3a7991a8dd736fa57275bf04dd66c83a89",
     "upstreams.yaml": "sha256:275891af0b746d41a4dc8da59f67f5adc3ca8e5e02c3e3abe4e340f791c10f5e"
   },
-  "installed_at": "2026-12-11T13:05:51.509769+00:00",
+  "installed_at": "2026-12-11T14:21:59.496198+00:00",
   "schema_version": 1
 }
