@@ -2009,6 +2009,7 @@ def test_missing_system_packages_on_a_fresh_image_include_podman_docker() -> Non
         "bubblewrap",
         "socat",
         "libatomic1",
+        "xz-utils",
         "podman-docker",
     ]
 
@@ -2033,7 +2034,8 @@ def test_one_probe_reads_every_system_package_and_the_docker_choice() -> None:
         def run(self, command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
             del kwargs
             self.commands.append(command)
-            listed = "zsh\ntmux\ntree\npodman\nbubblewrap\nsocat\nlibatomic1\npodman-docker\n"
+            names = ["zsh", "tmux", "tree", "podman", "bubblewrap", "socat", "libatomic1"]
+            listed = "\n".join([*names, "xz-utils", "podman-docker", ""])
             return subprocess.CompletedProcess(args=command, returncode=0, stdout=listed)
 
     runner = ListingRunner()
@@ -2068,6 +2070,7 @@ def _run_system_packages(
         "podman",
         "bubblewrap",
         "libatomic1",
+        "xz-utils",
         "docker.io",
     })
     with (
