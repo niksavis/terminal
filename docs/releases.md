@@ -48,6 +48,8 @@ The scripts in the repository default to `main`, so a clone and the e2e test run
   | `windows-bare` | `windows-latest` with uv, Python and Node.js removed from `PATH`, and Ubuntu 24.04 from `Vampire/setup-wsl` | the same two runs with `install.ps1`; the job first names each tool it still finds, and fails when uv, Python or Node.js is still on `PATH` |
   | `windows-without-wsl` | `windows-latest`, no distro | setup stops at the prerequisite check and installs nothing |
 
+- Time limit: `e2e-install` is a release check and must finish within 10 minutes of wall time. Every workflow that runs on pull requests must finish within 5 minutes (principal decision, 2026-12-11).
+
 - Triggers: `release.yml` runs it for each tag push (`v*`), next to `quality-gates`, and the weekly schedule and **Run workflow** on the Actions tab run it too. On demand, you can set the ref to install and the `--agents` value.
 - It blocks a release. The `release` job waits for `quality-gates` and for this test, and publishes only when both pass. So the test runs on the tagged tree, and no separate run on `main` is needed before the tag.
 - A failed test after a tag is fixed forward: fix the cause on `main` and cut the next patch tag. A pushed tag is never deleted or moved.
