@@ -7,7 +7,8 @@ from typing import Any
 LABEL = "overseer"
 LABELS_FIELD = "labels"
 DESCRIPTION_FIELD = "description"
-WATCHED = (LABELS_FIELD, DESCRIPTION_FIELD)
+RESOLUTION_FIELD = "close_resolution"
+WATCHED = (LABELS_FIELD, DESCRIPTION_FIELD, RESOLUTION_FIELD)
 SECTIONS = (
     "## Failure",
     "## Evidence",
@@ -20,6 +21,12 @@ SECTIONS = (
 )
 FAILURE = SECTIONS[0]
 AFTER = "## After measurement"
+CANCELLED = "## Cancelled"
+CANCELLED_RESOLUTION = "cancelled"
+DECIDED_BY = re.compile(r"^Decided by:\s*(\S.*)$", re.MULTILINE)
+DECIDED_AT = re.compile(r"^Decided at:\s*\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", re.MULTILINE)
+NO_CHANGE = re.compile(r"^No change was built\.$", re.MULTILINE)
+UNFILLED_WHO = frozenset({"who", "tbd", "todo", "unknown", "n/a"})
 COMMIT = re.compile(r"\b[0-9a-f]{40}\b")
 OWNER_ITEM = re.compile(r"classifier refusal|permission prompt", re.IGNORECASE)
 IN_PROGRESS = "in_progress"
@@ -44,6 +51,7 @@ def _start(state: Any) -> dict[str, Any]:
         "description": str(held.get(DESCRIPTION_FIELD) or ""),
         "status": state.status if state is not None else None,
         "moved": None,
+        "resolution": str(held.get(RESOLUTION_FIELD) or ""),
     }
 
 
@@ -63,6 +71,8 @@ def views(events: Any, states: Mapping[str, Any], drafts: Sequence[Any]) -> dict
             view["labels"] = _labels(payload.get("value"))
         elif draft.kind == events.KIND_FIELD and payload.get("name") == DESCRIPTION_FIELD:
             view["description"] = str(payload.get("value") or "")
+        elif draft.kind == events.KIND_FIELD and payload.get("name") == RESOLUTION_FIELD:
+            view["resolution"] = str(payload.get("value") or "")
         elif draft.kind == events.KIND_STATUS:
             view["status"] = view["moved"] = payload.get("status")
     return found
@@ -76,6 +86,27 @@ def _busy(states: Mapping[str, Any], record: str) -> list[str]:
         and not state.tombstoned
         and state.status == IN_PROGRESS
         and LABEL in _labels(state.fields.get(LABELS_FIELD))
+    )
+
+
+def _cancelled_held(record: str, body: str) -> bool:
+    who = DECIDED_BY.search(body)
+    if who is None or who.group(1).strip().lower() in UNFILLED_WHO or who.group(1).startswith("<"):
+        return False
+    return (
+        bool(DECIDED_AT.search(body))
+        and re.search(rf"^Record:\s*{re.escape(record)}$", body, re.MULTILINE) is not None
+        and bool(NO_CHANGE.search(body))
+    )
+
+
+def _cancelled_problem(record: str, text: str, section: Section) -> str:
+    if _cancelled_held(record, section(text, CANCELLED)):
+        return ""
+    return (
+        f"closing {record} as cancelled needs a {CANCELLED!r} section with 3 parts, each on its "
+        "own line: 'Decided by: WHO', 'Decided at: UTC TIME like 2026-01-31T09:30:00Z' and "
+        f"'Record: {record}', then the sentence 'No change was built.'"
     )
 
 
@@ -100,6 +131,8 @@ def problem(
             f"{record} would be the {LIMIT + 1}rd {LABEL} record in progress; at most {LIMIT} "
             f"run at once ({', '.join(busy)}); finish or release one first"
         )
+    if view["moved"] == CLOSED and view.get("resolution") == CANCELLED_RESOLUTION:
+        return _cancelled_problem(record, text, section)
     if view["moved"] == CLOSED and not COMMIT.search(section(text, AFTER)):
         return (
             f"closing {record} needs its after-measurement: a {AFTER!r} section with the "

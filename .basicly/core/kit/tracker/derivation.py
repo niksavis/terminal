@@ -67,6 +67,7 @@ class Vocabulary:
         "draft",
         "pinned",
     })
+    held_statuses: frozenset[str] = frozenset({"blocked"})
     closed_statuses: frozenset[str] = frozenset({"closed", "tombstone"})
     blocking_types: frozenset[str] = frozenset({"blocks"})
     parent_child_type: str = "parent-child"
@@ -176,7 +177,7 @@ def is_ready(
 
     if view.tombstoned:
         return False
-    if not is_dispatchable(view.status, vocabulary):
+    if not is_dispatchable(view.status, vocabulary) or view.status in vocabulary.held_statuses:
         return False
     if open_children(view.record, views, children, vocabulary):
         return False

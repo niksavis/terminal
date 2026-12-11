@@ -2,6 +2,8 @@
 
 Reference for `basicly loop preflight` and `basicly loop supervise`.
 
+`basicly loop supervise` is deprecated and is removed in a later release. It prints a warning that names the replacement: run `basicly loop run <id>` for each record.
+
 ## Task scope and optional spending limits
 
 The task request authorizes its lanes and their phase transitions; a pass needs no grant or token ceiling.
@@ -56,7 +58,7 @@ Give the size of the change you measured. Say that a manual handoff has no agent
 - A detached supervisor prints a pid and a log path. Read the log for `^routed:`, `[merged]`, `^blocked:` and `supervise exit=`.
   A launch that refuses (lock held, empty lane selection) writes the refusal on the last line of that log.
 - `--max-passes` and `loop stop` both exit non-zero and write `stopped: ...` in the pass log, with the requester and the reason.
-- `loop stop` writes a marker that the supervisor reads between rounds. Every dispatched lane lands. No new lane starts.
+- `loop stop` is deprecated with `supervise` and has no replacement. It writes a marker that the supervisor reads between rounds. Every dispatched lane lands. No new lane starts.
   The command prints the lanes it waits on and returns when the session ends.
 
 ## Watch a lane
