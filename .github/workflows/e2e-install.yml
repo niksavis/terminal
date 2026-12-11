@@ -137,11 +137,29 @@ jobs:
   windows-wsl:
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        distribution:
+          - Ubuntu-24.04
+          - Debian-13
     steps:
       - uses: actions/checkout@v4
       - uses: Vampire/setup-wsl@v7
         with:
-          distribution: Ubuntu-24.04
+          distribution: ${{ matrix.distribution }}
+      - name: Install the documented prerequisites in WSL
+        shell: wsl-bash {0}
+        run: |
+          missing=""
+          for tool in git curl wget; do
+            command -v "${tool}" >/dev/null || missing="${missing} ${tool}"
+          done
+          echo "missing before setup:${missing:- none}"
+          if [ -n "${missing}" ]; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y git curl wget
+          fi
       - name: Install ripgrep with winget, to test the replace option
         id: winget
         continue-on-error: true
@@ -183,6 +201,29 @@ jobs:
           $rows
           if ($rows.Count -lt 2) { throw 'terminal status does not list gitleaks on both sides' }
           foreach ($row in $rows) { if (($row.Trim() -split '\s+')[1] -notmatch '^v?\d+(\.\d+)+') { throw "gitleaks has no version: $row" } }
+      - name: Check that the cli-tools skill on Windows equals the bundled projection
+        shell: powershell
+        run: |
+          $bundle = Join-Path $env:GITHUB_WORKSPACE 'terminal_setup\templates\cli-tools'
+          $skill = Join-Path $env:USERPROFILE '.claude\skills\cli-tools'
+          if (-not (Test-Path (Join-Path $skill 'SKILL.md'))) { throw "no cli-tools skill in $skill" }
+          $want = @(Get-ChildItem -Recurse -File $bundle | ForEach-Object { $_.FullName.Substring($bundle.Length + 1) } | Sort-Object)
+          $have = @(Get-ChildItem -Recurse -File $skill | ForEach-Object { $_.FullName.Substring($skill.Length + 1) } | Sort-Object)
+          if (Compare-Object $want $have) { throw "file lists differ: $(Compare-Object $want $have | Out-String)" }
+          foreach ($name in $want) {
+            $a = [IO.File]::ReadAllText((Join-Path $bundle $name)) -replace "`r`n", "`n"
+            $b = [IO.File]::ReadAllText((Join-Path $skill $name)) -replace "`r`n", "`n"
+            if ($a -cne $b) { throw "content differs: $name" }
+          }
+          Write-Output "Windows cli-tools skill: $($want.Count) files equal the bundled projection."
+      - name: Check that the cli-tools skill in WSL equals the Windows copy
+        shell: wsl-bash {0}
+        run: |
+          profile="$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
+          windows="$(wslpath -u "${profile}")/.claude/skills/cli-tools"
+          test -f "${HOME}/.claude/skills/cli-tools/SKILL.md" || { echo "no cli-tools skill in ${HOME}/.claude/skills"; exit 1; }
+          diff -r --strip-trailing-cr "${windows}" "${HOME}/.claude/skills/cli-tools"
+          echo "WSL cli-tools skill: $(find "${HOME}/.claude/skills/cli-tools" -type f | wc -l) files equal the Windows copy."
       - name: Check that the setup copy replaced the winget ripgrep
         if: steps.winget.outcome == 'success'
         shell: powershell

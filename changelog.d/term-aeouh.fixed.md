@@ -1,0 +1,1 @@
+- Setup on Windows now installs `xz-utils` in the WSL distro, so the Node.js install no longer fails on a fresh Debian WSL.
