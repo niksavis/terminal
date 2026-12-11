@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_runner import load_cache, project_root, run_checks
+from check_runner import load_cache, load_checks, project_root, run_checks
 from engine_verify import cache_savings
 
 
@@ -45,6 +45,10 @@ def pushed_paths(root: Path, refs: str) -> list[str] | None:
     return sorted(paths) if seen else None
 
 
+def has_push_checks(root: Path) -> bool:
+    return bool(load_checks(root, "push"))
+
+
 def _local_push(root: Path) -> int:
     refs = os.environ.get("BASICLY_PUSH_REFS") or sys.stdin.read()
     changed = pushed_paths(root, refs)
@@ -53,7 +57,10 @@ def _local_push(root: Path) -> int:
         return 0
     scope = "every fast check" if changed is None else f"fast checks for {len(changed)} files"
     print(f"pre-push: {scope}; continuous integration runs the full suite")
-    return run_checks(root, "fast", changed=changed, pushed=refs)
+    fast = run_checks(root, "fast", changed=changed, pushed=refs)
+    if fast != 0 or not has_push_checks(root):
+        return fast
+    return run_checks(root, "push", changed=changed, pushed=refs)
 
 
 def main() -> int:

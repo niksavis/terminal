@@ -14,6 +14,7 @@ CONFIG_FILE = "basicly.toml"
 
 FRAGMENT_DIR = "basicly.d"
 COMMIT_MODE = "fast"
+PUSH_MODE = "push"
 
 VENV_CONFIG = Path(".venv") / "pyvenv.cfg"
 
@@ -114,10 +115,10 @@ def _mode_entries(repo_root: Path, mode: str | None) -> list[dict]:
             )
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
-        for flag in ("exclusive", "fix_paths"):
+        for flag in ("exclusive", "fix_paths", "push"):
             if not isinstance(entry.get(flag, False), bool):
                 raise SystemExit(f"{source}: check {name!r} '{flag}' must be true or false")
-        if mode is None or mode in modes:
+        if mode is None or mode in modes or (mode == PUSH_MODE and entry.get("push", False)):
             entries.append(entry)
     return entries
 

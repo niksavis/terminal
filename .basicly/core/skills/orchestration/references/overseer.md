@@ -36,6 +36,8 @@ Label it `overseer` and `orchestration-kit` or `harness`. Its description holds 
 
 Close it only with an `## After measurement` section: the script output and the full 40-character commit that recorded it. The tracker refuses the close without that commit. It also refuses a third record in progress and a record whose failure is a classifier refusal or a permission prompt.
 
+To close it with `--resolution cancelled` instead, when no change was built, write a `## Cancelled` section with 4 lines: `Decided by: WHO`, `Decided at: UTC TIME like 2026-01-31T09:30:00Z`, `Record: RECORD-ID` and `No change was built.`. The tracker refuses a missing, empty or placeholder section.
+
 ## The limits
 
 - At most 2 records in progress. No second change to the same file within 24 hours unless a measurement shows that the first one failed.

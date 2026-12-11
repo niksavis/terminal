@@ -234,7 +234,7 @@ Read them with `basicly tracker show <issue>`.
 
 ## Many lanes
 
-Use `preflight` and `supervise` over an epic for parallel work.
+Use `preflight` and `supervise` over an epic for parallel work. `supervise` is deprecated and is removed in a later release; use `basicly loop run <id>` for each record.
 Only a human sets a limit on lanes. Control cost by the size of the work.
 Keep two or fewer agents in the base checkout. Put every other agent in its own worktree.
 
@@ -250,7 +250,7 @@ basicly loop stop <epic> --reason "<why>" --by <name>           # finish the cur
 - **Start a supervisor with `--detach`.** A round can outlast the timeout of the agent's shell tool.
   Read the log file it prints. Commit the ledger before you start it again.
 - **Do not push while a pass holds the lock.** Read in the base. Write in your own worktree until `loop stop` returns.
-- `loop stop` refuses when nothing supervises that root. A stale lock is taken only from a holder with a stale heartbeat.
+- `loop stop` is deprecated with `supervise` and has no replacement. It refuses when nothing supervises that root. A stale lock is taken only from a holder with a stale heartbeat.
 - `--label <label>` fans out over the issues with that label instead of the epic's children.
 
 Read optional spending limits, the band table, and lane observations in
