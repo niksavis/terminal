@@ -134,7 +134,14 @@ def _lane(found: Delegation, execute: Exec) -> Path:
     path = adapters.lane_path(found.repo, found.lane)
     if path.exists():
         return path
-    done = execute(["basicly", "worktree", "create", found.lane], found.repo, None)
+    made = install.create_args(
+        ["basicly"],
+        found.lane,
+        found.record,
+        lambda argv, cwd: execute(argv, cwd, None),
+        found.repo,
+    )
+    done = execute(made, found.repo, None)
     if done.code != 0 or not path.exists():
         raise RefusedError(
             f"orch delegate: basicly worktree create {found.lane} failed (exit {done.code}) in "

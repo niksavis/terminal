@@ -31,6 +31,12 @@ def run_step(argv: list[str], cwd: Path) -> runner.Done:
     return runner.attempt(argv, TIMEOUT, str(cwd))
 
 
+def create_args(basicly: list[str], lane: str, record: str, execute: Exec, cwd: Path) -> list[str]:
+    shown = execute([*basicly, "worktree", "create", "--help"], cwd)
+    named = ["--record", record] if "--record" in shown.out else []
+    return [*basicly, "worktree", "create", lane, *named]
+
+
 @dataclass(frozen=True)
 class Target:
     name: str
@@ -139,9 +145,8 @@ class Installer:
             if title == subject(t.record):
                 return f"{t.name}: lane {t.lane} already holds commit {head} {title}; no new commit"
         else:
-            self._step(
-                t, "basicly worktree create", self._basicly("worktree", "create", t.lane), t.root
-            )
+            made = create_args(self._basicly(), t.lane, t.record, self.execute, t.root)
+            self._step(t, "basicly worktree create", made, t.root)
         self._step(t, "basicly install", self._basicly("install"), t.lane_path)
         self._step(t, "git add", ["git", "add", "--all"], t.lane_path)
         staged = self.execute(["git", "diff", "--cached", "--quiet"], t.lane_path)

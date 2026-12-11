@@ -34,6 +34,8 @@ HEAD = re.compile(
     r"(?: replaces (?P<replaces>\S+))?\]"
 )
 PENDING = 2
+TASK_MAX = 200
+PREFIX = 12
 USAGE = "orch goal set --repo NAME --goal TEXT --proof COMMAND [--replace]"
 NO_SOURCE = (
     "orch goal set refuses: no confirmation source at {adapter}. The owner confirms each "
@@ -288,13 +290,22 @@ def prepare(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> Pre
     return Prepared(adapter, tracker, target, Entry(day, repo, goal, proof, sign, replaces))
 
 
+def board_task(entry: Entry) -> tuple[str, str]:
+    title = f"Goal {entry.day} {entry.repo} [{entry.sign[:PREFIX]}]: {entry.goal}"
+    why = f"Confirms the {entry.repo} goal for {entry.day}; proof: {entry.proof}"
+    return title[:TASK_MAX], why[:TASK_MAX]
+
+
 def check_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str:
     entry = prepare(args, cwd, environ).entry
     tail = f" replaces {entry.replaces}" if entry.replaces else ""
+    title, why = board_task(entry)
     return "\n".join([
         f"goal check passed for {entry.repo} on {entry.day}{tail}; no goal was written",
         f"Digest: {entry.sign}",
-        f"next: {USAGE}",
+        f"next: add the board task for the owner: title: {title}",
+        f"why: {why}",
+        f"then, after the owner confirms it: {USAGE}",
     ])
 
 
@@ -304,7 +315,15 @@ def set_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str], call:
     argv = [str(ready.adapter), "goal", "--repo", entry.repo, "--day", entry.day]
     argv += ["--goal", entry.goal, "--proof", entry.proof]
     argv += ["--replaces", entry.replaces] if entry.replaces else []
-    reply = read_reply(call([*argv, "--digest", entry.sign], TIMEOUT), entry.sign)
+    try:
+        reply = read_reply(call([*argv, "--digest", entry.sign], TIMEOUT), entry.sign)
+    except PendingError as pending:
+        title, _ = board_task(entry)
+        raise PendingError(
+            f"{pending}. The confirmation source found no confirmed board task whose title "
+            f"holds [{entry.sign[:PREFIX]}] and names {entry.repo}; add the board task with "
+            f"the title: {title}"
+        ) from None
     comment = text(entry, reply)
     if len(comment.encode("utf-8")) > LIMIT:
         raise RefusedError(f"the goal event is over the tracker limit of {LIMIT} bytes")
