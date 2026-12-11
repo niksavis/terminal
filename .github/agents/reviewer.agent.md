@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews a change along one named lens and reports findings on that lens only. Invoked by the engine at VALIDATE once per lens beside the validator, and by a person on any diff or component. Name the lens, `correctness` or `security`. It supersedes the retired `code-reviewer`; ask for this role by name. Returns findings for its own lens with `path:line` evidence and a severity, never a ranking merged across lenses. Read-only.
+description: Reviews a change along one named lens and reports findings on that lens only. Invoked by the engine at VALIDATE once per lens, and by a person on any diff or component. Name the lens, `correctness` or `security`. It supersedes the retired `code-reviewer`; ask for this role by name. Returns findings for its own lens with `path:line` evidence and a severity, never a ranking merged across lenses. Read-only.
 tools: Read, Grep, Glob, Bash
 tier: high
 ---
