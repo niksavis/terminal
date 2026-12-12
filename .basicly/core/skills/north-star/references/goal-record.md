@@ -5,7 +5,7 @@ The goal record is one tracker record. Its body holds the seven sections below a
 | Section | Rule |
 | --- | --- |
 | Destination | The goal sentence first. Then one numbered line per metric, most important first. Each metric names how it is measured and its target. Must not be empty. |
-| Repository goals | One line per repository: `- REPO: GOAL (anchor: EPIC-ID)`. Exactly one anchor epic per line, one line per repository. Must not be empty. |
+| Repository goals | One line per goal area: `- REPO: GOAL (anchor: EPIC-ID)`. Exactly one anchor epic per line, and each anchor on one line only. A repository with two goal areas has two lines. Must not be empty. |
 | Principles | Each principle decides a real choice. Must not be empty. |
 | Person's words | The words of the person, copied without a change, one quote per `>` line. Each quote ends with its UTC time, such as `(2026-12-01 09:30 UTC)`. |
 | Decisions so far | One line per closed decision child, its id first. Write `- none` when there is none. |
@@ -21,11 +21,11 @@ The goal record never closes while the goal stands. A new goal is a new record. 
 
 ## Ready records and anchors
 
-`scripts/align.py` takes the goal record and one ready set per repository. It sorts each ready record into one class:
+`scripts/align.py` takes the goal record and one ready set per repository, also when the repository has more than one goal area. It sorts each ready record into one class:
 
 | Class | Meaning |
 | --- | --- |
-| `under-anchor` | The anchor epic of its repository is a parent, or a parent of a parent, of the record. |
+| `under-anchor` | The anchor epic of its repository is a parent, or a parent of a parent, of the record. When two anchors are above it, the nearest one counts it. |
 | `anchor` | The record is the anchor epic itself. It does not count as ready work. |
 | `goal-record` | The record is the goal record or one of its decision children. |
 | `orphan` | None of the above. The record serves no repository goal. |

@@ -49,6 +49,12 @@ def load_goal(path: Path, goal_id: str | None) -> tuple[str, str]:
     data = read_json(path, "goal record")
     if isinstance(data, list) and len(data) == 1:
         data = data[0]
+    if isinstance(data, dict) and "fields" not in data and "links" in data:
+        shown = data.get("id") or "GOAL-ID"
+        raise InputError(
+            f"{path} is the summary of show --json, which holds no record body; "
+            f"run basicly tracker show {shown}, or the kit show command, without --json"
+        )
     fields = data.get("fields") if isinstance(data, dict) else None
     body = fields.get("description") if isinstance(fields, dict) else None
     if not isinstance(data, dict) or not isinstance(body, str):
@@ -106,11 +112,11 @@ def repository_goals(found: dict[str, list[str]]) -> tuple[list[dict[str, str]],
             )
             continue
         goals.append({"repo": repo_match.group(1), "anchor": anchors[0], "goal": item})
-    repos = [goal["repo"] for goal in goals]
+    anchors = [goal["anchor"] for goal in goals]
     problems.extend(
-        f"repository {repo} has more than one goal"
-        for repo in sorted(set(repos))
-        if repos.count(repo) > 1
+        f"anchor {anchor} appears in more than one repository goal"
+        for anchor in sorted(set(anchors))
+        if anchors.count(anchor) > 1
     )
     return goals, problems
 
@@ -179,8 +185,8 @@ def parents(records: list[dict[str, Any]]) -> dict[str, str]:
     return found
 
 
-def lineage(rid: str, parent_of: dict[str, str]) -> set[str]:
-    found: set[str] = set()
+def lineage(rid: str, parent_of: dict[str, str]) -> list[str]:
+    found: list[str] = []
     current = rid
     while True:
         above = parent_of.get(current)
@@ -188,7 +194,7 @@ def lineage(rid: str, parent_of: dict[str, str]) -> set[str]:
             above = current.rsplit(".", 1)[0]
         if not above or above in found or above == rid:
             return found
-        found.add(above)
+        found.append(above)
         current = above
 
 
@@ -215,7 +221,7 @@ def classify(
                 row["class"] = "goal-record"
             elif rid in anchors:
                 row.update({"class": "anchor", "anchor": rid})
-            elif hits := [a for a in anchors if a in above]:
+            elif hits := [a for a in above if a in anchors]:
                 row.update({"class": "under-anchor", "anchor": hits[0]})
                 work[hits[0]] += 1
             else:
@@ -260,6 +266,8 @@ def inputs(
     ready: dict[str, list[dict[str, Any]]] = {}
     for spec in ready_specs:
         repo, path = split_spec(spec, "--ready", known)
+        if repo in ready:
+            raise InputError(f"--ready names {repo} twice; pass one ready set per repository")
         ready[repo] = records_of(path, "ready set")
     missing = sorted(known - set(ready))
     if missing:
