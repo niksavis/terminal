@@ -1,5 +1,5 @@
 {
-  "basicly_version": "0.73.1",
+  "basicly_version": "0.73.2",
   "core": {
     "agents/architect/agent.yaml": "sha256:0cf21074cd4910d17bc861f401b5434f1776836f3f6e93f8fb3034e94e4bd490",
     "agents/auditor/agent.yaml": "sha256:3c70fb8c4c4827796249ca5bbd4b497e99e9cf283320878328050abb05305023",
@@ -31,7 +31,7 @@
     "clean-room/hill-climb--pstack.json": "sha256:18b63d9b0d425ba1d72a3ce8bcef431ef1a37abde6a46c393da98f86582d03fc",
     "clean-room/no-comments--pstack.json": "sha256:e285af3feb0b6955c7df0eb00ccf2cdb56956d03fa7e69154fd62c365d9ebfc1",
     "clean-room/python--pstack.json": "sha256:3499eeb08f054932c2316c19d6d4f0e41a0129e93ea6d0dda5230c630c335b9e",
-    "clean-room/session-finish--pstack.json": "sha256:e0314fe0402760875f7bd258e329a0e40f68d49816c30ab34de6af7f5531a8e6",
+    "clean-room/session-finish--pstack.json": "sha256:894c1ce92f56d7a7f700d6659974acff134983a16f13313e12df0d8d23f36193",
     "clean-room/skill-creator--pstack.json": "sha256:f43065c8c53af997729d146343c93e1c55f00f2ed0158e5298df7c201db70e0b",
     "fragments/boundaries/ask-first.fragment.yaml": "sha256:0d002bbb597194f950c0381c2f65172332de34beefa612490428a5124d5810e0",
     "fragments/boundaries/orchestrated-session.fragment.yaml": "sha256:a0d5e5dea4c47f1041ab6142a0f1ac8d0079d4897cfb4d13805ef945d7eaf0ef",
@@ -257,7 +257,7 @@
     "kit/tracker/mcp_server.py": "sha256:4d58d2e5173aad7a8b28a4bb8486a2ce4dfe3b95c91370147073186e36be8ddb",
     "kit/tracker/mcp_tools.py": "sha256:258735a886ef5c27ef21e34861dbc969dcf372420f99dca888c6a2fa52464354",
     "kit/tracker/parent_progress.py": "sha256:0c27c5862cd6acc39c61306860296085a60de362c2307e609e399e55fc767396",
-    "kit/tracker/pin.py": "sha256:f9c960eac55c703e30ae623d1dc464dc90ad295f05e359aab35544242edea0bf",
+    "kit/tracker/pin.py": "sha256:9dadc464dbdc064e7b3b1d4aa3211812b740e83d44f108ff67e4a3b7ceb5b8ac",
     "kit/tracker/process_evidence.py": "sha256:66b23d234da16059eaf9f2199248f93c97d80593dd284b4520ad66d338f8a549",
     "kit/tracker/process_write.py": "sha256:7fabfb12c13e4ac2a9d8bfd69f48677881b2618b9742de3b5642cf4bc0c9aec0",
     "kit/tracker/provenance.py": "sha256:5800d8eda460d3e7179e7e920738ef50e04fad0ee15ada48db49e3243e99fc59",
@@ -465,7 +465,7 @@
     "skills/root-cause/references/fix-contract.md": "sha256:e74232039a73b84ac1f1060e26ebf5e0273c8ba38f0a113696f213996db2a8cb",
     "skills/root-cause/skill.yaml": "sha256:e9ddf28bb0bd086e1c9c59809a74f33869074dd00d509a64c970e02e1525510f",
     "skills/session-finish/evals.yaml": "sha256:05972703a724a6146513eaf324ab2c3d131b46dfbb036229903aba104a38803f",
-    "skills/session-finish/references/clean-handoff.md": "sha256:d2e38e1954adf4eb9e6f71aa72b5413eb324e5a2e22c728c093405376ecad28a",
+    "skills/session-finish/references/clean-handoff.md": "sha256:8c70c153269129be1a167e7f682392db3fa0b3ad6d1052aca71620abf55125ac",
     "skills/session-finish/references/reflect.md": "sha256:e1149b70bcd6213f2e92a581c0b162eb3d7d5f28f01cf225c127ad086c66c365",
     "skills/session-finish/references/usage-reports.md": "sha256:33d5026f6e79ec5d8b08dd1cfd011c221c84c7c45c63f5d728d3b67f4b6cd090",
     "skills/session-finish/skill.yaml": "sha256:b06c64c61aeaa23e7afc0b614d4a95a604e6cfe0d5bb595a99906c6b949d75bc",
@@ -530,6 +530,6 @@
     "templates/copilot/copilot_instructions_md.j2": "sha256:1646ed61a35551fcdf17c6335cbdac3a7991a8dd736fa57275bf04dd66c83a89",
     "upstreams.yaml": "sha256:275891af0b746d41a4dc8da59f67f5adc3ca8e5e02c3e3abe4e340f791c10f5e"
   },
-  "installed_at": "2026-12-12T15:47:41.862884+00:00",
+  "installed_at": "2026-12-12T16:48:56.362710+00:00",
   "schema_version": 1
 }
