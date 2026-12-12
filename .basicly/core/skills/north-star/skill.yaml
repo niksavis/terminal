@@ -1,0 +1,124 @@
+# yaml-language-server: $schema=../../schemas/skill.schema.json
+schema_version: 1
+token_cost:
+  listing: 79
+name: north-star
+invocation: model
+description: "Keeps one standing goal in one tracker record, refines it, derives the backlog from it, checks with a script that the ready work serves it, and ends with one decision package for the person. Use to set, refine or check a north star, to derive epics from a goal, or to find ready work that serves no goal."
+instructions: |
+  # North Star
+
+  Keep one standing goal, the north star, in one tracker record: the goal record. Refine it, derive the backlog from it, check that the ready records serve it, and give the person one decision package. The run asks the person nothing before the package.
+
+  Terms used here:
+
+  - **Goal record:** the one tracker record that holds the goal.
+  - **Destination:** the goal sentence and its metrics, the first section of the goal record.
+  - **Repository goal:** one line of the goal record per repository, with its anchor epic.
+  - **Decision child:** a child record of the goal record that holds one open question.
+  - **Ready set:** a file with the ready records of one repository, in the JSON form of the tracker ready command.
+
+  The scripts are in `${CLAUDE_SKILL_DIR}/scripts/`, the `scripts` folder of this skill. `DIR` is a new folder per run in the session scratchpad.
+
+  ## The goal record
+
+  The goal record has seven sections: Destination, Repository goals, Principles, Person's words, Decisions so far, Open questions and Out of scope. [Goal record](references/goal-record.md) gives the rule for each section. [Sample goal](assets/sample-goal.md) is a filled example. Write the record to a file and check its shape first:
+
+  ```sh
+  python3 .basicly/core/kit/tracker/cli.py show LEDGER GOAL-ID > DIR/goal.json
+  python3 -B ${CLAUDE_SKILL_DIR}/scripts/align.py --goal DIR/goal.json --shape-only
+  ```
+
+  Another tracker works too: save the record body as markdown. The align run then needs `--goal-id GOAL-ID`. Exit 2 names each shape problem. Fix the shape before any mode. The goal record never closes while the goal stands.
+
+  ## Modes
+
+  Each mode runs alone. A full run is refine, derive, align, decide, in that order.
+
+  | Mode | Input | Output |
+  | --- | --- | --- |
+  | refine | the goal record | decision children, a proposed Destination |
+  | derive | each anchor epic and its children | proposed epics and stories |
+  | align | the goal record and each ready set | orphan records and empty anchors |
+  | decide | the results of the other modes | one decision package |
+
+  ## Rules
+
+  - **No question before the package.** A fact that only the person has becomes an open question: a decision child, listed in the package. The run goes on without the answer.
+  - **Never change the goal without the person's go.** The Destination and each repository goal change only after the person says go. Put the proposed text in the package. The run may add decision children and update the Decisions so far and Open questions sections without a go.
+  - **Each dispatch names its tier.** Give each agent you start a tier: `low`, `medium`, `high` or `maximum`. A named agent runs at the tier its definition sets. The host maps a tier to a model. Never name a model id.
+  - **State the cost.** Record the tokens and the wall time of each dispatch and of the run. An unmeasured number stays `unknown`.
+  - **Use the existing skills.** Follow each named skill as it is written. Do not restate its steps here.
+
+  ## refine
+
+  Find the gaps, the contradictions and the metrics that cannot be measured.
+
+  1. **Gaps.** Run the `swarm` skill in teardown mode on the goal record, with reviewers at tier `medium`. Use lenses such as a missing repository, a contradiction between sections, and a principle that decides nothing.
+  2. **Claims and metrics.** Run the `falsify-first` skill on each metric and each claim of the Destination, by a fresh agent at tier `medium`. A metric with no measurement command or source cannot be measured. It becomes an open question.
+  3. **Outside facts.** Send each fact that the goal takes from outside its repositories to the `researcher` agent. It runs at its own tier, `high`.
+  4. **Closed choices.** Put each choice between two to four options to the `council` skill, with voters at tier `medium`. Record the majority and the dissent.
+  5. **Destination text.** Improve the Destination in graded rounds with the climb commands of the `swarm` skill, with graders at tier `medium`. Choose 3 to 6 properties, such as `measurable`, `consistent` and `decisive`. Each grader reply holds a grade from 0 to 10 for every property, as the `swarm` brief for a climb says. Start once, then record each round with its replies in `DIR/rN`:
+
+     ```sh
+     python3 -B ${CLAUDE_SKILL_DIR}/../swarm/scripts/swarm.py climb-init --state DIR/climb.json --properties measurable,consistent,decisive
+     python3 -B ${CLAUDE_SKILL_DIR}/../swarm/scripts/swarm.py climb-round --state DIR/climb.json --lenses LENS1,LENS2,LENS3 --dir DIR/rN --refuted 0
+     ```
+
+     Stop when `climb-round` prints stop. The result is a proposal for the package. Do not write it into the goal record.
+  6. **Open questions.** Make each open question a decision child with the tracker `child` command (`work-tracker` skill). Add one line per decision child to Open questions, its id first. When a decision child closes, move its line to Decisions so far.
+
+  ## derive
+
+  For each repository goal:
+
+  1. Read the anchor epic and its children with the tracker `show` and `list` commands of that repository.
+  2. Compare them with the repository goal. Name each part of the goal that no epic or story covers.
+  3. Propose each missing epic or story with a `## Context` section and acceptance criteria in the tracker form: "When CONDITION, then RESULT." (`work-tracker` skill).
+  4. When the gap is structure, such as a missing module boundary or a duplicated concept, send the repository to the `architect` agent. It runs at its own tier, `high`.
+  5. Write a proposed record into a repository tracker only when this session runs in that repository and owns it. Otherwise put the proposal in the package.
+
+  ## align
+
+  For each repository, write its ready set and its record list to files:
+
+  ```sh
+  python3 .basicly/core/kit/tracker/cli.py ready LEDGER > DIR/REPO-ready.json
+  python3 .basicly/core/kit/tracker/cli.py list LEDGER --summary > DIR/REPO-records.json
+  ```
+
+  The record list holds the parent link of each record. A dotted id such as `shop-k3m9.1` names its parent. A child with an id that is not dotted needs the record list. Then run, with one `--ready` and one `--records` per repository:
+
+  ```sh
+  python3 -B ${CLAUDE_SKILL_DIR}/scripts/align.py --goal DIR/goal.json --ready shop=DIR/shop-ready.json --records shop=DIR/shop-records.json --json
+  ```
+
+  The script sorts each ready record into a class: `under-anchor`, `anchor`, `goal-record` or `orphan`. It lists each anchor with no ready record under it as an empty anchor. It exits 0 when every ready record serves the goal, 1 when there is an orphan or an empty anchor, and 2 for a bad input. Each orphan and each empty anchor is an item for derive or decide. [Goal record](references/goal-record.md) explains the classes.
+
+  ## decide
+
+  Write one package for the person in the form of [decision package](references/package.md): one recommendation, one to three alternatives, each with its exact action and how it can fail, the dissent from the council and the swarm, any proposed Destination or repository goal, and the cost. Check it:
+
+  ```sh
+  python3 -B ${CLAUDE_SKILL_DIR}/scripts/package_check.py DIR/package.md
+  ```
+
+  Fix each problem the script names. Then give the package to the person and stop. Act on the answer only.
+
+  ## Done
+
+  - The goal record passes the shape check.
+  - Each open question is a decision child.
+  - `align.py` ran on every repository of the goal, and its result is in the package.
+  - The package passes `package_check.py` and states the tokens, the time and each dispatch with its tier.
+  - No Destination or repository goal changed without the person's go.
+
+  ## Common failures
+
+  - **A question in the middle of the run.** It stops the run. Make it a decision child and list it in the package.
+  - **An edited Destination.** Only the person changes it. Put the new text in the package.
+  - **A backlog check by reading.** Run `align.py`. Reading misses an orphan record.
+  - **No record list.** Without `--records`, a child with an id that is not dotted comes out as an orphan.
+  - **An invented command.** Name only a command you checked with its `--help`.
+  - **An anchor epic counted as its own work.** A ready anchor with no ready record under it is still an empty anchor.
+  - **A guessed cost.** Write `unknown` when the host gave no number.

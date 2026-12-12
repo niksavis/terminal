@@ -36,7 +36,7 @@ A changed or missing entry needs a refreshed manifest, because a guessed skill i
 - **Treat the base checkout as read-only while a pass runs.** Your uncommitted files fail the lanes' landings.
 - **Never clear another session's files to unblock a landing.** It destroys that session's work; hold the branch until it commits.
 - **Confirm a landing from the `[merged]` line.** Every checkpoint stop exits non-zero.
-- **Never signal a supervisor or its lanes.** A killed lane dies mid-write; use `--max-passes` or `loop stop`.
+- **Never signal a running lane.** A killed lane dies mid-write.
 - **Stop on a missing required fact.** Write `.basicly/usage/needs-input.json`, because a guess becomes the record.
 - **Retry a protected-destination refusal through task-scoped execution review.** `worktree-isolation` gives the retry; the loop checkpoints stay in force.
 
@@ -168,7 +168,7 @@ basicly loop answer <decision-id> "park - the upstream fix is not released"
 | Answer | What the engine does |
 | --- | --- |
 | `retry` | Gives one more attempt on that gate. A delegated answer does not give it. |
-| `re-dispatch` | Nothing now. The supervisor runs the lane again on the next pass. |
+| `re-dispatch` | Nothing now. Run `basicly loop run <id>` to dispatch the lane again. |
 | `park` or `hold` | Sets the lane `deferred` with the reason. It stops holding its parent open. Human only. |
 | `land anyway` | Only for an unreliable-gate escalation. The next landing skips that gate once. Human only. |
 
@@ -234,24 +234,20 @@ Read them with `basicly tracker show <issue>`.
 
 ## Many lanes
 
-Use `preflight` and `supervise` over an epic for parallel work. `supervise` is deprecated and is removed in a later release; use `basicly loop run <id>` for each record.
+Use `preflight` over an epic for parallel work, then run `basicly loop run <id>` for each ready child record.
 Only a human sets a limit on lanes. Control cost by the size of the work.
 Keep two or fewer agents in the base checkout. Put every other agent in its own worktree.
 
 ```sh
 basicly loop preflight <epic>                                   # read-only: can a pass start, and what does it cost
-basicly loop supervise <epic> --max-passes 3 --detach           # provision, dispatch, land through the merge queue
-basicly loop stop <epic> --reason "<why>" --by <name>           # finish the current round, then return
+basicly loop run <child-id>                                     # drive one lane to its next boundary
+basicly loop session <epic>                                     # read-only: lanes, pending decisions and spend
 ```
 
 - **Run `preflight` first, from the base checkout.** A worktree cannot see the run records in `.basicly/usage/`.
 - **Read the whole `VERDICT: not ready - ...` line.** It lists every blocker, separated by semicolons.
-- **Keep fan-out within the requested scope.** The supervisor checks readiness and the plan before provisioning lanes.
-- **Start a supervisor with `--detach`.** A round can outlast the timeout of the agent's shell tool.
-  Read the log file it prints. Commit the ledger before you start it again.
-- **Do not push while a pass holds the lock.** Read in the base. Write in your own worktree until `loop stop` returns.
-- `loop stop` is deprecated with `supervise` and has no replacement. It refuses when nothing supervises that root. A stale lock is taken only from a holder with a stale heartbeat.
-- `--label <label>` fans out over the issues with that label instead of the epic's children.
+- **Keep fan-out within the requested scope.** Run only the records that preflight counts as dispatchable.
+- `--label <label>` selects the issues with that label instead of the epic's children.
 
 Read optional spending limits, the band table, and lane observations in
 [many-lanes.md](many-lanes.md).

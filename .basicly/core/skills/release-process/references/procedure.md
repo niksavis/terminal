@@ -82,6 +82,8 @@ uv run basicly release-checks
 
 It runs each `local_only` record check alone and prints its time. It runs the live-ledger tests only when one of their inputs changed since the newest release tag that origin publishes, and prints whether they ran or were skipped. When the repository has `.scripts/tutorial_walk.py`, it builds the wheel and runs the tutorial walk on it, so a stale tutorial fails before the tag and not in the tag workflow. A local tag that origin does not hold is not a base. When origin cannot be read, every input counts as changed. It runs no full suite. A waiver marker added to a source file outside those inputs does not count as a change, so name such a commit in the release record and run the live-ledger tests for it.
 
+On a clean tree it stores the lines it printed, with the pass, in the result file for HEAD in the git folder of this clone (`basicly-release-checks/<HEAD>.json`, field `lines`). The cut session quotes the `live-ledger tests:` line in its release record comment, so that a record which names the live-ledger tests as its evidence can be confirmed from the tracker.
+
 ## Pushes
 
 The command never pushes. Deliver the release commit by pull request. After the merge, the same command tags the merge commit; push that tag under the publication rule of the skill.
