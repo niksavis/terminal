@@ -94,6 +94,7 @@ To see the path of each installed tool, run setup with `--only report`.
 | [Cheat sheet](https://niksavis.github.io/terminal/) | Linux commands, and shell, tmux and WezTerm shortcuts on one page |
 | [Contributing](docs/contributing.md) | Change this repository: setup, tests, layout |
 | [Releases](docs/releases.md) | Cut a release, and test unreleased `main` |
+| [Consumer proof](docs/consumer-proof.md) | Prove each basicly release in terminal |
 
 ## License
 
