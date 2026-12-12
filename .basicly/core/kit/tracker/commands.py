@@ -313,6 +313,23 @@ def remove_dependency(
         return _append(ledger, drafts, context, lock)
 
 
+def reparent(
+    directory: Path | str,
+    record: str,
+    parent: str,
+    *,
+    context: Any = None,
+) -> list:
+
+    admitted, context = vault_write.admission(directory, context, environment())
+    ledger = _ledger(admitted)
+    with events.LedgerLock(ledger) as lock:
+        _require(ledger, record)
+        _require(ledger, parent)
+        drafts = edges.move_drafts(ledger, record, parent)
+        return _append(ledger, drafts, context, lock, repeat=True)
+
+
 def delete(
     directory: Path | str,
     record: str,

@@ -71,6 +71,7 @@ _BLOCKING_REPORTS = frozenset({
     "comment",
     "dep",
     "undep",
+    "reparent",
     "delete",
     "dor",
 })
@@ -127,6 +128,7 @@ _WRITES: dict[str, Callable[[argparse.Namespace, Any], Sequence[Any]]] = {
     "undep": lambda a, c: commands.remove_dependency(
         a.directory, a.record, a.target, edge_type=a.edge_type, context=c
     ),
+    "reparent": lambda a, c: commands.reparent(a.directory, a.record, a.parent, context=c),
     "delete": lambda a, c: commands.delete(a.directory, a.record, context=c),
     "assign": lambda a, c: commands.assign(
         a.directory, a.record, _holder(a), take=a.take, context=c

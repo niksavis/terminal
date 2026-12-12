@@ -247,6 +247,7 @@ def _vault_refused(target: Target, ledger: Path, drafts: Sequence[Any]) -> None:
                 draft.record,
                 str(draft.payload.get("to", "")),
                 str(draft.payload.get("type", "")),
+                replaced=_replaces_its_parent(drafts, draft),
             )
         if draft.kind == events.KIND_STATUS and draft.payload.get("status") == "in_progress":
             held = vault_claim.holder(target.clone, draft.record)
@@ -256,6 +257,16 @@ def _vault_refused(target: Target, ledger: Path, drafts: Sequence[Any]) -> None:
                     f"{draft.record} needs this session's canonical vault claim before it can "
                     f"start; nothing was written, run `claim {draft.record}`"
                 )
+
+
+def _replaces_its_parent(drafts: Sequence[Any], retraction: Any) -> bool:
+    kind = retraction.payload.get("type")
+    return any(
+        draft.kind == events.KIND_EDGE
+        and draft.record == retraction.record
+        and draft.payload.get("type") == kind
+        for draft in drafts
+    )
 
 
 def _names_the_holder(event: Any) -> bool:
