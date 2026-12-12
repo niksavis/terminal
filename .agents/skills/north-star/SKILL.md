@@ -12,7 +12,7 @@ Terms used here:
 
 - **Goal record:** the one tracker record that holds the goal.
 - **Destination:** the goal sentence and its metrics, the first section of the goal record.
-- **Repository goal:** one line of the goal record per repository, with its anchor epic.
+- **Repository goal:** one line of the goal record per goal area of a repository, with its anchor epic. A repository can have more than one.
 - **Decision child:** a child record of the goal record that holds one open question.
 - **Ready set:** a file with the ready records of one repository, in the JSON form of the tracker ready command.
 
@@ -26,6 +26,8 @@ The goal record has seven sections: Destination, Repository goals, Principles, P
 python3 .basicly/core/kit/tracker/cli.py show LEDGER GOAL-ID > DIR/goal.json
 python3 -B ${CLAUDE_SKILL_DIR}/scripts/align.py --goal DIR/goal.json --shape-only
 ```
+
+A repository with the basicly engine can write the file with `basicly tracker show GOAL-ID > DIR/goal.json` instead. Both commands work when the ledger lives in a vault.
 
 Another tracker works too: save the record body as markdown. The align run then needs `--goal-id GOAL-ID`. Exit 2 names each shape problem. Fix the shape before any mode. The goal record never closes while the goal stands.
 
@@ -116,6 +118,7 @@ Fix each problem the script names. Then give the package to the person and stop.
 - **A question in the middle of the run.** It stops the run. Make it a decision child and list it in the package.
 - **An edited Destination.** Only the person changes it. Put the new text in the package.
 - **A backlog check by reading.** Run `align.py`. Reading misses an orphan record.
+- **The summary of show --json.** It holds no record body, and align exits 2. Run `show` without `--json`.
 - **No record list.** Without `--records`, a child with an id that is not dotted comes out as an orphan.
 - **An invented command.** Name only a command you checked with its `--help`.
 - **An anchor epic counted as its own work.** A ready anchor with no ready record under it is still an empty anchor.

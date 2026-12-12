@@ -1,5 +1,5 @@
 {
-  "basicly_version": "0.73.0",
+  "basicly_version": "0.73.1",
   "core": {
     "agents/architect/agent.yaml": "sha256:0cf21074cd4910d17bc861f401b5434f1776836f3f6e93f8fb3034e94e4bd490",
     "agents/auditor/agent.yaml": "sha256:3c70fb8c4c4827796249ca5bbd4b497e99e9cf283320878328050abb05305023",
@@ -257,7 +257,7 @@
     "kit/tracker/mcp_server.py": "sha256:4d58d2e5173aad7a8b28a4bb8486a2ce4dfe3b95c91370147073186e36be8ddb",
     "kit/tracker/mcp_tools.py": "sha256:258735a886ef5c27ef21e34861dbc969dcf372420f99dca888c6a2fa52464354",
     "kit/tracker/parent_progress.py": "sha256:0c27c5862cd6acc39c61306860296085a60de362c2307e609e399e55fc767396",
-    "kit/tracker/pin.py": "sha256:6dc33bff10f3c58230955406ad6ad7b9252cc47d3c8e3e0fd1b48c9fc7a47ccb",
+    "kit/tracker/pin.py": "sha256:f9c960eac55c703e30ae623d1dc464dc90ad295f05e359aab35544242edea0bf",
     "kit/tracker/process_evidence.py": "sha256:66b23d234da16059eaf9f2199248f93c97d80593dd284b4520ad66d338f8a549",
     "kit/tracker/process_write.py": "sha256:7fabfb12c13e4ac2a9d8bfd69f48677881b2618b9742de3b5642cf4bc0c9aec0",
     "kit/tracker/provenance.py": "sha256:5800d8eda460d3e7179e7e920738ef50e04fad0ee15ada48db49e3243e99fc59",
@@ -436,11 +436,11 @@
     "skills/node/skill.yaml": "sha256:34ccc7223c8948926166461d77c1a69bbc6e28863e44ba0474284114329f0047",
     "skills/north-star/assets/sample-goal.md": "sha256:417730c51245a52c3adfda8dea69866f5786c64f399725d535c3c1d2f09aed5e",
     "skills/north-star/evals.yaml": "sha256:3b132264a07a7e7672d9579bc25bfaca0daf6fbd9f22ddad25e47b0037f07411",
-    "skills/north-star/references/goal-record.md": "sha256:8e9f4ca60a5aeb3668bc2331a8a61967702682c6b8f088f795dc0ee6c1fcff75",
+    "skills/north-star/references/goal-record.md": "sha256:b056c85ef22ff345d6f6a55e4c6030ea8c338c6c33c0dfcc8f551a3cc0adfd6b",
     "skills/north-star/references/package.md": "sha256:1df5c20cd5b1fd4255d3d6e38d2c07cf6193f89c43c9eb40eff79e2371642883",
-    "skills/north-star/scripts/align.py": "sha256:3d41aa259fbde0ebf41b23d506785fc518b4e6e60940177bca8fe04a42fa35b7",
+    "skills/north-star/scripts/align.py": "sha256:9db7a5956cb2892c3a7075295d66e381d2f3ed6609d62115e6a834e967dfdf1b",
     "skills/north-star/scripts/package_check.py": "sha256:779b282969598f7daa33477c15a480f8f46aad5817ec32a314bef44e5b00d276",
-    "skills/north-star/skill.yaml": "sha256:0e21808590236cb32209dc83022eb203874a6fdaf1c44d6968fdbdc4f5aef488",
+    "skills/north-star/skill.yaml": "sha256:0ce802c68e3d8ce7f2e6e4ded61e9ab82abb43dad7c0c0e33b67fb92dc5b29bd",
     "skills/orchestration/evals.yaml": "sha256:1409a5a47c46026271631a4310c97d43b4095d0f69456ec8665ad537403629e3",
     "skills/orchestration/references/overseer.md": "sha256:3b5aa563a607e50dc00d6d21b07c7ccf501089c84498503188a5f9bccbe4ccf0",
     "skills/orchestration/skill.yaml": "sha256:c8f3cba850bfb7de81fef3ec34c9df4d5990661ead75e32d3fd01c78a7152b0c",
@@ -530,6 +530,6 @@
     "templates/copilot/copilot_instructions_md.j2": "sha256:1646ed61a35551fcdf17c6335cbdac3a7991a8dd736fa57275bf04dd66c83a89",
     "upstreams.yaml": "sha256:275891af0b746d41a4dc8da59f67f5adc3ca8e5e02c3e3abe4e340f791c10f5e"
   },
-  "installed_at": "2026-12-12T14:10:30.612468+00:00",
+  "installed_at": "2026-12-12T15:47:41.862884+00:00",
   "schema_version": 1
 }
