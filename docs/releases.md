@@ -1,6 +1,6 @@
 # Releases
 
-Maintainer notes for publishing tagged releases.
+Maintainer notes for publishing tagged releases. The proof of each basicly release in terminal is in [Consumer proof](consumer-proof.md).
 
 ## What users run
 
