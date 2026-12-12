@@ -83,5 +83,44 @@
       "cwd": "."
     },
     "expect": "block"
+  },
+  {
+    "name": "edit of a file that quotes the marker inside a line",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": ".basicly/core/hooks/guard_paths.py",
+        "old_string": "a",
+        "new_string": "b"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "edit of a generated agent file with its marker at line 16",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": ".claude/agents/implementer.md",
+        "old_string": "a",
+        "new_string": "b"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "edit of a generated file with a hash header marker",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": ".basicly/lefthook.yml",
+        "old_string": "a",
+        "new_string": "b"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
   }
 ]

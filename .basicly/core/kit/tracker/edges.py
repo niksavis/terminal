@@ -75,13 +75,46 @@ def refuse_cycle(ledger: Path, record: str, target: str, edge_type: str) -> None
         frontier.extend(edge.target for edge in view.dependencies if edge.type == edge_type)
 
 
-def refuse_retraction(views: Any, record: str, target: str, edge_type: str) -> None:
+def move_drafts(ledger: Path, record: str, parent: str) -> list:
 
     parent_child = differential.DEFAULT_VOCABULARY.parent_child_type
-    if edge_type == parent_child:
+    views = queries.views_and_children(ledger)[0]
+    held = [edge.target for edge in views[record].dependencies if edge.type == parent_child]
+    if not held:
         raise RefusedEdgeError(
-            f"a {parent_child!r} edge is not retractable: removing it re-parents {record} "
-            f"while its id still spells its parent, so re-parenting needs its own verb"
+            f"{record} has no parent to move from; give it one with "
+            f"dep {record} {parent} --type {parent_child}"
+        )
+    for old in held:
+        refuse_retraction(views, record, old, parent_child, replaced=True)
+    refuse_edge(ledger, record, parent, parent_child)
+    refuse_cycle(ledger, record, parent, parent_child)
+    events, keys = differential.events, differential.ledger_keys
+    moves = [*((events.KIND_EDGE_RETRACTED, old) for old in held), (events.KIND_EDGE, parent)]
+    return [
+        events.Draft(
+            record,
+            kind,
+            {keys.EDGE_FROM: record, keys.EDGE_TO: target, keys.EDGE_TYPE: parent_child},
+        )
+        for kind, target in moves
+    ]
+
+
+def refuse_retraction(
+    views: Any, record: str, target: str, edge_type: str, *, replaced: bool = False
+) -> None:
+
+    parent_child = differential.DEFAULT_VOCABULARY.parent_child_type
+    if edge_type == parent_child and not replaced:
+        raise RefusedEdgeError(
+            f"a {parent_child!r} edge is not retractable on its own: removing it leaves "
+            f"{record} without a parent; move it with reparent {record} NEW-PARENT"
+        )
+    if edge_type == parent_child and record.startswith(target + "."):
+        raise RefusedEdgeError(
+            f"{record} cannot leave {target}: its dotted id spells that parent, so a move "
+            f"would leave the id naming a parent it no longer has; it stays under {target}"
         )
     held = views.get(record)
     if held is None or not any(

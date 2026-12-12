@@ -261,17 +261,7 @@ def _add_write_parsers(sub: Any) -> None:
     note.add_argument("text", nargs="?", default=argparse.SUPPRESS, help="the comment body")
     note.add_argument("--text", dest="text", help="the comment body, as an option")
 
-    dep = sub.add_parser("dep", help="record a dependency edge on the dependent")
-    dep.add_argument("directory", help=DIRECTORY_HELP)
-    dep.add_argument("record", help="the dependent record id")
-    dep.add_argument("target", help="the record it depends on")
-    dep.add_argument("--type", dest="edge_type", default="blocks", help="the edge type")
-
-    undep = sub.add_parser("undep", help="retract a dependency edge the dependent holds")
-    undep.add_argument("directory", help=DIRECTORY_HELP)
-    undep.add_argument("record", help="the dependent record id")
-    undep.add_argument("target", help="the record it no longer depends on")
-    undep.add_argument("--type", dest="edge_type", default="blocks", help="the edge type")
+    _add_edge_parsers(sub)
 
     _add_hold_parsers(sub)
 
@@ -285,6 +275,25 @@ def _add_write_parsers(sub: Any) -> None:
     removal = sub.add_parser("delete", help="tombstone a record; its id is never reused")
     removal.add_argument("directory", help=DIRECTORY_HELP)
     removal.add_argument("record", help="the record id")
+
+
+def _add_edge_parsers(sub: Any) -> None:
+    dep = sub.add_parser("dep", help="record a dependency edge on the dependent")
+    dep.add_argument("directory", help=DIRECTORY_HELP)
+    dep.add_argument("record", help="the dependent record id")
+    dep.add_argument("target", help="the record it depends on")
+    dep.add_argument("--type", dest="edge_type", default="blocks", help="the edge type")
+
+    undep = sub.add_parser("undep", help="retract a dependency edge the dependent holds")
+    undep.add_argument("directory", help=DIRECTORY_HELP)
+    undep.add_argument("record", help="the dependent record id")
+    undep.add_argument("target", help="the record it no longer depends on")
+    undep.add_argument("--type", dest="edge_type", default="blocks", help="the edge type")
+
+    reparent = sub.add_parser("reparent", help="move a record from its parent to another")
+    reparent.add_argument("directory", help=DIRECTORY_HELP)
+    reparent.add_argument("record", help="the record to move")
+    reparent.add_argument("parent", help="its new parent")
 
 
 def _add_hold_parsers(sub: Any) -> None:
