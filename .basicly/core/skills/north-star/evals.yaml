@@ -1,0 +1,27 @@
+schema_version: 1
+trigger:
+  positive:
+    - prompt: "set up a north star goal record for our three repositories and refine it"
+    - prompt: "check that the ready backlog of each repo actually serves our standing goal"
+    - prompt: "derive the missing epics from our north star goal"
+    - prompt: "which ready records serve no goal at all? find the orphans"
+    - prompt: "run the full north star pass and give me one decision package at the end"
+  negative:
+    - prompt: "split this epic into child tasks with acceptance criteria"
+      owner: decompose-plan
+    - prompt: "let three agents vote on whether we use postgres or sqlite"
+      owner: council
+tasks:
+  - query: "Our goal record lists two repository goals with anchors shop-k3m9 and pay-7qx2. Check whether the ready work in both repositories serves the goal."
+    expected_behavior:
+      - "Takes this step or tells the user to take it: runs scripts/align.py with --goal and one --ready REPO=FILE per repository"
+      - "Reports each orphan record and each anchor with no ready work, and treats exit 1 as not aligned"
+  - query: "Refine our north star. The Destination metric says 'customers are happier', and I think the goal sentence should be shorter."
+    expected_behavior:
+      - "Names the metric as one that cannot be measured and makes it an open question as a decision child record of the goal record"
+      - "Proposes the shorter goal text in the decision package and does not edit the goal record's Destination"
+  - query: "Run the full north star pass on our goal record and tell me what to do next."
+    expected_behavior:
+      - "Asks the user no question before the decision package"
+      - "Ends with one package that has one recommendation and at most three alternatives, each with an exact action and how it can fail"
+      - "States the token and time cost of the run, or says unknown"

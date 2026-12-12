@@ -29,8 +29,8 @@ basicly tracker write -- close <id> --reason "<what shipped, the command and its
 
 The argv after `--` uses this grammar and no other. The seam refuses an invented form.
 `--add-label` and `--remove-label` change the current set. Every other `update` flag
-replaces the value. A label selects lanes for a supervised pass
-(`basicly loop supervise --label`).
+replaces the value. A label selects lanes for a preflight check
+(`basicly loop preflight --label`).
 
 ### Vault mode
 

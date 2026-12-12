@@ -1,8 +1,6 @@
 # Many lanes: budget, band table, and lane watching
 
-Reference for `basicly loop preflight` and `basicly loop supervise`.
-
-`basicly loop supervise` is deprecated and is removed in a later release. It prints a warning that names the replacement: run `basicly loop run <id>` for each record.
+Reference for `basicly loop preflight` and `basicly loop session`. Run `basicly loop run <id>` for each ready record.
 
 ## Task scope and optional spending limits
 
@@ -51,15 +49,10 @@ A `--runner manual` lane still provisions the worktree and raises a `needs input
 Release it with `basicly loop answer <decision-id> "<why>"`.
 Give the size of the change you measured. Say that a manual handoff has no agent context window to protect.
 
-## Read a pass
+## Read the lane count
 
 - `lanes: 0 dispatchable now` counts adopted lanes. Before a worktree exists it reads zero, and that is not a blocker.
-  The supervisor provisions from the ranked open children when the pass starts.
-- A detached supervisor prints a pid and a log path. Read the log for `^routed:`, `[merged]`, `^blocked:` and `supervise exit=`.
-  A launch that refuses (lock held, empty lane selection) writes the refusal on the last line of that log.
-- `--max-passes` and `loop stop` both exit non-zero and write `stopped: ...` in the pass log, with the requester and the reason.
-- `loop stop` is deprecated with `supervise` and has no replacement. It writes a marker that the supervisor reads between rounds. Every dispatched lane lands. No new lane starts.
-  The command prints the lanes it waits on and returns when the session ends.
+  `basicly loop run <id>` provisions the worktree of the record it drives.
 
 ## Watch a lane
 
