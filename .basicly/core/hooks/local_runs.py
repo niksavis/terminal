@@ -5,10 +5,10 @@ import os
 import re
 import subprocess  # nosec B404
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guard_related import Planned, Present, Related, judged
 from guard_shell import segment_tokens, split_pipeline_segments, strip_heredocs
 
 ALLOWED = (
@@ -84,18 +84,12 @@ def _paths(args: list[str]) -> list[str]:
     return found
 
 
-Planned = Callable[[], frozenset[str]]
-
-
-def _unplanned(paths: list[str], planned: Planned | None) -> list[str]:
-    if not paths or planned is None:
-        return paths
-    held = planned()
-    return [path for path in paths if path not in held]
-
-
 def _pytest(
-    args: list[str], changed: frozenset[str] | None, planned: Planned | None = None
+    args: list[str],
+    changed: frozenset[str] | None,
+    planned: Planned | None = None,
+    related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     paths = [path.removeprefix("./") for path in _paths(args)]
     if not paths:
@@ -104,15 +98,12 @@ def _pytest(
     if folders:
         return f"pytest over the folder {folders[0]} runs a test set"
     unchanged = [path for path in dict.fromkeys(paths) if path not in (changed or frozenset())]
-    if len(set(paths)) > 1 and unchanged:
-        count = len(set(paths))
-        return f"pytest over {count} test files, {len(unchanged)} of them unchanged, is a test set"
-    if changed is not None and (unchanged := _unplanned(unchanged, planned)):
-        return (
-            f"pytest over the unchanged test file {unchanged[0]}: a local run names a test "
-            "file this branch changed or staged, or one that a record you hold plans in review"
-        )
-    return None
+    if changed is None:
+        if len(set(paths)) > 1 and unchanged:
+            count = len(set(paths))
+            return f"pytest over {count} test files, {len(unchanged)} unchanged, is a test set"
+        return None
+    return judged(paths, unchanged, planned, related, present)
 
 
 def _npm(tokens: list[str]) -> str | None:
@@ -136,14 +127,18 @@ def _basicly(words: list[str]) -> str | None:
 
 
 def segment_refusal(
-    tokens: list[str], changed: frozenset[str] | None, planned: Planned | None = None
+    tokens: list[str],
+    changed: frozenset[str] | None,
+    planned: Planned | None = None,
+    related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     tokens = _strip(tokens)
     if not tokens:
         return None
     head = Path(tokens[0]).name
     if head in {"pytest", "py.test"}:
-        return _pytest(tokens[1:], changed, planned)
+        return _pytest(tokens[1:], changed, planned, related, present)
     if head in _NPM:
         return _npm(tokens)
     if head == "basicly":
@@ -152,10 +147,14 @@ def segment_refusal(
 
 
 def refusal(
-    command: str, changed: frozenset[str] | None = None, planned: Planned | None = None
+    command: str,
+    changed: frozenset[str] | None = None,
+    planned: Planned | None = None,
+    related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     for segment in split_pipeline_segments(strip_heredocs(command)):
-        found = segment_refusal(segment_tokens(segment), changed, planned)
+        found = segment_refusal(segment_tokens(segment), changed, planned, related, present)
         if found:
             return f"{found}: {segment.strip()!r}"
     return None

@@ -171,15 +171,47 @@ def candidates_from_events(
 ) -> dict[str, Candidate]:
 
     collected = list(ledger_events)
+    folded = events.fold(collected)
+    return _candidates(
+        collected, differential.views_from_events(collected), folded, folded.records, template
+    )
+
+
+def candidates_by_project(
+    ledger_events: Iterable[Any], templates: Mapping[str, Any]
+) -> dict[str, Candidate]:
+
+    collected = list(ledger_events)
     views = differential.views_from_events(collected)
     folded = events.fold(collected)
+    candidates: dict[str, Candidate] = {}
+    for project, template in templates.items():
+        own = {
+            record: state
+            for record, state in folded.records.items()
+            if record.partition("-")[0] == project
+        }
+        candidates.update(_candidates(collected, views, folded, own, template))
+    return candidates
+
+
+def _candidates(
+    collected: list[Any],
+    views: Mapping[str, Any],
+    folded: Any,
+    records: Mapping[str, Any],
+    template: Any,
+) -> dict[str, Candidate]:
+
     readiness = process.readiness_many(
         collected,
-        {record: state.fields for record, state in folded.records.items()},
+        {record: state.fields for record, state in records.items()},
         template=template,
     )
     candidates: dict[str, Candidate] = {}
     for record, view in views.items():
+        if record not in records:
+            continue
         state = folded.records[record]
         fields = state.fields
         title = fields.get(TITLE_FIELD)

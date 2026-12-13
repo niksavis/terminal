@@ -659,7 +659,7 @@ The tracker computes revisions and writer identities; these keys cannot be suppl
 ### confirm
 
 Confirmation uses the `confirm` command and the completion JSON shape in `GUIDANCE.md`.
-Each check's `result` is what the command printed. `confirm` refuses a result that says the check has not run, such as `pending` or `will run after landing`.
+Each check's `result` is what the command printed. `confirm` refuses a result that says the check has not run, such as `pending` or `will run after landing`. It ignores the words inside a JSON key and inside a match line that starts with a path and a line number (`path/to/file.py:12:`), so real output that names `pending` is accepted. A result that holds nothing once its JSON keys are removed is refused.
 
 `close <ledger> <id> --reason "<delivered outcome>"` defaults to completed and requires
 current review and confirmation. `--resolution cancelled` records reasoned abandonment,

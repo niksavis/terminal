@@ -16,7 +16,7 @@ Stop implementation if bootstrap refuses. Follow its runtime, setup or credentia
 Bootstrap configures this machine without repeating repository migration or replacing unrelated settings.
 With the engine installed, `basicly tracker bootstrap` establishes the same machine context before work.
 
-The tracker is an append-only event log. Ledger mode writes `.basicly/ledger/`, committed with the code. With `.basicly-tracker.toml`, writes queue vault events beside the clone; own pending writes are visible and marked `pending` until shared.
+The tracker is an append-only event log. Ledger mode writes `.basicly/ledger/`, committed with the code. With `.basicly-tracker.toml`, writes queue vault events beside the clone; own pending writes are visible and marked `pending` until shared. To share them now, for example before a report, run `basicly tracker sync --urgent`.
 The kit is `python3 .basicly/core/kit/tracker/cli.py`, which needs nothing installed. The engine is `basicly tracker`, which works when `basicly` is on PATH.
 
 ## Agent tools

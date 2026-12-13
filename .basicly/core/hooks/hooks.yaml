@@ -269,7 +269,7 @@ hooks:
     manager: copilot
     dispatch: guard
   - id: local-test-guard
-    description: "Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2)."
+    description: "Refuse a local test set: pytest with no file, a folder, an unchanged file that no held record plans and that names no changed module, or more than 5 files that only name one, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2, basicly-4gtwwsw.38909)."
     script: guard.py
     stage: pretooluse
     manager: claude

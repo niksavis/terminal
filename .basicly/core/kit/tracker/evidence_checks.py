@@ -35,6 +35,8 @@ _NOT_RUN = re.compile(
     r"will\s+(?:be\s+)?run|to\s+be\s+run|verified\s+after)\b",
     re.IGNORECASE,
 )
+_JSON_KEY = re.compile(r'"[^"\n]*"\s*:')
+_MATCH_LINE = re.compile(r"^[^\s:]*[./][^\s:]*:\d+(?::\d+)?:.*$", re.MULTILINE)
 
 
 def filled_text(value: object) -> bool:
@@ -44,6 +46,13 @@ def filled_text(value: object) -> bool:
         and not shaping.unfilled(value)
         and not _PLACEHOLDER.fullmatch(value.strip(" ,.:;!?-_"))
     )
+
+
+def says_not_run(result: object) -> bool:
+    text = str(result)
+    if not _MATCH_LINE.search(text) and not re.search(r"[^\W_]", _JSON_KEY.sub(" ", text)):
+        return True
+    return bool(_NOT_RUN.search(_JSON_KEY.sub(" ", _MATCH_LINE.sub(" ", text))))
 
 
 def criterion_key(text: object) -> str:
@@ -142,7 +151,7 @@ def entry_fault(check: object, keys: set[str], completed: bool) -> str | None:
         (not filled_command(check["command"]), "command is not a filled argv list of strings"),
         (completed and not observed_text(check["result"]), "has no observed result text"),
         (
-            completed and bool(_NOT_RUN.search(str(check["result"]))),
+            completed and says_not_run(check["result"]),
             "result says the check has not run; run the command and record what it printed",
         ),
         (
