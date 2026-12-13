@@ -98,7 +98,12 @@ def at_the_generation_this_write_needs(
     existing = events.read_events(ledger)[0] if ledger.is_dir() else []
     drafts = _gate_recurrences(events, existing, drafts, redact)
     taken = events.reserved_ids(existing)
-    state_kinds = {events.KIND_STATUS, events.KIND_FIELD}
+    state_kinds = {
+        events.KIND_STATUS,
+        events.KIND_FIELD,
+        events.KIND_EDGE,
+        events.KIND_EDGE_RETRACTED,
+    }
     if not any(
         draft.kind in state_kinds
         and events.event_id_for(
