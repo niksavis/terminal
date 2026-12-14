@@ -238,6 +238,14 @@ def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -
     return [*ready_lines(answer, fresh), *take_lines(answer, found.root), failure or POINTER]
 
 
+def read_failure(error: BaseException) -> str:
+    if type(error).__name__ == "ConfigError":
+        text = str(error)
+        kept = text if len(text) <= REASON_CAP else "..." + text[-REASON_CAP:]
+        return f"tracker: start-up read failed: {kept}"
+    return f"tracker: start-up read failed ({type(error).__name__}); {BOOTSTRAP}"
+
+
 def start(
     payload: dict, spawn: Spawn = subprocess.Popen, clock: Callable[[], float] = time.time
 ) -> int:
@@ -247,10 +255,7 @@ def start(
         found = place(begin.absolute())
         shown = orientation(found, spawn, clock)
     except FAILURES as error:
-        found, shown = (
-            None,
-            [f"tracker: start-up read failed ({type(error).__name__}); {BOOTSTRAP}"],
-        )
+        found, shown = None, [read_failure(error)]
     text = "\n".join(shown)
     extra = brief(payload, found.root if found is not None else begin)
     sys.stdout.write(text + "\n" + (f"\n{extra}\n" if extra else ""))

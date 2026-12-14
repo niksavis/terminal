@@ -25,6 +25,8 @@ from guard_redaction import token_redaction
 from guard_scripts import script_check
 from guard_shell import Outcome
 from guard_start import start
+from guard_steps import after_tool, before_write, note_refusal, on_prompt
+from guard_stop import on_failure, on_stop
 from guard_tests import local_test_guard, local_test_guard_could_fire
 from guard_traps import bare_var_guard, pipe_status_guard, unsplit_loop_guard
 
@@ -86,11 +88,15 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check(
         "local-test-guard", ("Bash", "PowerShell"), local_test_guard, local_test_guard_could_fire
     ),
+    Check("step-nudge", ("Edit", "Write", "MultiEdit", "NotebookEdit"), before_write),
 )
+CLAUDE_ONLY = frozenset({"step-nudge", "step-record"})
 POST_CHECKS: tuple[Check, ...] = (
     Check("tool-usage", ("Bash", "Skill"), script_check("tool-usage.py")),
     Check("token-redaction", ("Bash",), token_redaction),
+    Check("step-record", ("Skill", "Agent"), after_tool),
 )
+FAILURE_CHECKS: tuple[Check, ...] = (Check("step-failure", ("Bash", "PowerShell"), on_failure),)
 PROJECT_CHECKS: tuple[Check, ...] = (
     Check("headroom-guard", DEFAULT_WRITE_TOOLS, script_check("headroom-guard.py")),
 )
@@ -100,6 +106,8 @@ BRIEF = script_check("session-brief.py", [])
 def for_codex(checks: tuple[Check, ...]) -> tuple[Check, ...]:
     found = []
     for check in checks:
+        if check.check_id in CLAUDE_ONLY:
+            continue
         tools = tuple(
             dict.fromkeys(CODEX_TOOLS[tool] for tool in check.tools if tool in CODEX_TOOLS)
         )
@@ -109,7 +117,9 @@ def for_codex(checks: tuple[Check, ...]) -> tuple[Check, ...]:
 
 
 CODEX_PRE_CHECKS = for_codex(PRE_CHECKS)
-COPILOT_PRE_CHECKS = guard_copilot.for_copilot(PRE_CHECKS)
+COPILOT_PRE_CHECKS = guard_copilot.for_copilot(
+    tuple(check for check in PRE_CHECKS if check.check_id not in CLAUDE_ONLY)
+)
 
 
 def failure_log(payload: dict) -> Path:
@@ -166,7 +176,7 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
     tool = str(payload.get("tool_name", ""))
     code, outs, errs = 0, [], []
     for check in checks:
-        if tool not in check.tools:
+        if tool not in check.tools or (code == 2 and check.check_id in CLAUDE_ONLY):
             continue
         try:
             fires = check.could_fire is None or check.could_fire(payload)
@@ -208,25 +218,30 @@ def dispatch(
     if payload is None:
         return 0
     code, out, err = reply(evaluate(checks, payload))
+    if code == 2 and checks is PRE_CHECKS:
+        try:
+            note_refusal(payload)
+        except CRASHES as error:
+            record_failure(payload, "step-nudge", error)
     sys.stdout.write(out)
     sys.stderr.write(err)
     return code
 
 
-def prompt() -> int:
-    payload = read_payload()
-    if payload is None:
-        return 0
-    try:
-        outcome = BRIEF(payload)
-    except CRASHES as error:
-        record_failure(payload, "session-brief", error)
-        return 0
-    if outcome is None:
-        return 0
-    sys.stdout.write(outcome.out)
-    sys.stderr.write(outcome.err)
-    return outcome.code
+def run_hooks(*checks: tuple[str, Callable[[dict], Outcome | None]]) -> int:
+    payload = read_payload() or {}
+    done = []
+    for check_id, run in checks:
+        try:
+            outcome = run(payload)
+        except CRASHES as error:
+            record_failure(payload, check_id, error)
+            continue
+        if outcome is not None:
+            done.append(outcome)
+    sys.stdout.write(combine_output([outcome.out for outcome in done]))
+    sys.stderr.write("".join(outcome.err for outcome in done))
+    return max((outcome.code for outcome in done), default=0)
 
 
 BENCH_BUDGET_SECONDS = 2.0
@@ -432,7 +447,9 @@ def main(argv: list[str]) -> int:
             "post": lambda: dispatch(POST_CHECKS),
             "project": lambda: dispatch(PROJECT_CHECKS),
             "start": lambda: start(read_payload() or {}),
-            "prompt": prompt,
+            "prompt": lambda: run_hooks(("step-prompt", on_prompt), ("session-brief", BRIEF)),
+            "failure": lambda: dispatch(FAILURE_CHECKS),
+            "stop": lambda: run_hooks(("step-stop", on_stop)),
         },
     }
     if len(argv) == 2 and argv[1] in agents.get(argv[0], {}):

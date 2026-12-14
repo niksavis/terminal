@@ -5,7 +5,9 @@ import importlib.util
 import os
 import shlex
 import sys
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -328,7 +330,21 @@ def harness_queue_text(root: Path) -> str:
     return queue.read_text(encoding="utf-8") if queue.exists() else ""
 
 
-def presented(ledger: Path, clock: Clock, *, all_projects: bool, asked: str) -> Any:
+_SERVED = threading.local()
+
+
+@contextmanager
+def served_view(folder: Path | None) -> Iterator[None]:
+    _SERVED.folder = folder
+    try:
+        yield
+    finally:
+        _SERVED.folder = None
+
+
+def presented(
+    ledger: Path, clock: Clock, *, all_projects: bool, asked: str, wait: bool = False
+) -> Any:
     config = configured(ledger, asked)
     if config is None:
         return None
@@ -336,7 +352,10 @@ def presented(ledger: Path, clock: Clock, *, all_projects: bool, asked: str) -> 
     clone = vault_clone.locate(_state_root(), config.vault)
     template = Path(ledger) if Path(ledger).is_dir() else None
     want = vault_view.Want(config.prefix, all_projects, template)
-    return vault_write.vault_pending.present(clone, want, clock=clock, wait=False), clone
+    served = getattr(_SERVED, "folder", None)
+    if served is not None and not all_projects:
+        return served, clone
+    return vault_write.vault_pending.present(clone, want, clock=clock, wait=wait), clone
 
 
 def view_of(args: argparse.Namespace, clock: Clock) -> Path:
@@ -349,6 +368,11 @@ def view_of(args: argparse.Namespace, clock: Clock) -> Path:
 def read_ledger(directory: Path, clock: Clock) -> Path:
     reached = presented(directory, clock, all_projects=False, asked="")
     return directory if reached is None else reached[0]
+
+
+def view_clone(directory: Path) -> Any:
+    config = vault_config.load(Path(directory).resolve())
+    return None if config is None else vault_clone.locate(_state_root(), config.vault)
 
 
 def shown(ledger: Path, records: list, clock: Clock) -> list:

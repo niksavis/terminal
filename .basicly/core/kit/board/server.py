@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from http import HTTPStatus
@@ -35,9 +36,12 @@ def _load(file_name: str, module_name: str) -> Any:
 routes = _load("routes.py", "basicly_board_kit_routes")
 framing = _load("framing.py", "basicly_board_kit_framing")
 reload = _load("reload.py", "basicly_board_kit_reload")
+refresh = _load("refresh.py", "basicly_board_kit_refresh")
 RequestError = routes.RequestError
 tracker_cli = routes.tracker_cli
 API = routes.API
+SWITCH_INTERVAL_S = 0.001
+LISTEN_BACKLOG = 64
 
 
 DEFAULT_HOST = "127.0.0.1"
@@ -183,6 +187,7 @@ class Handler(BaseHTTPRequestHandler):
     web: Path = WEB_DIR
     bound: str = "127.0.0.1"
     redact: Any = None
+    views: Any = None
     kit: LoadedKit
 
     def _send(self, status: HTTPStatus, body: bytes, kind: str) -> None:
@@ -199,8 +204,7 @@ class Handler(BaseHTTPRequestHandler):
             self.log_message(closed, self.path, error)
 
     def _json(self, status: HTTPStatus, report: dict) -> None:
-        text = json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False)
-        self._send(status, text.encode("utf-8"), f"{JSON_TYPE}; charset=utf-8")
+        self._send(status, refresh.encoded(report), f"{JSON_TYPE}; charset=utf-8")
 
     def _trusted(self) -> None:
 
@@ -251,27 +255,40 @@ class Handler(BaseHTTPRequestHandler):
 
         self.connection.settimeout(framing.BODY_TIMEOUT_S)
         split = urlsplit(self.path)
+        views = self.views
+        current = views.current if views is not None and method == "GET" else None
+        served, stored = current if current is not None else (None, {})
         try:
-            self._trusted()
-            if split.path.rstrip("/") == API or split.path.startswith(API + "/"):
-                self.kit.refuse_a_changed_kit()
-            if method == "GET" and split.path.rstrip("/") == API:
-                self._json(HTTPStatus.OK, api_index(self.ledger))
-            elif method == "GET" and split.path.rstrip("/") == API + "/version":
-                self._json(HTTPStatus.OK, api_version(self.ledger))
-            elif method == "GET" and split.path.startswith(API + "/"):
-                argv = routes.read_argv(self.ledger, split.path, parse_qs(split.query))
-                self._json(*answer(argv, self.redact, read=True))
-            elif split.path.startswith(API + "/"):
-                argv = routes.write_argv(self.ledger, method, split.path, self._body())
-                self._json(*answer(argv, self.redact))
-            elif method == "GET":
-                self._static(split.path)
-            else:
-                raise routes.refuse(f"no {method} at {split.path}", HTTPStatus.METHOD_NOT_ALLOWED)
+            with tracker_cli().vault_cli.served_view(served):
+                self._route(method, split, stored.get(refresh.read_key(split.path, split.query)))
         except RequestError as exc:
             self._drain()
             self._json(exc.status, {"schema": SCHEMA, "refused": str(exc)})
+
+    def _route(self, method: str, split: Any, stored: tuple | None) -> None:
+
+        self._trusted()
+        if split.path.rstrip("/") == API or split.path.startswith(API + "/"):
+            self.kit.refuse_a_changed_kit()
+        if method == "GET" and split.path.rstrip("/") == API:
+            self._json(HTTPStatus.OK, api_index(self.ledger))
+        elif method == "GET" and split.path.rstrip("/") == API + "/version":
+            self._json(HTTPStatus.OK, api_version(self.ledger))
+        elif method == "GET" and stored is not None:
+            self._send(stored[0], stored[1], f"{JSON_TYPE}; charset=utf-8")
+        elif method == "GET" and split.path.startswith(API + "/"):
+            argv = routes.read_argv(self.ledger, split.path, parse_qs(split.query))
+            self._json(*answer(argv, self.redact, read=True))
+        elif split.path.startswith(API + "/"):
+            argv = routes.write_argv(self.ledger, method, split.path, self._body())
+            written = answer(argv, self.redact)
+            if self.views is not None:
+                self.views.refresh_after_write()
+            self._json(*written)
+        elif method == "GET":
+            self._static(split.path)
+        else:
+            raise routes.refuse(f"no {method} at {split.path}", HTTPStatus.METHOD_NOT_ALLOWED)
 
     def _static(self, path: str) -> None:
 
@@ -296,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class LookupFreeServer(ThreadingHTTPServer):
     kit: LoadedKit
+    views: Any
+    request_queue_size = LISTEN_BACKLOG
 
     def server_bind(self) -> None:
         super(HTTPServer, self).server_bind()
@@ -312,10 +331,23 @@ def make_server(  # noqa: PLR0913 - one keyword per fact the handler binds; a se
 ) -> LookupFreeServer:
 
     kit = LoadedKit(restart or relaunch(str(_HERE / "server.py"), str(ledger)))
-    bound = {"ledger": ledger, "web": web, "bound": host, "kit": kit}
+    root = Path(tempfile.gettempdir()) / f"basicly-board-{os.getpid()}-{port}"
+    vault_cli = tracker_cli().vault_cli
+
+    def ask(path: str, query: str) -> tuple:
+        return answer(routes.read_argv(ledger, path, parse_qs(query)), redact, read=True)
+
+    views = refresh.Refresher(
+        lambda: refresh.view_stamp(vault_cli, ledger),
+        refresh.builder(vault_cli, ledger, ask, API),
+        root,
+        fetch=refresh.fetcher(vault_cli, ledger),
+    )
+    bound = {"ledger": ledger, "web": web, "bound": host, "kit": kit, "views": views}
     handler = type("BoundHandler", (Handler,), {**bound, "redact": staticmethod(redact)})
     served = LookupFreeServer((host, port), handler)
     served.kit = kit
+    served.views = views
     return served
 
 
@@ -379,11 +411,16 @@ def run(args: Any, redact: Callable[[str], str] | None = None) -> int:
         sys.stderr.write(f"board: {args.host} is not loopback; the network can write\n")
     sys.stderr.write(f"board: http://{host}:{port}/ serves {ledger}; API at {API}\n")
     watcher = reload.Watcher(server, server.kit).start()
+    sys.setswitchinterval(SWITCH_INTERVAL_S)
+    refresher = server.views
+    refresher.tick()
+    refresher.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         sys.stderr.write("board: stopped\n")
     finally:
+        refresher.stop()
         watcher.stop()
         server.server_close()
     if watcher.due:

@@ -48,6 +48,17 @@ def filled_text(value: object) -> bool:
     )
 
 
+def criterion_fault(value: object) -> str:
+    found = shaping.placeholders(value) if isinstance(value, str) else []
+    if not found:
+        return "has no criterion text"
+    named = ", ".join(repr(one) for one in dict.fromkeys(found))
+    return (
+        f"criterion reads {named} as an unfilled placeholder; put literal angle-bracket text "
+        "in backticks or reword it, in the record's acceptance criteria and in this check"
+    )
+
+
 def says_not_run(result: object) -> bool:
     text = str(result)
     if not _MATCH_LINE.search(text) and not re.search(r"[^\W_]", _JSON_KEY.sub(" ", text)):
@@ -147,7 +158,7 @@ def entry_fault(check: object, keys: set[str], completed: bool) -> str | None:
     if parts:
         return " and ".join(parts) + "; " + check_shape(completed=completed)
     faults = (
-        (not filled_text(check["criterion"]), "has no criterion text"),
+        (not filled_text(check["criterion"]), criterion_fault(check["criterion"])),
         (not filled_command(check["command"]), "command is not a filled argv list of strings"),
         (completed and not observed_text(check["result"]), "has no observed result text"),
         (
