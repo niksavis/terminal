@@ -56,6 +56,10 @@ NO_PROC = (
     "apply needs /proc to see which processes use a target, so it runs only on Linux and WSL; "
     "the dry run works on every platform"
 )
+WSL_HOST = (
+    "apply cannot see Windows programs from WSL, so it refuses Windows host targets; "
+    "the dry run lists them"
+)
 RECHECK_KEYS = ("fingerprint", "bytes", "latest")
 
 Plan = dict[str, Any]
@@ -80,9 +84,8 @@ def run(command: Sequence[str], include_stderr: bool = False) -> str:
     )
     if result.returncode:
         name = Path(command[0]).name
-        raise RefusedError(
-            f"command failed: {name} {' '.join(command[1:3])}: {result.stderr.strip()[:400]}"
-        )
+        words = " ".join(arg for arg in command[1:] if not arg.startswith("-") and "/" not in arg)
+        raise RefusedError(f"command failed: {name} {words[:80]}: {result.stderr.strip()[:400]}")
     return (result.stdout + (result.stderr if include_stderr else "")).strip()
 
 
@@ -117,12 +120,26 @@ def in_repository(path: Path) -> bool:
     return repository_parent(path) is not None
 
 
+def own_processes(proc_root: Path) -> set[int]:
+    own = {os.getpid()}
+    pid = os.getpid()
+    while pid > 1:
+        try:
+            stat_line = (proc_root / str(pid) / "stat").read_text()
+        except OSError:
+            break
+        pid = int(stat_line.rsplit(")", 1)[1].split()[1])
+        own.add(pid)
+    return own
+
+
 def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
     if os.name == "nt" or not proc_root.is_dir():
         return None
     paths: set[Path] = set()
+    own = own_processes(proc_root)
     for proc in proc_root.iterdir():
-        if not proc.name.isdigit() or int(proc.name) == os.getpid():
+        if not proc.name.isdigit() or int(proc.name) in own:
             continue
         for entry in (proc / "cwd", proc / "exe", *(proc / "fd").glob("*")):
             try:
@@ -214,7 +231,7 @@ def check_artifact(path: Path) -> None:
     repo = repository_parent(path)
     if repo:
         relative = path.relative_to(repo).as_posix()
-        if git(repo, "ls-files", "--", relative):
+        if git(repo, "--literal-pathspecs", "ls-files", "--", relative):
             raise RefusedError("contains tracked files")
         git(repo, "check-ignore", "-q", "--", relative)
     elif path.name == ".venv":
@@ -230,6 +247,14 @@ def check_artifact(path: Path) -> None:
         raise RefusedError("artifact outside a repository lacks verified provenance")
 
 
+def now() -> float:
+    return time.time()
+
+
+def bare_repository(item: Path) -> bool:
+    return (item / "HEAD").is_file() and (item / "objects").is_dir() and (item / "refs").is_dir()
+
+
 def snapshot(path: Path, allow_links: bool = False) -> dict[str, Any]:
     path = unlinked(path)
     digest = hashlib.sha256()
@@ -241,6 +266,8 @@ def snapshot(path: Path, allow_links: bool = False) -> dict[str, Any]:
         st = item.lstat()
         if item.name.startswith(".env") or item.name == ".git":
             raise RefusedError(f"potential source or environment data: {item}")
+        if item.name == BUNDLES:
+            raise RefusedError(f"saved work of a deleted branch in a .bundles folder: {item}")
         if stat.S_ISLNK(st.st_mode) and allow_links:
             digest.update(
                 json.dumps([
@@ -251,7 +278,7 @@ def snapshot(path: Path, allow_links: bool = False) -> dict[str, Any]:
                     str(item.readlink()),
                 ]).encode()
             )
-            latest = max(latest, st.st_mtime)
+            latest = max(latest, st.st_mtime, st.st_ctime)
             continue
         if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
             raise RefusedError(f"link or reparse point: {item}")
@@ -268,7 +295,9 @@ def snapshot(path: Path, allow_links: bool = False) -> dict[str, Any]:
                 st.st_ino,
             ]).encode()
         )
-        latest = max(latest, st.st_mtime)
+        latest = max(latest, st.st_mtime, st.st_ctime)
+        if stat.S_ISDIR(st.st_mode) and bare_repository(item):
+            raise RefusedError(f"potential source or environment data: Git repository {item}")
         if stat.S_ISDIR(st.st_mode):
             stack.extend(sorted(item.iterdir(), reverse=True))
         else:
@@ -342,8 +371,8 @@ def cache_bases(home: Path, winhome: Path | None) -> list[tuple[Path, str]]:
         bases.extend((library / name, "cache") for name in MACOS_CACHE_PATHS)
     if winhome:
         layout = windows_locations(winhome)
-        bases.extend((layout[area] / name, "cache") for area, name in WIN_CACHE_PATHS)
-        bases.append((layout["temp"], "temp"))
+        bases.extend((layout[area] / name, "windows-cache") for area, name in WIN_CACHE_PATHS)
+        bases.append((layout["temp"], "windows-temp"))
     return bases
 
 
@@ -390,7 +419,7 @@ def file_candidates(  # noqa: PLR0913
     used: set[Path] | None,
     selected: set[str] | None = None,
 ) -> tuple[list[Plan], list[Plan], list[str]]:
-    cutoff = time.time() - days * 86400
+    cutoff = now() - days * 86400
     bases = cache_bases(home, winhome)
     protected: list[Plan] = []
     eligible: list[Plan] = []
@@ -487,7 +516,7 @@ def build_plan(  # noqa: PLR0913
     uv = uv_candidates(home, winhome) if include_uv else []
     return {
         "schema": SCHEMA,
-        "created": time.time(),
+        "created": now(),
         "home": str(home),
         "windows_home": str(winhome) if winhome else None,
         "cache_home": str(cache_home(home)),
@@ -522,6 +551,8 @@ def _prune_uv(new: Plan, used: set[Path] | None) -> Plan:
 
 
 def _delete(new: Plan, roots: Iterable[str], used: set[Path] | None) -> Plan:
+    if new["kind"].startswith("windows-") and os.name != "nt":
+        raise RefusedError(WSL_HOST)
     path = unlinked(Path(new["path"]))
     if not inside_roots(path, roots):
         raise RefusedError("target is outside the listed cache and artifact roots")
@@ -586,7 +617,7 @@ def _check_saved(saved: Plan, home: Path, winhome: Path | None) -> None:
     layout = {k: str(v) for k, v in windows_locations(winhome).items()} if winhome else {}
     if saved["windows_locations"] != layout:
         raise RefusedError("Windows cache or temp directories changed; create a new plan")
-    if not 0 <= time.time() - saved["created"] <= PLAN_LIFETIME:
+    if not 0 <= now() - saved["created"] <= PLAN_LIFETIME:
         raise RefusedError("plan expired; create a new dry-run plan (valid for 24 hours)")
     if not isinstance(saved["days"], int) or saved["days"] < 1:
         raise RefusedError("invalid plan age")

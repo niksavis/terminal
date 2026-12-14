@@ -252,11 +252,11 @@ In a clone, run `uv run python -m terminal_setup.cache_cleanup` with the same op
 
 | Rule | What it does |
 | --- | --- |
-| Age | it offers only targets that did not change for 7 days; `--min-age-days` changes this |
+| Age | it offers only targets that did not change for 7 days, by the later of the modified and the changed time; `--min-age-days` changes this |
 | Plan | the plan file must be outside every Git repository and cache folder; it is valid for 24 hours |
 | Recheck | `--apply` checks each selected target again and skips one that changed after the plan |
-| Refusals | it never offers a link or junction, a `.env` file, a virtual disk file, a cache inside a Git repository, a tracked file, or a `.bundles` folder |
-| Live use | `--apply` refuses a target that a running program uses. It reads `/proc` for this, so `--apply` runs only on Linux and WSL; the plan works on every platform |
+| Refusals | it never offers a link or junction, a `.env` file, a virtual disk file, a Git repository, a cache inside a Git repository, a tracked file, or a `.bundles` folder |
+| Live use | `--apply` refuses a target that a running program uses. It reads `/proc` for this, so `--apply` runs only on Linux and WSL, and from WSL it refuses the Windows host targets, because it cannot see Windows programs. The plan works on every platform and lists them |
 | Git | it deletes no worktree and no branch |
 
 ### herdr

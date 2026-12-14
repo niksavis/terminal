@@ -42,6 +42,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("USERPROFILE", str(folder))
     monkeypatch.setenv("XDG_CACHE_HOME", str(folder / ".cache"))
     monkeypatch.setattr(cache_cleanup, "active_paths", set)
+    monkeypatch.setattr(cache_cleanup, "now", lambda: time.time() + 40 * 86400)
     return folder
 
 
@@ -251,7 +252,10 @@ def test_plan_refuses_an_env_file(home: Path, tmp_path: Path) -> None:
     assert "environment data" in reasons(plan)
 
 
-def test_plan_refuses_a_recent_target(home: Path, tmp_path: Path) -> None:
+def test_plan_refuses_a_recent_target(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cache_cleanup, "now", time.time)
     cached = home / ".cache/pip/a"
     entry(cached / "f")
     _, plan = make_plan(tmp_path)
@@ -311,7 +315,8 @@ def test_no_git_deletion_when_cleaning_a_repository(
     target, plan = make_plan(tmp_path, "--artifact-root", str(tmp_path / "work"))
     assert {item["kind"] for item in plan["candidates"]} <= {
         "cache",
-        "temp",
+        "windows-cache",
+        "windows-temp",
         "artifact",
         "uv-prune",
     }
@@ -339,3 +344,66 @@ def test_entry_module_runs_from_a_clone() -> None:
     )
     assert result.returncode == 0
     assert "terminal-cache-cleanup" in result.stdout
+
+
+def test_plan_refuses_a_recently_unpacked_target_with_old_mtimes(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cache_cleanup, "now", time.time)
+    cached = home / ".cache/ms-playwright/chromium-999"
+    entry(cached / "f")
+    age(cached)
+    _, plan = make_plan(tmp_path)
+    assert not ids(plan, cached)
+    assert "updated within 7 days" in reasons(plan)
+
+
+@pytest.mark.usefixtures("home")
+def test_plan_refuses_tracked_files_behind_a_pathspec_like_name(tmp_path: Path) -> None:
+    repo = tmp_path / "work/repo"
+    repo.mkdir(parents=True)
+    git(repo, "init", "-q")
+    entry(repo / ".gitignore", "node_modules\n")
+    tracked = entry(repo / ":(top)x/node_modules/tracked.js")
+    git(repo, "add", "-f", "--", ":(literal):(top)x/node_modules/tracked.js")
+    age(tmp_path / "work")
+    _, plan = make_plan(tmp_path, "--artifact-root", str(tmp_path / "work"))
+    assert not ids(plan, tracked.parent)
+    assert "contains tracked files" in reasons(plan)
+
+
+def test_plan_refuses_a_bundles_folder_inside_a_target(home: Path, tmp_path: Path) -> None:
+    cached = home / ".cache/pip/a"
+    entry(cached / ".bundles/harness__x.bundle")
+    age(cached)
+    _, plan = make_plan(tmp_path)
+    assert not ids(plan, cached)
+    assert ".bundles folder" in reasons(plan)
+
+
+def test_plan_refuses_a_bare_git_repository(home: Path, tmp_path: Path) -> None:
+    mirror = home / ".cache/pip/mirror.git"
+    entry(mirror / "HEAD", "ref: refs/heads/main\n")
+    (mirror / "objects").mkdir()
+    (mirror / "refs").mkdir()
+    age(mirror)
+    _, plan = make_plan(tmp_path)
+    assert not ids(plan, mirror)
+    assert "Git repository" in reasons(plan)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the WSL host rule applies off Windows only")
+def test_apply_refuses_a_windows_host_target_from_wsl(tmp_path: Path) -> None:
+    target = entry(tmp_path / "temp/old/f")
+    item = {"id": "x", "kind": "windows-temp", "path": str(target.parent), "bytes": 1}
+    with pytest.raises(cache_cleanup.RefusedError, match="Windows programs"):
+        cache_cleanup._delete(item, [str(tmp_path / "temp")], set())
+    assert target.exists()
+
+
+def test_apply_ignores_its_own_parent_processes(tmp_path: Path) -> None:
+    proc = tmp_path / "proc"
+    pid = os.getpid()
+    entry(proc / str(pid) / "stat", f"{pid} (python) S 42 0")
+    entry(proc / "42/stat", "42 (uv run) S 1 0")
+    assert cache_cleanup.own_processes(proc) == {pid, 42, 1}
