@@ -237,6 +237,28 @@ A Codex daemon update stops running Codex work, so the command prints a warning 
 
 The command does not change an agent that npm or Homebrew installed. It prints the command to use instead, for example `npm install -g @anthropic-ai/claude-code@latest` or `brew upgrade claude-code`. Setup installs Copilot CLI on Windows with npm, so for that copy the command runs `npm install -g @github/copilot@latest` itself.
 
+### The cache cleanup command
+
+`terminal-cache-cleanup` frees disk space from old tool caches: pip, Playwright, Puppeteer and the uv cache, and on Windows also the VS Code caches and the temp folder. Run in WSL, it also finds the Windows host caches; add `--no-windows` to skip them. With `--artifact-root FOLDER`, it also finds rebuildable project folders under that folder, such as `.venv`, `node_modules` and test caches.
+
+It deletes nothing by default. First write a plan, then delete only the IDs that you select from it:
+
+```bash
+uvx --from https://github.com/niksavis/terminal/archive/main.zip terminal-cache-cleanup --plan ~/cache-plan.json
+uvx --from https://github.com/niksavis/terminal/archive/main.zip terminal-cache-cleanup --apply ~/cache-plan.json --select ID --idle-confirmed
+```
+
+In a clone, run `uv run python -m terminal_setup.cache_cleanup` with the same options.
+
+| Rule | What it does |
+| --- | --- |
+| Age | it offers only targets that did not change for 7 days; `--min-age-days` changes this |
+| Plan | the plan file must be outside every Git repository and cache folder; it is valid for 24 hours |
+| Recheck | `--apply` checks each selected target again and skips one that changed after the plan |
+| Refusals | it never offers a link or junction, a `.env` file, a virtual disk file, a cache inside a Git repository, a tracked file, or a `.bundles` folder |
+| Live use | `--apply` refuses a target that a running program uses. It reads `/proc` for this, so `--apply` runs only on Linux and WSL; the plan works on every platform |
+| Git | it deletes no worktree and no branch |
+
 ### herdr
 
 [herdr](https://herdr.dev/) keeps coding agents running in terminals that stay alive after the window closes. It shows whether each agent is working, blocked or idle. Install it with `--herdr`. To install herdr with all three coding agents and link them, add `--herdr --agents all` to the install command. Setup installs it in WSL, on Linux and on macOS, and not on the Windows host, because herdr on Windows has more limits.
