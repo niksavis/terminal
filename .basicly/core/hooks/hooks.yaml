@@ -113,7 +113,7 @@ hooks:
   # suppresses publishes them itself, into this repo and into every consumer that
   # installs the catalog. Inert until configured.
   - id: internal-info-scan
-    description: "Block a commit that stages an internal-only identifier (basicly-0n3d)."
+    description: "Block a commit that stages a private fact, from the shipped phrases, or an internal-only identifier (basicly-0n3d, basicly-c5a0tde)."
     script: internal-info-scan.py
     stage: pre-commit
     always_run: true
@@ -150,6 +150,11 @@ hooks:
   - id: commit-msg-script
     description: "Validate conventional commit message format."
     script: commit-msg.py
+    stage: commit-msg
+    pass_filenames: true
+  - id: internal-info-scan-commit-msg
+    description: "Block a commit message that holds a private fact or an internal-only identifier (basicly-c5a0tde)."
+    script: internal-info-scan.py
     stage: commit-msg
     pass_filenames: true
   - id: tracker-commit-msg-script
@@ -288,6 +293,13 @@ hooks:
     stage: pretooluse
     manager: copilot
     dispatch: guard
+  - id: step-nudge
+    description: "Before the first edit of a test, or of code in a bug session, add one line that names the skill for that step, once per session and kind; never refuses (basicly-ptohg9o)."
+    script: guard.py
+    stage: pretooluse
+    manager: claude
+    matcher: Edit|Write|MultiEdit|NotebookEdit
+    dispatch: guard
   # `module-size` is a budget, not a rule: prose can say the gate
   # exists and cannot say a module has 456 tokens left. `.scripts/headroom.py` is the read
   # that answers it before the code is written, and the `python` skill gives the command -
@@ -328,6 +340,34 @@ hooks:
     stage: posttooluse
     manager: claude
     matcher: Bash
+    dispatch: guard
+  - id: step-record
+    description: "Record which skills and agents a session used, for the step nudges (basicly-ptohg9o)."
+    script: guard.py
+    stage: posttooluse
+    manager: claude
+    matcher: Skill|Agent
+    dispatch: guard
+  - id: step-failure
+    description: "Count failed shell commands per session by a hash of the command, for the step check at Stop (basicly-ptohg9o)."
+    script: guard.py
+    stage: posttoolusefailure
+    manager: claude
+    matcher: Bash|PowerShell
+    dispatch: guard
+  - id: step-prompt
+    description: "Mark a session as a bug task when its prompt names the bug type or has a Steps to Reproduce section, for the root-cause line (basicly-ptohg9o)."
+    script: guard.py
+    stage: userpromptsubmit
+    manager: claude
+    matcher: "*"
+    dispatch: guard
+  - id: step-stop
+    description: "At the first Stop of a session that skipped a step, block once with one line naming the reviewer agent, validate-as-consumer, root-cause, or correct and session-finish (basicly-ptohg9o)."
+    script: guard.py
+    stage: stop
+    manager: claude
+    matcher: "*"
     dispatch: guard
   - id: tool-usage-copilot
     description: "Count which terminal tools and skills the agent actually invokes (PostToolUse hook)."

@@ -65,6 +65,7 @@ def check_identity(name: str, email: str, allow_email: str = "") -> tuple[bool, 
 
 
 LEDGER_PREFIX = ".basicly/ledger/"
+LICENCE_FILES = frozenset({"LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"})
 HOLDER_FIELD = "assignee"
 MIN_NAME_CHARS = 3
 
@@ -125,6 +126,16 @@ def _only_the_holder(line: str, name: str, holder: str) -> bool:
     return not any(form in rest for form in _forms(name))
 
 
+def _only_the_copyright(path: str, line: str, names: tuple[str, ...]) -> bool:
+    if path not in LICENCE_FILES:
+        return False
+    text = line.removesuffix("\r")
+    return any(
+        re.fullmatch(r"Copyright \(c\) [0-9]{4}(-[0-9]{4})? " + re.escape(who) + r"\.?", text)
+        for who in names
+    )
+
+
 def name_findings(lines: list[tuple[str, str]], name: str, holder: str) -> list[str]:
     if len(name) < MIN_NAME_CHARS:
         return []
@@ -133,6 +144,8 @@ def name_findings(lines: list[tuple[str, str]], name: str, holder: str) -> list[
         if not any(form in line for form in _forms(name)):
             continue
         if path.startswith(LEDGER_PREFIX) and _only_the_holder(line, name, holder):
+            continue
+        if _only_the_copyright(path, line, (name, holder)):
             continue
         findings.append(path)
     return sorted(set(findings))

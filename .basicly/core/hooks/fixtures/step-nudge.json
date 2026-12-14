@@ -1,0 +1,25 @@
+[
+  {
+    "name": "an edit with no session records nothing and adds no line",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": "tests/test_x.py"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a write with no session records nothing and adds no line",
+    "payload": {
+      "tool_name": "Write",
+      "tool_input": {
+        "file_path": "src/app.py",
+        "content": ""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

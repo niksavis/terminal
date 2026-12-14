@@ -1,0 +1,25 @@
+[
+  {
+    "name": "a Skill call with no session records nothing",
+    "payload": {
+      "tool_name": "Skill",
+      "tool_input": {
+        "skill": "root-cause"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "an Agent call with no session records nothing",
+    "payload": {
+      "tool_name": "Agent",
+      "tool_input": {
+        "subagent_type": "reviewer",
+        "prompt": "x"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

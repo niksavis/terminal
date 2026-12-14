@@ -1,40 +1,50 @@
 from __future__ import annotations
 
+import importlib.util
 import re
 import subprocess  # nosec B404
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 ALLOW_PRAGMA = "pragma: allow internal"
 
 CONFIG_FILE = "basicly.local.toml"
+PRIVACY_SOURCE = Path(__file__).resolve().parent.parent / "kit" / "tracker" / "privacy.py"
+PHRASE_FILE = ".basicly/core/kit/tracker/privacy.py"
 
 
-def load_rules(repo_root: Path) -> list[tuple[str, str]]:
+def privacy() -> Any:
+    spec = importlib.util.spec_from_file_location("basicly_hook_privacy", PRIVACY_SOURCE)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"{PRIVACY_SOURCE} is missing; run basicly install")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
-    try:
-        data = tomllib.loads((repo_root / CONFIG_FILE).read_text(encoding="utf-8"))
-    except OSError, tomllib.TOMLDecodeError, UnicodeDecodeError:
-        return []
-    entries = data.get("privacy", {}).get("denied", [])
-    if not isinstance(entries, list):
-        return []
-    rules: list[tuple[str, str]] = []
-    for entry in entries:
-        if not isinstance(entry, dict):
+
+def main_checkout() -> Path | None:
+    proc = subprocess.run(  # nosec B603 B607
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    common = proc.stdout.strip()
+    return Path(common).parent if proc.returncode == 0 and common else None
+
+
+def checked_rules(module: Any, here: Path) -> list:
+    local = []
+    for root in dict.fromkeys(filter(None, (here, main_checkout()))):
+        try:
+            data = tomllib.loads((root / CONFIG_FILE).read_text(encoding="utf-8"))
+        except OSError, tomllib.TOMLDecodeError, UnicodeDecodeError:
             continue
-        name, token = entry.get("name"), entry.get("token")
-        if isinstance(name, str) and isinstance(token, str) and name and token:
-            rules.append((name, token.lower()))
-    return rules
-
-
-def rule_hit(text: str, rules: list[tuple[str, str]]) -> str | None:
-    if ALLOW_PRAGMA in text:
-        return None
-    lowered = text.lower()
-    return next((name for name, token in rules if token in lowered), None)
+        local += module.local_rules(data)
+    return module.rules(local)
 
 
 def staged_added_lines() -> list[tuple[str, int, str]]:
@@ -66,19 +76,29 @@ def staged_added_lines() -> list[tuple[str, int, str]]:
     return added
 
 
-def main() -> int:
-    rules = load_rules(Path.cwd())
-    if not rules:
-        return 0
+def message_lines(path: Path) -> list[tuple[str, int, str]]:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return [
+        ("commit message", number, line)
+        for number, line in enumerate(text.splitlines(), start=1)
+        if not line.startswith("#")
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    module = privacy()
+    rules = checked_rules(module, Path.cwd())
+    lines = message_lines(Path(args[0])) if args else staged_added_lines()
     findings = [
         (path, lineno, rule)
-        for path, lineno, text in staged_added_lines()
-        if (rule := rule_hit(text, rules))
+        for path, lineno, text in lines
+        if path != PHRASE_FILE and (rule := module.hit(text, rules))
     ]
     if not findings:
         return 0
     print(
-        "internal-info-scan: internal identifier(s) in staged content — commit blocked.",
+        "internal-info-scan: a private fact or an internal identifier — commit blocked.",
         file=sys.stderr,
     )
     for path, lineno, rule in findings[:20]:
@@ -86,10 +106,12 @@ def main() -> int:
     if len(findings) > 20:
         print(f"  … and {len(findings) - 20} more", file=sys.stderr)
     print(
-        f"Committed content is published. Replace the identifier with a generic "
-        f"placeholder, or if this one is a reviewed false positive (a public URL "
-        f"that happens to contain it, say) add a '{ALLOW_PRAGMA}' comment on the line.\n"
-        f"The rule names come from [[privacy.denied]] in {CONFIG_FILE}.",
+        "Committed content and commit messages are published. Name a tool by its vendor "
+        "only, never the account, plan or company that pays for it, and replace an "
+        "internal identifier with a generic placeholder. For a reviewed false positive "
+        f"(a public URL that happens to contain it, say) add a '{ALLOW_PRAGMA}' comment "
+        f"on the line. The shipped phrases are in {PHRASE_FILE}; extra rule names come "
+        f"from [[privacy.denied]] in {CONFIG_FILE}.",
         file=sys.stderr,
     )
     return 1
