@@ -55,6 +55,7 @@ typeCheckingMode = "basic"
 
 [project.scripts]
 terminal-setup = "terminal_setup.cli:main"
+terminal-cache-cleanup = "terminal_setup.cache_cleanup:main"
 
 [tool.bandit]
 exclude_dirs = ["tests"]
