@@ -263,14 +263,9 @@ def test_plan_refuses_a_recent_target(
     assert "updated within 7 days" in reasons(plan)
 
 
-@pytest.mark.usefixtures("home")
-def test_plan_refuses_a_cache_inside_a_source_repository(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = tmp_path / "repo"
-    entry(repo / ".git/HEAD", "ref: refs/heads/main\n")
-    monkeypatch.setenv("XDG_CACHE_HOME", str(repo / ".cache"))
-    cached = repo / ".cache/pip/a"
+def test_plan_refuses_a_cache_inside_a_source_repository(home: Path, tmp_path: Path) -> None:
+    entry(home / ".git/HEAD", "ref: refs/heads/main\n")
+    cached = home / ".cache/pip/a"
     entry(cached / "f")
     age(cached)
     _, plan = make_plan(tmp_path)

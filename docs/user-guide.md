@@ -241,11 +241,11 @@ The command does not change an agent that npm or Homebrew installed. It prints t
 
 `terminal-cache-cleanup` frees disk space from old tool caches: pip, Playwright, Puppeteer and the uv cache, and on Windows also the VS Code caches and the temp folder. Run in WSL, it also finds the Windows host caches; add `--no-windows` to skip them. With `--artifact-root FOLDER`, it also finds rebuildable project folders under that folder, such as `.venv`, `node_modules` and test caches.
 
-It deletes nothing by default. First write a plan, then delete only the IDs that you select from it:
+It deletes nothing by default. First write a plan, then delete only the IDs that you select from it. Replace `vX.Y.Z` with the newest tag from the [release page](https://github.com/niksavis/terminal/releases). The command is in each release after v0.29.1:
 
 ```bash
-uvx --from https://github.com/niksavis/terminal/archive/main.zip terminal-cache-cleanup --plan ~/cache-plan.json
-uvx --from https://github.com/niksavis/terminal/archive/main.zip terminal-cache-cleanup --apply ~/cache-plan.json --select ID --idle-confirmed
+uvx --from https://github.com/niksavis/terminal/archive/vX.Y.Z.zip terminal-cache-cleanup --plan ~/cache-plan.json
+uvx --from https://github.com/niksavis/terminal/archive/vX.Y.Z.zip terminal-cache-cleanup --apply ~/cache-plan.json --select ID --idle-confirmed
 ```
 
 In a clone, run `uv run python -m terminal_setup.cache_cleanup` with the same options.

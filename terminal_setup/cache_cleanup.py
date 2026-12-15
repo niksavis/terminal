@@ -7,7 +7,7 @@ import os
 import re
 import shutil
 import stat
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 import time
@@ -85,7 +85,7 @@ def run(command: Sequence[str], include_stderr: bool = False) -> str:
     words = " ".join(arg for arg in command[1:] if not arg.startswith("-") and "/" not in arg)
     name = f"{Path(command[0]).name} {words[:80]}"
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603
             list(command),
             env=env,
             capture_output=True,
