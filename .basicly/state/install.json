@@ -1,5 +1,5 @@
 {
-  "basicly_version": "0.74.7",
+  "basicly_version": "0.74.9",
   "core": {
     "agents/architect/agent.yaml": "sha256:0cf21074cd4910d17bc861f401b5434f1776836f3f6e93f8fb3034e94e4bd490",
     "agents/auditor/agent.yaml": "sha256:3c70fb8c4c4827796249ca5bbd4b497e99e9cf283320878328050abb05305023",
@@ -17,7 +17,7 @@
     "agents/overseer/agent.yaml": "sha256:7d4d0eacb991be885572f18f46c6b9cd7154133f6fd0e3bf718b60f11e8f0fdc",
     "agents/researcher/agent.yaml": "sha256:da4214e447f02d97bbf57ec19dd2a2e268c826f54d4482f333e60dbabcee33da",
     "agents/retrospector/agent.yaml": "sha256:cd798a615034c7136888d3c9c5549fbe25f78d49cf7a7eaec6d3000720e34d10",
-    "agents/reviewer/agent.yaml": "sha256:a4977c76dd9bed1d4a37a28a004e121a0b76c5520396d8ca1a9afb3cc6cdc9bf",
+    "agents/reviewer/agent.yaml": "sha256:b83d84b1dca84d6f54da0c979e1b1844c9cb9c734eff1d130d49c5d51ee79de9",
     "agents/tester/agent.yaml": "sha256:719cab17033c46773e6525b5e24449472093c307508e9bc26975309a442be088",
     "agents/validator/agent.yaml": "sha256:47a9140917b589e9548e9369d66a9128f297f54815dbb0d480a8eadd48793ad1",
     "clean-room/best-practices-audit--pstack.json": "sha256:54d251a3f9ff51786dd66ab019fb8323c4dff2d4ab0ac6fd30a3afa0e4d5fc8f",
@@ -92,7 +92,7 @@
     "hooks/guard_shell.py": "sha256:c1032d9ab87a412841acd0642be8fae532fa4ffc30f127183176c2d2e7e563bd",
     "hooks/guard_start.py": "sha256:c832171fa3bf00af6aa378769919a1d0af8a70c12ee5b8e668effb67aaaa2c4a",
     "hooks/guard_steps.py": "sha256:bb2dcce9f726a03830a51b2634bee48f64dc9694d406234abf70d73b036f2cdf",
-    "hooks/guard_stop.py": "sha256:9d5d2a8370030d9c4b9f4480a547d71c19441a1573158bb64ddbaaa758cae253",
+    "hooks/guard_stop.py": "sha256:af88049bf114ecdfc56c90d20855e392540d5a361d511836e9a8011d1d2f4755",
     "hooks/guard_tests.py": "sha256:e356ef9715a9ebe765f755b270c01a4f243dfcb5a3d76b6099fbb7b204f7626c",
     "hooks/guard_traps.py": "sha256:4cf0d870d360f4f439f14a2f8bf161e15eb45ecc3aee896dc6a9b1a0ff8d10a2",
     "hooks/headroom-guard.py": "sha256:a639faa8003a305af9a89f5da7c91f14925a0a83b2827c4b02c50722f74e189f",
@@ -263,7 +263,7 @@
     "kit/tracker/mcp_server.py": "sha256:4d58d2e5173aad7a8b28a4bb8486a2ce4dfe3b95c91370147073186e36be8ddb",
     "kit/tracker/mcp_tools.py": "sha256:258735a886ef5c27ef21e34861dbc969dcf372420f99dca888c6a2fa52464354",
     "kit/tracker/parent_progress.py": "sha256:0c27c5862cd6acc39c61306860296085a60de362c2307e609e399e55fc767396",
-    "kit/tracker/pin.py": "sha256:6644f5d0d9e55d0c812632f0a0900b594224b570507cae05b9650dece3c54624",
+    "kit/tracker/pin.py": "sha256:8f9fa87b01f9a82007fee1dcf28e85e1dc501dfad56d3303f117919bca29fe7b",
     "kit/tracker/privacy.py": "sha256:09318643700f8036ceca2694b7b54a8a14d2f21b7bfd5ee3ec912b6a6558c767",
     "kit/tracker/process_evidence.py": "sha256:66b23d234da16059eaf9f2199248f93c97d80593dd284b4520ad66d338f8a549",
     "kit/tracker/process_write.py": "sha256:7fabfb12c13e4ac2a9d8bfd69f48677881b2618b9742de3b5642cf4bc0c9aec0",
@@ -537,6 +537,6 @@
     "templates/copilot/copilot_instructions_md.j2": "sha256:1646ed61a35551fcdf17c6335cbdac3a7991a8dd736fa57275bf04dd66c83a89",
     "upstreams.yaml": "sha256:275891af0b746d41a4dc8da59f67f5adc3ca8e5e02c3e3abe4e340f791c10f5e"
   },
-  "installed_at": "2026-12-14T20:15:58.322657+00:00",
+  "installed_at": "2026-12-15T20:36:52.798925+00:00",
   "schema_version": 1
 }
