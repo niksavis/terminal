@@ -573,3 +573,100 @@ def test_plan_refuses_a_user_file_behind_a_pathspec_like_name(tmp_path: Path) ->
     _, plan = make_plan(tmp_path, "--artifact-root", str(tmp_path / "work"))
     assert not ids(plan, mine.parent)
     assert ids(plan, ignored.parent)
+
+
+def linked_worktree(tmp_path: Path) -> tuple[Path, Path]:
+    source, parent = tmp_path / "source", tmp_path / "parent"
+    for repo in (source, parent):
+        repo.mkdir()
+        git(repo, "init", "-q")
+        commit(repo)
+    git(parent, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(source), "sub")
+    linked = tmp_path / "linked"
+    git(parent / "sub", "worktree", "add", "-q", "--detach", str(linked))
+    (linked / "node_modules").mkdir()
+    return parent / "sub", linked / "node_modules"
+
+
+def commit(repo: Path) -> None:
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    git(repo, *identity, "commit", "-q", "--allow-empty", "-m", "first")
+
+
+def test_apply_sees_live_use_in_the_main_folder_of_a_submodule_worktree(tmp_path: Path) -> None:
+    main, target = linked_worktree(tmp_path)
+    cache_cleanup.require_idle(target, {tmp_path / "other"}, workspace=True)
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, {main / "src"}, workspace=True)
+
+
+def test_apply_accepts_an_idle_submodule_worktree_with_its_own_config(tmp_path: Path) -> None:
+    main, target = linked_worktree(tmp_path)
+    git(target.parent, "sparse-checkout", "set", "--no-cone", "/*")
+    cache_cleanup.require_idle(target, {tmp_path / "other"}, workspace=True)
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, {main / "src"}, workspace=True)
+
+
+@pytest.mark.parametrize("folder", ["store/.git", "gitdir"])
+def test_apply_sees_live_use_in_the_main_folder_next_to_a_submodule_worktree_like_git_folder(
+    tmp_path: Path, folder: str
+) -> None:
+    main = tmp_path / "main"
+    main.mkdir()
+    (tmp_path / "store").mkdir()
+    git(main, "init", "-q", "--separate-git-dir", str(tmp_path / folder))
+    commit(main)
+    linked = tmp_path / "linked"
+    git(main, "worktree", "add", "-q", "--detach", str(linked))
+    target = linked / "node_modules"
+    target.mkdir()
+    cache_cleanup.require_idle(target, {tmp_path / "other"}, workspace=True)
+    for used in (main / "src", tmp_path / folder / "index.lock"):
+        with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+            cache_cleanup.require_idle(target, {used}, workspace=True)
+
+
+@pytest.mark.parametrize("nested", ["clone", "stray"])
+def test_apply_sees_live_use_in_a_repository_nested_in_the_main_folder(
+    tmp_path: Path, nested: str
+) -> None:
+    main = tmp_path / "main"
+    inner = main / "vendor/inner"
+    inner.mkdir(parents=True)
+    git(main, "init", "-q")
+    commit(main)
+    if nested == "clone":
+        git(inner, "init", "-q")
+    else:
+        entry(inner / ".git", "stray")
+    linked = tmp_path / "linked"
+    git(main, "worktree", "add", "-q", "--detach", str(linked))
+    target = linked / "node_modules"
+    target.mkdir()
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, {inner / "src"}, workspace=True)
+
+
+def test_apply_accepts_a_live_path_with_thousands_of_folders(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "node_modules").mkdir(parents=True)
+    git(repo, "init", "-q")
+    deep = Path("/" + "a/" * 3000)
+    cache_cleanup.require_idle(repo / "node_modules", {deep}, workspace=True)
+
+
+@LINKS
+@pytest.mark.parametrize("kind", ["cifs", "nfs4", "lustre", "fuse.sshfs", "fuse.s3fs"])
+def test_apply_refuses_a_target_on_a_network_mount(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    share = tmp_path / "share"
+    cached = entry(share / "pip/a/f").parent
+    table = f"none / ext4 rw 0 0\nserver {share} {kind} rw 0 0\n"
+    monkeypatch.setattr(cache_cleanup, "MOUNTS", entry(tmp_path / "mounts", table))
+    item = {"id": "a", "kind": "cache", "path": str(cached), "bytes": 1}
+    results = execute([item], [share / "pip"], set())
+    assert results[0]["status"] == "failed"
+    assert "another computer" in results[0]["reason"]
+    assert cached.exists()

@@ -13,7 +13,7 @@ import tempfile
 import time
 from collections.abc import Iterable, Sequence
 from contextlib import suppress
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +69,29 @@ UV_BUSY = (
 ROOT_OPTION = "--artifact-root"
 MOUNTS = Path("/proc/self/mounts")
 HOST_FILESYSTEMS = {"9p", "drvfs", "virtiofs"}
+NETWORK = (
+    "apply cannot see programs on another computer, so it refuses targets on a network mount; "
+    "the dry run lists it"
+)
+NETWORK_FILESYSTEMS = {
+    "afs",
+    "ceph",
+    "cifs",
+    "davfs",
+    "fuse.ceph",
+    "fuse.davfs2",
+    "fuse.glusterfs",
+    "fuse.rclone",
+    "fuse.s3fs",
+    "fuse.sshfs",
+    "glusterfs",
+    "lustre",
+    "ncpfs",
+    "nfs",
+    "nfs4",
+    "smb3",
+    "smbfs",
+}
 TIMEOUT = 120
 RECHECK_KEYS = ("fingerprint", "bytes", "latest")
 
@@ -177,23 +200,42 @@ def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
     return paths
 
 
+def common_git_folder(root: Path) -> Path:
+    folder = root / ".git"
+    if folder.is_file():
+        text = folder.read_text(encoding="utf-8", errors="surrogateescape")
+        folder = root / text.removeprefix("gitdir:").strip()
+    folder = Path(os.path.realpath(folder))
+    try:
+        common = (folder / "commondir").read_text(encoding="utf-8", errors="surrogateescape")
+    except FileNotFoundError:
+        return folder
+    return Path(os.path.realpath(folder / common.strip()))
+
+
+@cache
+def live_git_folder(root: Path) -> Path | None:
+    try:
+        return common_git_folder(root) if source_marker(root) else None
+    except OSError:
+        return None
+
+
 def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) -> None:
     if used is None:
         raise RefusedError(NO_PROC)
     anchors = [path]
+    shared = None
     if workspace:
         repo = repository_parent(path)
+        anchors = [path, repo or path.parent]
         if repo:
-            records = git(repo, "worktree", "list", "--porcelain", "-z")
-            anchors += [repo]
-            anchors += [
-                Path(field.removeprefix("worktree "))
-                for field in records.split("\0")
-                if field.startswith("worktree ")
-            ]
-        else:
-            anchors = [path.parent]
-    if any(item == anchor or anchor in item.parents for anchor in anchors for item in used):
+            shared = common_git_folder(repo)
+            anchors.append(shared)
+    if any(item == anchor or anchor in item.parents for anchor in anchors for item in used) or (
+        shared
+        and any(live_git_folder(root) == shared for item in used for root in (item, *item.parents))
+    ):
         raise RefusedError("target is used by a live process")
 
 
@@ -209,24 +251,23 @@ def mount_points() -> list[tuple[Path, str]]:
     ]
 
 
-def on_host_drive(path: Path) -> bool:
+def filesystem(path: Path) -> str:
     depth, kind = 0, ""
-    for mount, filesystem in mount_points():
+    for mount, name in mount_points():
         if path.is_relative_to(mount) and len(mount.parts) >= depth:
-            depth, kind = len(mount.parts), filesystem
-    return kind in HOST_FILESYSTEMS
+            depth, kind = len(mount.parts), name
+    return kind
 
 
 def require_visible(item: Plan) -> None:
     if os.name == "nt":
         return
     windows_tool = item.get("tool", "").lower().endswith(".exe")
-    if (
-        item["kind"].startswith("windows-")
-        or windows_tool
-        or on_host_drive(unlinked(Path(item["path"])))
-    ):
+    kind = filesystem(unlinked(Path(item["path"])))
+    if item["kind"].startswith("windows-") or windows_tool or kind in HOST_FILESYSTEMS:
         raise RefusedError(WSL_HOST)
+    if kind in NETWORK_FILESYSTEMS:
+        raise RefusedError(NETWORK)
 
 
 def in_bundles(path: Path) -> bool:
