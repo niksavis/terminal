@@ -423,15 +423,61 @@ def test_apply_counts_the_working_folder_of_a_parent_shell_as_live_use(tmp_path:
         cache_cleanup.require_idle(target, used)
 
 
-@LINKS
-def test_apply_ignores_the_arguments_of_its_own_command(tmp_path: Path) -> None:
-    root = tmp_path / "work"
-    root.mkdir()
-    proc = fake_proc(tmp_path, {"cwd": tmp_path})
-    (proc / "42/cmdline").write_bytes(b"uv\0--artifact-root\0" + os.fsencode(root) + b"\0")
+def live(tmp_path: Path, command: list[str], links: dict[str, Path]) -> set[Path]:
+    proc = fake_proc(tmp_path, links)
+    (proc / "42/cmdline").write_bytes(b"\0".join(os.fsencode(word) for word in command))
     used = cache_cleanup.active_paths(proc)
     assert used is not None
+    return used
+
+
+@LINKS
+def test_apply_ignores_an_artifact_root_argument(tmp_path: Path) -> None:
+    root = tmp_path / "work"
+    command = ["terminal-cache-cleanup", "--artifact-root", str(root), "--plan", "/x/plan.json"]
+    used = live(tmp_path, command, {"cwd": tmp_path})
     assert root not in used
+    assert Path("/x/plan.json") in used
+
+
+@LINKS
+def test_apply_reads_the_arguments_of_a_process_with_an_unreadable_folder(tmp_path: Path) -> None:
+    script = tmp_path / "work/node_modules/f.js"
+    assert script in live(tmp_path, ["node", str(script)], {})
+
+
+@LINKS
+def test_apply_resolves_a_linked_argument(tmp_path: Path) -> None:
+    script = entry(tmp_path / "work/node_modules/f.js")
+    (tmp_path / "lnk").symlink_to(tmp_path / "work", target_is_directory=True)
+    command = ["node", str(tmp_path / "lnk/node_modules/f.js")]
+    assert script.resolve() in live(tmp_path, command, {})
+
+
+@pytest.mark.parametrize("where", ["node_modules", "src"])
+def test_apply_sees_live_use_in_a_repository_with_a_separate_git_dir(
+    tmp_path: Path, where: str
+) -> None:
+    repo = tmp_path / "work/repo"
+    repo.mkdir(parents=True)
+    git(repo, "init", "-q", "--separate-git-dir", str(tmp_path / "gitdir"))
+    (repo / "node_modules").mkdir()
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(repo / "node_modules", {repo / where}, workspace=True)
+
+
+@LINKS
+def test_plan_refuses_a_mount_inside_a_target(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cached = home / ".cache/pip/a"
+    entry(cached / "m/precious")
+    age(cached)
+    table = f"none / ext4 rw 0 0\nnone /odd\x85name ext4 rw 0 0\nx {cached / 'm'} ext4 rw 0 0\n"
+    monkeypatch.setattr(cache_cleanup, "MOUNTS", entry(tmp_path / "mounts", table))
+    _, plan = make_plan(tmp_path)
+    assert not ids(plan, cached)
+    assert "mounted folder" in reasons(plan)
 
 
 @LINKS

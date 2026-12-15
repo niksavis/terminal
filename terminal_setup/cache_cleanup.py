@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Iterable, Sequence
+from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -65,6 +66,7 @@ UV_BUSY = (
     "uv uses its cache now; uvx and uv run lock it while they run this command, "
     "so run this in a shell instead: uv cache prune --ci"
 )
+ROOT_OPTION = "--artifact-root"
 MOUNTS = Path("/proc/self/mounts")
 HOST_FILESYSTEMS = {"9p", "drvfs", "virtiofs"}
 TIMEOUT = 120
@@ -131,24 +133,24 @@ def in_repository(path: Path) -> bool:
     return repository_parent(path) is not None
 
 
-def own_processes(proc_root: Path) -> set[int]:
-    own = {os.getpid()}
-    pid = os.getpid()
-    while pid > 1:
-        try:
-            stat_line = (proc_root / str(pid) / "stat").read_text()
-        except OSError:
-            break
-        pid = int(stat_line.rsplit(")", 1)[1].split()[1])
-        own.add(pid)
-    return own
+def named_paths(command: bytes, cwd: Path | None) -> set[Path]:
+    paths: set[Path] = set()
+    previous = ""
+    for raw in command.split(b"\0"):
+        argument = os.fsdecode(raw)
+        named = "/" in argument and not argument.startswith("-") and previous != ROOT_OPTION
+        previous = argument
+        if not named or (cwd is None and not argument.startswith("/")):
+            continue
+        path = absolute((cwd or Path("/")) / argument)
+        paths.update((path, Path(os.path.realpath(path))))
+    return paths
 
 
 def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
     if os.name == "nt" or not proc_root.is_dir():
         return None
     paths = {Path(sys.prefix)}
-    own = own_processes(proc_root)
     for proc in proc_root.iterdir():
         if not proc.name.isdigit():
             continue
@@ -161,13 +163,10 @@ def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
                 paths.add(Path(value))
         try:
             cwd = (proc / "cwd").readlink()
-            arguments = b"" if int(proc.name) in own else (proc / "cmdline").read_bytes()
-            for raw in arguments.split(b"\0"):
-                argument = os.fsdecode(raw)
-                if "/" in argument and not argument.startswith("-"):
-                    paths.add(Path(absolute(cwd / argument)))
         except OSError:
-            pass
+            cwd = None
+        with suppress(OSError):
+            paths |= named_paths((proc / "cmdline").read_bytes(), cwd)
         try:
             for line in (proc / "maps").read_text().splitlines():
                 fields = line.split(maxsplit=5)
@@ -186,7 +185,8 @@ def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) ->
         repo = repository_parent(path)
         if repo:
             records = git(repo, "worktree", "list", "--porcelain", "-z")
-            anchors = [
+            anchors += [repo]
+            anchors += [
                 Path(field.removeprefix("worktree "))
                 for field in records.split("\0")
                 if field.startswith("worktree ")
@@ -197,18 +197,23 @@ def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) ->
         raise RefusedError("target is used by a live process")
 
 
-def on_host_drive(path: Path) -> bool:
+def mount_points() -> list[tuple[Path, str]]:
     try:
-        lines = MOUNTS.read_text(encoding="utf-8", errors="surrogateescape").splitlines()
+        table = os.fsdecode(MOUNTS.read_bytes())
     except FileNotFoundError:
-        return False
+        return []
+    rows = [line.split(" ") for line in table.split("\n") if line]
+    return [
+        (Path(re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), row[1])), row[2])
+        for row in rows
+    ]
+
+
+def on_host_drive(path: Path) -> bool:
     depth, kind = 0, ""
-    for line in lines:
-        fields = line.split(" ")
-        point = re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), fields[1])
-        mount = Path(point)
+    for mount, filesystem in mount_points():
         if path.is_relative_to(mount) and len(mount.parts) >= depth:
-            depth, kind = len(mount.parts), fields[2]
+            depth, kind = len(mount.parts), filesystem
     return kind in HOST_FILESYSTEMS
 
 
@@ -296,6 +301,9 @@ def bare_repository(item: Path) -> bool:
 
 def snapshot(path: Path, allow_links: bool = False) -> dict[str, Any]:
     path = unlinked(path)
+    for mount, _ in mount_points():
+        if mount.is_relative_to(path):
+            raise RefusedError(f"mounted folder in the target: {mount}")
     digest = hashlib.sha256()
     size = 0
     latest = 0.0
@@ -707,6 +715,7 @@ def _report(plan: Plan) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="terminal-cache-cleanup",
+        allow_abbrev=False,
         description=(
             "Plan and apply a cleanup of tool caches and rebuildable artifacts; "
             "no deletion by default."
@@ -727,7 +736,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--min-age-days", type=int, default=7)
     parser.add_argument(
-        "--artifact-root",
+        ROOT_OPTION,
         action="append",
         type=Path,
         default=[],
