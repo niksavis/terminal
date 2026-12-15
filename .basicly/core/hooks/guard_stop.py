@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 
 from guard_shell import Outcome
-from guard_steps import load, named, save, state_file
+from guard_steps import HOOKS_DIR, load, named, save, state_file
+
+TIER_HOOK = HOOKS_DIR.parent / "kit" / "tier" / "claude_tier_hook.py"
 
 
 def _failures(held: dict) -> dict:
@@ -25,14 +29,43 @@ def on_failure(payload: dict, root: Path | None = None) -> Outcome | None:
     return None
 
 
-def missing_steps(held: dict) -> list[str]:
+def reviewer_call(root: Path | None = None) -> dict:
+    call = {"subagent_type": "reviewer"}
+    if not TIER_HOOK.is_file():
+        return call
+    try:
+        spec = importlib.util.spec_from_file_location("guard_stop_tier_hook", TIER_HOOK)
+        if spec is None or spec.loader is None:
+            return call
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        alias, _ = module.resolve_alias(call, root or HOOKS_DIR.parents[2])
+    except Exception as exc:  # noqa: BLE001 - a type list missed two kit faults; the nudge must survive any
+        print(
+            f"basicly: {TIER_HOOK.name} failed ({type(exc).__name__}); "
+            "the reviewer step names no model",
+            file=sys.stderr,
+        )
+        return call
+    return {**call, "model": alias} if isinstance(alias, str) and alias else call
+
+
+def _reviewer_step(root: Path | None) -> str:
+    call = reviewer_call(root)
+    named_call = (
+        f'subagent_type reviewer, model "{call["model"]}"'
+        if "model" in call
+        else "subagent_type reviewer"
+    )
+    return f"start the reviewer agent (Agent tool, {named_call}) on your change"
+
+
+def missing_steps(held: dict, root: Path | None = None) -> list[str]:
     skills, agents = named(held, "skills"), named(held, "agents")
     missing = []
     if held.get("edited"):
         if not any(agent.endswith("reviewer") for agent in agents):
-            missing.append(
-                "start the reviewer agent (Agent tool, subagent_type reviewer) on your change"
-            )
+            missing.append(_reviewer_step(root))
         if "validate-as-consumer" not in skills:
             missing.append("load validate-as-consumer and run the change the way a consumer does")
     if held.get("bug") and "root-cause" not in skills:
@@ -56,7 +89,7 @@ def on_stop(payload: dict, root: Path | None = None) -> Outcome | None:
     marker = path.with_suffix(".stopped")
     if marker.exists():
         return None
-    missing = missing_steps(load(path))
+    missing = missing_steps(load(path), root)
     if not missing:
         return None
     try:
