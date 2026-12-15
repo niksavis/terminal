@@ -13,7 +13,7 @@ import tempfile
 import time
 from collections.abc import Iterable, Sequence
 from contextlib import suppress
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -74,15 +74,23 @@ NETWORK = (
     "the dry run lists it"
 )
 NETWORK_FILESYSTEMS = {
-    "cifs",
-    "smb3",
-    "nfs",
-    "nfs4",
+    "afs",
     "ceph",
+    "cifs",
+    "davfs",
     "fuse.ceph",
+    "fuse.davfs2",
     "fuse.glusterfs",
     "fuse.rclone",
+    "fuse.s3fs",
     "fuse.sshfs",
+    "glusterfs",
+    "lustre",
+    "ncpfs",
+    "nfs",
+    "nfs4",
+    "smb3",
+    "smbfs",
 }
 TIMEOUT = 120
 RECHECK_KEYS = ("fingerprint", "bytes", "latest")
@@ -192,40 +200,43 @@ def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
     return paths
 
 
-def main_folder(repo: Path) -> Path | None:
-    folders = git(repo, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
-    own, _, common = folders.partition("\n")
-    if own == common:
-        return repo
-    config = ("config", "--file", str(Path(common) / "config"))
-    worktree = git(repo, *config, "--default", "", "--get", "core.worktree")
-    if worktree:
-        return absolute(Path(common) / worktree)
-    if git(repo, *config, "--type", "bool", "--default", "false", "--get", "core.bare") == "true":
+def common_git_folder(root: Path) -> Path:
+    folder = root / ".git"
+    if folder.is_file():
+        text = folder.read_text(encoding="utf-8", errors="surrogateescape")
+        folder = root / text.removeprefix("gitdir:").strip()
+    folder = Path(os.path.realpath(folder))
+    try:
+        common = (folder / "commondir").read_text(encoding="utf-8", errors="surrogateescape")
+    except FileNotFoundError:
+        return folder
+    return Path(os.path.realpath(folder / common.strip()))
+
+
+@cache
+def live_git_folder(path: Path) -> Path | None:
+    try:
+        if source_marker(path):
+            return common_git_folder(path)
+    except OSError:
         return None
-    if Path(common).name == ".git":
-        return Path(common).parent
-    raise RefusedError("cannot find the main folder of this linked worktree; live use unknown")
+    return None if path.parent == path else live_git_folder(path.parent)
 
 
 def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) -> None:
     if used is None:
         raise RefusedError(NO_PROC)
     anchors = [path]
+    shared = None
     if workspace:
         repo = repository_parent(path)
+        anchors = [path, repo or path.parent]
         if repo:
-            records = git(repo, "worktree", "list", "--porcelain", "-z")
-            main = main_folder(repo)
-            anchors += [repo, main] if main else [repo]
-            anchors += [
-                Path(field.removeprefix("worktree "))
-                for field in records.split("\0")
-                if field.startswith("worktree ")
-            ]
-        else:
-            anchors = [path.parent]
-    if any(item == anchor or anchor in item.parents for anchor in anchors for item in used):
+            shared = common_git_folder(repo)
+            anchors.append(shared)
+    if any(item == anchor or anchor in item.parents for anchor in anchors for item in used) or (
+        shared and any(live_git_folder(item) == shared for item in used)
+    ):
         raise RefusedError("target is used by a live process")
 
 

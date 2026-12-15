@@ -600,22 +600,35 @@ def test_apply_sees_live_use_in_the_main_folder_of_a_submodule_worktree(tmp_path
         cache_cleanup.require_idle(target, {main / "src"}, workspace=True)
 
 
-def test_apply_refuses_a_submodule_worktree_like_layout_without_a_known_main_folder(
-    tmp_path: Path,
+def test_apply_accepts_an_idle_submodule_worktree_with_its_own_config(tmp_path: Path) -> None:
+    main, target = linked_worktree(tmp_path)
+    git(target.parent, "sparse-checkout", "set", "--no-cone", "/*")
+    cache_cleanup.require_idle(target, {tmp_path / "other"}, workspace=True)
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, {main / "src"}, workspace=True)
+
+
+@pytest.mark.parametrize("folder", ["store/.git", "gitdir"])
+def test_apply_sees_live_use_in_the_main_folder_next_to_a_submodule_worktree_like_git_folder(
+    tmp_path: Path, folder: str
 ) -> None:
     main = tmp_path / "main"
     main.mkdir()
-    git(main, "init", "-q", "--separate-git-dir", str(tmp_path / "gitdir"))
+    (tmp_path / "store").mkdir()
+    git(main, "init", "-q", "--separate-git-dir", str(tmp_path / folder))
     commit(main)
     linked = tmp_path / "linked"
     git(main, "worktree", "add", "-q", "--detach", str(linked))
-    (linked / "node_modules").mkdir()
-    with pytest.raises(cache_cleanup.RefusedError, match="main folder"):
-        cache_cleanup.require_idle(linked / "node_modules", set(), workspace=True)
+    target = linked / "node_modules"
+    target.mkdir()
+    cache_cleanup.require_idle(target, {tmp_path / "other"}, workspace=True)
+    for used in (main / "src", tmp_path / folder / "index.lock"):
+        with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+            cache_cleanup.require_idle(target, {used}, workspace=True)
 
 
 @LINKS
-@pytest.mark.parametrize("kind", ["cifs", "nfs4", "fuse.sshfs"])
+@pytest.mark.parametrize("kind", ["cifs", "nfs4", "lustre", "fuse.sshfs", "fuse.s3fs"])
 def test_apply_refuses_a_target_on_a_network_mount(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
