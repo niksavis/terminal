@@ -70,7 +70,7 @@ ROOT_OPTION = "--artifact-root"
 MOUNTS = Path("/proc/self/mounts")
 HOST_FILESYSTEMS = {"9p", "drvfs", "virtiofs"}
 NETWORK = (
-    "apply cannot see programs on another computer, so it refuses everything on a network mount; "
+    "apply cannot see programs on another computer, so it refuses targets on a network mount; "
     "the dry run lists it"
 )
 NETWORK_FILESYSTEMS = {
@@ -214,13 +214,11 @@ def common_git_folder(root: Path) -> Path:
 
 
 @cache
-def live_git_folder(path: Path) -> Path | None:
+def live_git_folder(root: Path) -> Path | None:
     try:
-        if source_marker(path):
-            return common_git_folder(path)
+        return common_git_folder(root) if source_marker(root) else None
     except OSError:
         return None
-    return None if path.parent == path else live_git_folder(path.parent)
 
 
 def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) -> None:
@@ -235,7 +233,8 @@ def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) ->
             shared = common_git_folder(repo)
             anchors.append(shared)
     if any(item == anchor or anchor in item.parents for anchor in anchors for item in used) or (
-        shared and any(live_git_folder(item) == shared for item in used)
+        shared
+        and any(live_git_folder(root) == shared for item in used for root in (item, *item.parents))
     ):
         raise RefusedError("target is used by a live process")
 

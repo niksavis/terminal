@@ -627,6 +627,35 @@ def test_apply_sees_live_use_in_the_main_folder_next_to_a_submodule_worktree_lik
             cache_cleanup.require_idle(target, {used}, workspace=True)
 
 
+@pytest.mark.parametrize("nested", ["clone", "stray"])
+def test_apply_sees_live_use_in_a_repository_nested_in_the_main_folder(
+    tmp_path: Path, nested: str
+) -> None:
+    main = tmp_path / "main"
+    inner = main / "vendor/inner"
+    inner.mkdir(parents=True)
+    git(main, "init", "-q")
+    commit(main)
+    if nested == "clone":
+        git(inner, "init", "-q")
+    else:
+        entry(inner / ".git", "stray")
+    linked = tmp_path / "linked"
+    git(main, "worktree", "add", "-q", "--detach", str(linked))
+    target = linked / "node_modules"
+    target.mkdir()
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, {inner / "src"}, workspace=True)
+
+
+def test_apply_accepts_a_live_path_with_thousands_of_folders(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "node_modules").mkdir(parents=True)
+    git(repo, "init", "-q")
+    deep = Path("/" + "a/" * 3000)
+    cache_cleanup.require_idle(repo / "node_modules", {deep}, workspace=True)
+
+
 @LINKS
 @pytest.mark.parametrize("kind", ["cifs", "nfs4", "lustre", "fuse.sshfs", "fuse.s3fs"])
 def test_apply_refuses_a_target_on_a_network_mount(
