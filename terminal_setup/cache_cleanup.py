@@ -69,6 +69,21 @@ UV_BUSY = (
 ROOT_OPTION = "--artifact-root"
 MOUNTS = Path("/proc/self/mounts")
 HOST_FILESYSTEMS = {"9p", "drvfs", "virtiofs"}
+NETWORK = (
+    "apply cannot see programs on another computer, so it refuses everything on a network mount; "
+    "the dry run lists it"
+)
+NETWORK_FILESYSTEMS = {
+    "cifs",
+    "smb3",
+    "nfs",
+    "nfs4",
+    "ceph",
+    "fuse.ceph",
+    "fuse.glusterfs",
+    "fuse.rclone",
+    "fuse.sshfs",
+}
 TIMEOUT = 120
 RECHECK_KEYS = ("fingerprint", "bytes", "latest")
 
@@ -177,6 +192,22 @@ def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
     return paths
 
 
+def main_folder(repo: Path) -> Path | None:
+    folders = git(repo, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
+    own, _, common = folders.partition("\n")
+    if own == common:
+        return repo
+    config = ("config", "--file", str(Path(common) / "config"))
+    worktree = git(repo, *config, "--default", "", "--get", "core.worktree")
+    if worktree:
+        return absolute(Path(common) / worktree)
+    if git(repo, *config, "--type", "bool", "--default", "false", "--get", "core.bare") == "true":
+        return None
+    if Path(common).name == ".git":
+        return Path(common).parent
+    raise RefusedError("cannot find the main folder of this linked worktree; live use unknown")
+
+
 def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) -> None:
     if used is None:
         raise RefusedError(NO_PROC)
@@ -185,7 +216,8 @@ def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) ->
         repo = repository_parent(path)
         if repo:
             records = git(repo, "worktree", "list", "--porcelain", "-z")
-            anchors += [repo]
+            main = main_folder(repo)
+            anchors += [repo, main] if main else [repo]
             anchors += [
                 Path(field.removeprefix("worktree "))
                 for field in records.split("\0")
@@ -209,24 +241,23 @@ def mount_points() -> list[tuple[Path, str]]:
     ]
 
 
-def on_host_drive(path: Path) -> bool:
+def filesystem(path: Path) -> str:
     depth, kind = 0, ""
-    for mount, filesystem in mount_points():
+    for mount, name in mount_points():
         if path.is_relative_to(mount) and len(mount.parts) >= depth:
-            depth, kind = len(mount.parts), filesystem
-    return kind in HOST_FILESYSTEMS
+            depth, kind = len(mount.parts), name
+    return kind
 
 
 def require_visible(item: Plan) -> None:
     if os.name == "nt":
         return
     windows_tool = item.get("tool", "").lower().endswith(".exe")
-    if (
-        item["kind"].startswith("windows-")
-        or windows_tool
-        or on_host_drive(unlinked(Path(item["path"])))
-    ):
+    kind = filesystem(unlinked(Path(item["path"])))
+    if item["kind"].startswith("windows-") or windows_tool or kind in HOST_FILESYSTEMS:
         raise RefusedError(WSL_HOST)
+    if kind in NETWORK_FILESYSTEMS:
+        raise RefusedError(NETWORK)
 
 
 def in_bundles(path: Path) -> bool:
