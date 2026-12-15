@@ -16,7 +16,7 @@ from tests.git_env import environment_without_git
 
 ROOT = Path(__file__).resolve().parents[2]
 OLD = time.time() - 30 * 86400
-LINKS = pytest.mark.skipif(os.name == "nt", reason="symlinks need extra rights on Windows")
+LINKS = pytest.mark.skipif(os.name == "nt", reason="needs POSIX symlinks or file names")
 
 
 def age(path: Path) -> None:
@@ -358,6 +358,7 @@ def test_plan_refuses_a_recently_unpacked_target_with_old_mtimes(
     assert "updated within 7 days" in reasons(plan)
 
 
+@LINKS
 @pytest.mark.usefixtures("home")
 def test_plan_refuses_tracked_files_behind_a_pathspec_like_name(tmp_path: Path) -> None:
     repo = tmp_path / "work/repo"
@@ -401,9 +402,133 @@ def test_apply_refuses_a_windows_host_target_from_wsl(tmp_path: Path) -> None:
     assert target.exists()
 
 
-def test_apply_ignores_its_own_parent_processes(tmp_path: Path) -> None:
+def fake_proc(tmp_path: Path, links: dict[str, Path]) -> Path:
     proc = tmp_path / "proc"
     pid = os.getpid()
     entry(proc / str(pid) / "stat", f"{pid} (python) S 42 0")
     entry(proc / "42/stat", "42 (uv run) S 1 0")
-    assert cache_cleanup.own_processes(proc) == {pid, 42, 1}
+    for name, target in links.items():
+        link = proc / "42" / name
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target)
+    return proc
+
+
+@LINKS
+def test_apply_counts_the_working_folder_of_a_parent_shell_as_live_use(tmp_path: Path) -> None:
+    target = tmp_path / "cache/pip/a"
+    target.mkdir(parents=True)
+    used = cache_cleanup.active_paths(fake_proc(tmp_path, {"cwd": target}))
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, used)
+
+
+@LINKS
+def test_apply_ignores_the_arguments_of_its_own_command(tmp_path: Path) -> None:
+    root = tmp_path / "work"
+    root.mkdir()
+    proc = fake_proc(tmp_path, {"cwd": tmp_path})
+    (proc / "42/cmdline").write_bytes(b"uv\0--artifact-root\0" + os.fsencode(root) + b"\0")
+    used = cache_cleanup.active_paths(proc)
+    assert used is not None
+    assert root not in used
+
+
+@LINKS
+def test_apply_refuses_the_environment_that_runs_the_command(tmp_path: Path) -> None:
+    used = cache_cleanup.active_paths(fake_proc(tmp_path, {}))
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(Path(sys.prefix), used)
+
+
+def prune_item(cache: Path, tool: str = "uv") -> dict:
+    st = cache.stat()
+    return {
+        "id": "uv",
+        "kind": "uv-prune",
+        "path": str(cache),
+        "tool": tool,
+        "native_cache": str(cache),
+        "fingerprint": f"{st.st_dev}:{st.st_ino}",
+    }
+
+
+def execute(items: list[dict], roots: list[Path], used: set[Path]) -> list[dict]:
+    plan = {"candidates": items, "roots": [str(root) for root in roots]}
+    return cache_cleanup.execute(plan, plan, {item["id"] for item in items}, used)
+
+
+def test_apply_refuses_the_uv_prune_while_uv_holds_the_cache_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "uv"
+    cache.mkdir()
+    calls: list[object] = []
+    monkeypatch.setattr(cache_cleanup, "run", lambda *a, **_: calls.append(a) or "")
+    results = execute([prune_item(cache)], [], {cache / ".lock"})
+    assert results[0]["status"] == "failed"
+    assert "uv cache prune --ci" in results[0]["reason"]
+    assert not calls
+
+
+def test_apply_reports_earlier_deletes_when_the_uv_prune_times_out(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cached = home / ".cache/pip/a"
+    entry(cached / "f")
+    age(cached)
+    _, plan = make_plan(tmp_path)
+    cache = tmp_path / "uv"
+    cache.mkdir()
+
+    def slow(command: list[str], **_: object) -> None:
+        raise subprocess.TimeoutExpired(command, 120)
+
+    monkeypatch.setattr(cache_cleanup.subprocess, "run", slow)
+    items = [item for item in plan["candidates"] if item["path"] == str(cached)]
+    results = execute([*items, prune_item(cache)], [cached.parent], set())
+    assert [item["status"] for item in results] == ["deleted", "failed"]
+    assert "timed out" in results[1]["reason"]
+    assert not cached.exists()
+
+
+@LINKS
+def test_apply_refuses_targets_on_a_windows_drive_from_wsl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drive = tmp_path / "drive c"
+    venv = drive / "work/.venv"
+    entry(venv / "pyvenv.cfg")
+    cache = drive / "uv"
+    cache.mkdir()
+    escaped = str(drive).replace(" ", "\\040")
+    mounts = entry(tmp_path / "mounts", f"none / ext4 rw 0 0\nC: {escaped} 9p rw 0 0\n")
+    monkeypatch.setattr(cache_cleanup, "MOUNTS", mounts)
+    artifact = {"id": "a", "kind": "artifact", "path": str(venv), "bytes": 1}
+    results = execute([artifact, prune_item(cache)], [drive / "work"], set())
+    assert [item["status"] for item in results] == ["failed", "failed"]
+    assert all("Windows programs" in item["reason"] for item in results)
+    assert venv.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the WSL host rule applies off Windows only")
+def test_apply_refuses_the_windows_uv_from_wsl(tmp_path: Path) -> None:
+    cache = tmp_path / "uv"
+    cache.mkdir()
+    results = execute([prune_item(cache, "/somewhere/uv.exe")], [], set())
+    assert "Windows programs" in results[0]["reason"]
+
+
+@LINKS
+@pytest.mark.usefixtures("home")
+def test_plan_refuses_a_user_file_behind_a_pathspec_like_name(tmp_path: Path) -> None:
+    repo = tmp_path / "work/repo"
+    repo.mkdir(parents=True)
+    git(repo, "init", "-q")
+    entry(repo / ".gitignore", "/x/\n")
+    mine = entry(repo / ":(top)x/node_modules/mine.js")
+    ignored = entry(repo / "x/node_modules/lib.js")
+    age(tmp_path / "work")
+    _, plan = make_plan(tmp_path, "--artifact-root", str(tmp_path / "work"))
+    assert not ids(plan, mine.parent)
+    assert ids(plan, ignored.parent)

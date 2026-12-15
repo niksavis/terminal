@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -57,9 +58,16 @@ NO_PROC = (
     "the dry run works on every platform"
 )
 WSL_HOST = (
-    "apply cannot see Windows programs from WSL, so it refuses Windows host targets; "
-    "the dry run lists them"
+    "apply cannot see Windows programs from WSL, so it refuses Windows host targets and "
+    "everything on a Windows drive; the dry run lists them"
 )
+UV_BUSY = (
+    "uv uses its cache now; uvx and uv run lock it while they run this command, "
+    "so run this in a shell instead: uv cache prune --ci"
+)
+MOUNTS = Path("/proc/self/mounts")
+HOST_FILESYSTEMS = {"9p", "drvfs", "virtiofs"}
+TIMEOUT = 120
 RECHECK_KEYS = ("fingerprint", "bytes", "latest")
 
 Plan = dict[str, Any]
@@ -72,20 +80,23 @@ class RefusedError(Exception):
 def run(command: Sequence[str], include_stderr: bool = False) -> str:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
-    result = subprocess.run(
-        list(command),
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=120,
-        check=False,
-    )
+    words = " ".join(arg for arg in command[1:] if not arg.startswith("-") and "/" not in arg)
+    name = f"{Path(command[0]).name} {words[:80]}"
+    try:
+        result = subprocess.run(
+            list(command),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=TIMEOUT,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RefusedError(f"command timed out after {TIMEOUT} s: {name}") from error
     if result.returncode:
-        name = Path(command[0]).name
-        words = " ".join(arg for arg in command[1:] if not arg.startswith("-") and "/" not in arg)
-        raise RefusedError(f"command failed: {name} {words[:80]}: {result.stderr.strip()[:400]}")
+        raise RefusedError(f"command failed: {name}: {result.stderr.strip()[:400]}")
     return (result.stdout + (result.stderr if include_stderr else "")).strip()
 
 
@@ -136,10 +147,10 @@ def own_processes(proc_root: Path) -> set[int]:
 def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
     if os.name == "nt" or not proc_root.is_dir():
         return None
-    paths: set[Path] = set()
+    paths = {Path(sys.prefix)}
     own = own_processes(proc_root)
     for proc in proc_root.iterdir():
-        if not proc.name.isdigit() or int(proc.name) in own:
+        if not proc.name.isdigit():
             continue
         for entry in (proc / "cwd", proc / "exe", *(proc / "fd").glob("*")):
             try:
@@ -150,7 +161,8 @@ def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
                 paths.add(Path(value))
         try:
             cwd = (proc / "cwd").readlink()
-            for raw in (proc / "cmdline").read_bytes().split(b"\0"):
+            arguments = b"" if int(proc.name) in own else (proc / "cmdline").read_bytes()
+            for raw in arguments.split(b"\0"):
                 argument = os.fsdecode(raw)
                 if "/" in argument and not argument.startswith("-"):
                     paths.add(Path(absolute(cwd / argument)))
@@ -183,6 +195,33 @@ def require_idle(path: Path, used: set[Path] | None, workspace: bool = False) ->
             anchors = [path.parent]
     if any(item == anchor or anchor in item.parents for anchor in anchors for item in used):
         raise RefusedError("target is used by a live process")
+
+
+def on_host_drive(path: Path) -> bool:
+    try:
+        lines = MOUNTS.read_text(encoding="utf-8", errors="surrogateescape").splitlines()
+    except FileNotFoundError:
+        return False
+    depth, kind = 0, ""
+    for line in lines:
+        fields = line.split(" ")
+        point = re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), fields[1])
+        mount = Path(point)
+        if path.is_relative_to(mount) and len(mount.parts) >= depth:
+            depth, kind = len(mount.parts), fields[2]
+    return kind in HOST_FILESYSTEMS
+
+
+def require_visible(item: Plan) -> None:
+    if os.name == "nt":
+        return
+    windows_tool = item.get("tool", "").lower().endswith(".exe")
+    if (
+        item["kind"].startswith("windows-")
+        or windows_tool
+        or on_host_drive(unlinked(Path(item["path"])))
+    ):
+        raise RefusedError(WSL_HOST)
 
 
 def in_bundles(path: Path) -> bool:
@@ -233,7 +272,7 @@ def check_artifact(path: Path) -> None:
         relative = path.relative_to(repo).as_posix()
         if git(repo, "--literal-pathspecs", "ls-files", "--", relative):
             raise RefusedError("contains tracked files")
-        git(repo, "check-ignore", "-q", "--", relative)
+        git(repo, "check-ignore", "-q", "--", f"./{relative}")
     elif path.name == ".venv":
         if not (path / "pyvenv.cfg").is_file():
             raise RefusedError("unrecognized Python environment")
@@ -538,10 +577,13 @@ def inside_roots(path: Path, roots: Iterable[str]) -> bool:
 
 
 def _prune_uv(new: Plan, used: set[Path] | None) -> Plan:
+    require_visible(new)
     path = unlinked(Path(new["path"]))
     st = path.stat()
     if f"{st.st_dev}:{st.st_ino}" != new["fingerprint"]:
         raise RefusedError("uv cache directory replaced during recheck")
+    if used and any(item == path or path in item.parents for item in used):
+        raise RefusedError(UV_BUSY)
     require_idle(path, used)
     output = run(
         [new["tool"], "cache", "prune", "--ci", "--offline", "--cache-dir", new["native_cache"]],
@@ -551,8 +593,7 @@ def _prune_uv(new: Plan, used: set[Path] | None) -> Plan:
 
 
 def _delete(new: Plan, roots: Iterable[str], used: set[Path] | None) -> Plan:
-    if new["kind"].startswith("windows-") and os.name != "nt":
-        raise RefusedError(WSL_HOST)
+    require_visible(new)
     path = unlinked(Path(new["path"]))
     if not inside_roots(path, roots):
         raise RefusedError("target is outside the listed cache and artifact roots")
@@ -720,14 +761,7 @@ def main(argv: list[str] | None = None) -> int:
             write_plan(args.plan, plan)
         _report(plan)
         return 0
-    except (
-        OSError,
-        RefusedError,
-        ValueError,
-        KeyError,
-        TypeError,
-        subprocess.TimeoutExpired,
-    ) as error:
+    except (OSError, RefusedError, ValueError, KeyError, TypeError) as error:
         print(f"terminal-cache-cleanup: {error}", file=sys.stderr)
         return 2
 

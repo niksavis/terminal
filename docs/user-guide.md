@@ -256,7 +256,8 @@ In a clone, run `uv run python -m terminal_setup.cache_cleanup` with the same op
 | Plan | the plan file must be outside every Git repository and cache folder; it is valid for 24 hours |
 | Recheck | `--apply` checks each selected target again and skips one that changed after the plan |
 | Refusals | it never offers a link or junction, a `.env` file, a virtual disk file, a Git repository, a cache inside a Git repository, a tracked file, or a `.bundles` folder |
-| Live use | `--apply` refuses a target that a running program uses. It reads `/proc` for this, so `--apply` runs only on Linux and WSL, and from WSL it refuses the Windows host targets, because it cannot see Windows programs. The plan works on every platform and lists them |
+| Live use | `--apply` refuses a target that a running program uses. The folder that your shell is in counts as used, and so does its whole Git repository for a project folder. It reads `/proc` for this, so `--apply` runs only on Linux and WSL. From WSL it refuses the Windows host targets and everything on a Windows drive, such as `/mnt/c`, because it cannot see Windows programs. The plan works on every platform and lists them |
+| uv cache | `uvx` and `uv run` lock the uv cache while they run this command, so `--apply` refuses the uv entry then. Run `uv cache prune --ci` in a shell instead |
 | Git | it deletes no worktree and no branch |
 
 ### herdr
