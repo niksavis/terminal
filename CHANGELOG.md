@@ -2,9 +2,9 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
-## v0.30.0 - 2026-12-16
+## v0.30.1 - 2026-12-16
 
-Delta: v0.29.1..v0.30.0
+Delta: v0.30.0..v0.30.1
 
 ### Highlights
 
@@ -15,6 +15,21 @@ Delta: v0.29.1..v0.30.0
 - **Setup on Windows stops when you press Ctrl-C.** It no longer starts the downloads that still wait (term-y6tvri).
 - **The setup log names Windows for a Python that is already present.** The line has the same form as the lines for uv and Node.js (term-1ongj6).
 - **For contributors: the repository uses basicly v0.74.11.** The commit hook refuses a co-author line that names an AI tool (term-p9q02t).
+- **CI tests setup on Linux only.** CI does not test setup on Windows and macOS any more. Setup still runs there (term-d6i1y5).
+- **v0.30.0 was never published.** This release has its content (term-d6i1y5).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-d6i1y5) (f537330)
+- ci(release): run the macos and windows jobs only by hand (term-d6i1y5) (32b6bc3)
+
+## v0.30.0 - 2026-12-16
+
+Delta: v0.29.1..v0.30.0
+
+### Highlights
+
+- **This version was tagged but never published.** Install v0.30.1, which has the same content.
 
 ### Commit delta (auto-generated)
 
