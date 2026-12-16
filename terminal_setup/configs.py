@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ import re
 import shlex
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -504,10 +506,32 @@ def _wsl_settings_write(jq_arguments: str, done: str) -> str:
     return (
         'real="$(readlink -f "$s")" && tmp="$(mktemp "$real.XXXXXX")" || '
         '{ echo "WARN: could not write $s"; exit 0; }; '
-        f'if cp -p "$real" "$tmp" && jq {jq_arguments} "$real" > "$tmp" && mv "$tmp" "$real"; '
+        f'if cp -p "$real" "$tmp" && jq {jq_arguments} "$real" > "$tmp" && '
+        'mv -f "$tmp" "$real"; '
         f"then {done}; "
         'else rm -f "$tmp"; echo "WARN: could not write $s"; fi'
     )
+
+
+def _write_claude_settings(runner: Runner, path: Path, settings: dict[str, object]) -> None:
+    content = json.dumps(settings, indent=2) + "\n"
+    if runner.dry_run or not path.exists():
+        runner.write_text(path, content)
+        return
+    if not os.access(path, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+    runner.reporter.info(f"write file {path}")
+    real = path.resolve()
+    handle, name = tempfile.mkstemp(dir=real.parent, prefix=f"{real.name}.")
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        temporary.write_text(content, encoding="utf-8", newline="\n")
+        shutil.copymode(real, temporary)
+        temporary.replace(real)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def _report_wsl_lines(runner: Runner, output: str | None) -> None:
@@ -585,7 +609,11 @@ def _deploy_claude_statusline_host(
     destination = claude_dir / "statusline.sh"
     if destination.exists():
         runner.reporter.info(f"Replacing existing {destination}")
-    runner.copy(source, destination)
+    try:
+        runner.copy(source, destination)
+    except OSError as error:
+        runner.reporter.warn(f"could not write {destination}: {error.strerror or error}")
+        return
     settings_path = claude_dir / "settings.json"
     try:
         settings = (
@@ -613,7 +641,7 @@ def _deploy_claude_statusline_host(
         "padding": 0,
     }
     try:
-        runner.write_text(settings_path, json.dumps(settings, indent=2) + "\n")
+        _write_claude_settings(runner, settings_path, settings)
     except OSError as error:
         runner.reporter.warn(f"could not write {settings_path}: {error.strerror or error}")
 
@@ -671,7 +699,7 @@ def deploy_claude_attribution(runner: Runner, platform: PlatformInfo) -> None:
         return
     settings[_ATTRIBUTION_KEY] = _ATTRIBUTION_OFF
     try:
-        runner.write_text(path, json.dumps(settings, indent=2) + "\n")
+        _write_claude_settings(runner, path, settings)
     except OSError as error:
         runner.reporter.warn(f"could not write {path}: {error.strerror or error}")
         return

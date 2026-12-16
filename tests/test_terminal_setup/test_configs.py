@@ -832,7 +832,7 @@ def test_deploy_claude_statusline_leaves_invalid_settings_unchanged(tmp_path: Pa
     assert (claude / "settings.json").read_text(encoding="utf-8") == "{not json"
 
 
-@pytest.mark.parametrize("method", ["read_text", "write_text"])
+@pytest.mark.parametrize("method", ["read_text", "replace"])
 def test_deploy_claude_statusline_warns_and_goes_on_when_settings_are_not_accessible(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
@@ -843,7 +843,7 @@ def test_deploy_claude_statusline_warns_and_goes_on_when_settings_are_not_access
     original = getattr(Path, method)
 
     def refuse(path: Path, *args: Any, **kwargs: Any) -> Any:
-        if path == settings:
+        if path.name.startswith("settings.json"):
             raise PermissionError("refused")
         return original(path, *args, **kwargs)
 
@@ -855,6 +855,76 @@ def test_deploy_claude_statusline_warns_and_goes_on_when_settings_are_not_access
         )
     assert settings.read_text(encoding="utf-8") == '{"theme": "dark"}'
     assert any("could not" in message and str(settings) in message for message in reporter.messages)
+    assert sorted(path.name for path in settings.parent.iterdir()) == [
+        "settings.json",
+        "statusline.sh",
+    ]
+
+
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+def test_a_write_that_stops_halfway_leaves_the_claude_settings_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, deploy: Callable[..., None]
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    reporter = RecordingReporter()
+    original = Path.write_text
+
+    def disk_full(path: Path, data: str, *args: Any, **kwargs: Any) -> int:
+        original(path, data[:5], *args, **kwargs)
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_text", disk_full)
+        deploy(
+            Runner(dry_run=False, reporter=reporter),
+            make_platform(OperatingSystem.LINUX, tmp_path),
+        )
+    assert settings.read_text(encoding="utf-8") == '{"theme": "dark"}'
+    assert any("No space left" in message for message in reporter.messages)
+    assert not [
+        path for path in settings.parent.iterdir() if path.name.startswith("settings.json.")
+    ]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX links and modes")
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+def test_claude_settings_keep_their_link_and_mode(
+    tmp_path: Path, deploy: Callable[..., None]
+) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    real = tmp_path / "dotfiles.json"
+    real.write_text("{}", encoding="utf-8")
+    real.chmod(0o640)
+    settings.symlink_to(real)
+    deploy(Runner(dry_run=False), make_platform(OperatingSystem.LINUX, home))
+    assert settings.is_symlink()
+    assert json.loads(real.read_text(encoding="utf-8")) != {}
+    assert real.stat().st_mode & 0o777 == 0o640
+
+
+def test_deploy_claude_statusline_warns_and_goes_on_when_the_script_is_not_writable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_claude_home(tmp_path)
+    reporter = RecordingReporter()
+    runner = Runner(dry_run=False, reporter=reporter)
+
+    def refuse(*_args: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(runner, "copy", refuse)
+    deploy_claude_statusline(runner, make_platform(OperatingSystem.LINUX, tmp_path))
+    assert any("statusline.sh" in m and "Permission denied" in m for m in reporter.messages)
+
+
+def test_wsl_settings_write_never_asks_before_it_replaces_the_file() -> None:
+    for script in (
+        configs_module._claude_wsl_install_script("statusline.sh", nerdfont=True),
+        configs_module._claude_wsl_attribution_script(),
+    ):
+        assert 'mv -f "$tmp" "$real"' in script
 
 
 @pytest.mark.parametrize("content", [b"[]", b'{"name": "caf\xe9"}'])
