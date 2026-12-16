@@ -442,6 +442,17 @@ def test_apply_reads_the_arguments_of_a_process_with_an_unreadable_folder(tmp_pa
 
 
 @LINKS
+def test_apply_skips_an_argument_longer_than_a_path(tmp_path: Path) -> None:
+    target = tmp_path / "work/node_modules"
+    target.mkdir(parents=True)
+    long = "/a" * 20000
+    used = live(tmp_path, ["node", long, str(target / "f.js")], {})
+    assert max(len(str(path)) for path in used) <= 4096
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, used, workspace=True)
+
+
+@LINKS
 def test_apply_resolves_a_linked_argument(tmp_path: Path) -> None:
     script = entry(tmp_path / "work/node_modules/f.js")
     (tmp_path / "lnk").symlink_to(tmp_path / "work", target_is_directory=True)
