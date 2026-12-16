@@ -18,9 +18,7 @@ WSL, Linux or macOS:
 curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install.sh | sh
 ```
 
-CI tests setup on Linux only. Since v0.30.1, CI does not test setup on Windows and macOS.
-
-These commands install the latest release. Run from Windows, setup sets up the Windows host and the default WSL distro together. Run inside WSL, it sets up only that distro. For cmd and Git Bash, see [Start commands](docs/what-gets-installed.md#start-commands).
+These commands install the latest release. CI tests setup on Linux only: since v0.30.1, it does not test setup on Windows and macOS. Run from Windows, setup sets up the Windows host and the default WSL distro together. Run inside WSL, it sets up only that distro. For cmd and Git Bash, see [Start commands](docs/what-gets-installed.md#start-commands).
 
 To add options, put them at the end of the command. This example asks no questions and installs all coding agents (Claude Code, Copilot CLI, Codex):
 
