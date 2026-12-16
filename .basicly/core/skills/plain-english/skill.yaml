@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 53
+  listing: 41
 name: plain-english
 invocation: model
 upstream:
@@ -33,7 +33,7 @@ upstream:
         from: technical-writing
       - text: Hedge once.
         from: technical-writing
-description: "Writes plain prose for readers of any language: READMEs, docs pages, release notes, design docs, pull request bodies, records. Use when writing or editing text for a person, or to remove the signs of AI writing."
+description: "Writes plain prose: READMEs, docs pages, design docs, release notes. Use when writing or editing text for a reader, or to remove signs of AI writing."
 instructions: |
   # Plain English
 

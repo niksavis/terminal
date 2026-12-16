@@ -26,7 +26,7 @@ Invalid:
 
 The hooks are the gate. The same scripts run as the local hook and in CI:
 
-- `.basicly/core/hooks/commit-msg.py` checks the type, the scope, the `!` and the description.
+- `.basicly/core/hooks/commit-msg.py` checks the type, the scope, the `!` and the description. It also refuses a co-author line or a `Generated with` line that names an AI tool or its vendor. A human co-author passes. In a GitHub pull request job, it checks the pull request text too.
 - `.basicly/core/hooks/tracker-commit-msg.py` checks that the record ids are present and exist. It runs only in the local hook, because CI never reads tracker records.
 
 The profile is stricter than Conventional Commits 1.0.0. A subject that passes plain Conventional Commits can still fail.

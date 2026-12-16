@@ -1,13 +1,13 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 60
+  listing: 38
 name: blast-radius
 invocation: model
 upstream:
   - source: pstack
     whole: blast-radius
-description: "Finds what a written change can break outside its diff, names the one fact it is safe because of, and proves that fact by running real code. Use after the diff exists, when a task asks what a change could break or for its blast radius."
+description: "Finds what a change can break outside its diff and proves the fact that keeps it safe. Use after the diff exists, or to get its blast radius."
 instructions: |
   # Blast Radius
 

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 43
+  listing: 34
 name: session-finish
 invocation: model
 upstream:
@@ -9,7 +9,7 @@ upstream:
     parts:
       - file: references/reflect.md
         from: reflect
-description: "Summarizes what changed and what is still open. Use to wrap up a session, run a retro, or reflect on the session and turn its lessons into skill edits. Write only new recovery facts."
+description: "Summarizes what changed and what is still open. Use to wrap up a session, run a retro or turn its lessons into skill edits."
 instructions: |
   # Session Finish
 

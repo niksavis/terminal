@@ -1,10 +1,10 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 54
+  listing: 35
 name: council
 invocation: model
-description: "Decides one closed question by independent votes of fresh agents with different stances, and reports the majority and dissent. Use to let a council, a panel or several agents vote on a choice."
+description: "Decides one closed question by independent votes of fresh agents. Use to let a council, a panel or several agents vote on a choice."
 instructions: |
   # Council
 

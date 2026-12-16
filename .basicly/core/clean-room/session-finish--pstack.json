@@ -6,7 +6,7 @@
     "python_imports_ignored": true
   },
   "passed": true,
-  "target_sha256": "2c185cfae8c7b8f242d4681d0220d841baa37f6bb95242ab51ebfd894e13a35e",
+  "target_sha256": "88be3e75f66706e721f8ad91f55866d28d44e5b867de89a181d9e78214147ce5",
   "files": [
     {
       "file": ".basicly/core/skills/session-finish/evals.yaml",

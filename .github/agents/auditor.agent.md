@@ -1,6 +1,6 @@
 ---
 name: auditor
-description: Audits a diff or a component for security weaknesses at trust boundaries. Use before you ship a change that touches input handling, credentials, subprocess calls or network calls. Returns severity-rated findings with path:line evidence and the stated coverage boundary. Read-only.
+description: Audits a diff or component for security weaknesses. Use before you ship input handling, credentials, subprocess or network calls. Returns rated findings with path:line. Read-only.
 tools: Read, Grep, Glob
 tier: high
 ---

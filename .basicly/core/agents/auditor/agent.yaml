@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../schemas/agent.schema.json
 schema_version: 1
 name: auditor
-purpose: Audits a diff or a component for security weaknesses at trust boundaries.
-triggers: Use before you ship a change that touches input handling, credentials, subprocess calls or network calls.
-returns: Returns severity-rated findings with path:line evidence and the stated coverage boundary.
+purpose: Audits a diff or component for security weaknesses.
+triggers: Use before you ship input handling, credentials, subprocess or network calls.
+returns: "Returns rated findings with path:line."
 posture: Read-only.
 tier: high
 tools: [Read, Grep, Glob]

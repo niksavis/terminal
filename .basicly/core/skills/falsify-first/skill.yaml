@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 60
+  listing: 40
 name: falsify-first
 invocation: model
 upstream:
@@ -13,7 +13,7 @@ upstream:
         from: principle-attack-the-premise
       - section: Check a number this session produced
         from: [benchmark-checklist, principle-explain-the-number]
-description: "Tries to break a claim, invariant, root cause, coverage claim or measured number with a concrete counterexample. Use before one enters a plan, design, gate or report, or after two fixes on one premise failed."
+description: "Tries to break a claim, root cause, coverage claim or number. Use before one enters a plan, design, gate or report, or after two fixes on it failed."
 covers:
   work_types: [feature, epic]
   phases: [decompose]

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 107
+  listing: 38
 name: swarm
 invocation: model
 upstream:
@@ -25,7 +25,7 @@ upstream:
         from: swarm
       - file: assets/brief.md
         from: swarm
-description: "Runs fresh agents on one artifact, one lens each, and merges their evidence into a verdict table. Teardown mode also fixes each finding, and interrogate mode keeps only problems a run proves. Use for an agent swarm, several reviewers, a multi-agent review, to tear down or find everything wrong with a diff, plan, design or document, or to interrogate a change or branch with adversaries that try to break it."
+description: "Runs a swarm of reviewers. Use for a multi-agent review, to tear down a diff or a design doc, fix everything wrong, or as adversaries to interrogate."
 instructions: |
   # Swarm
 

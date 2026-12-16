@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Runs the repository's documented test suite or a named subset and reports the outcome. Use after a code change when you need a pass or fail verdict without reading raw test output. Returns the counts line, each failure with its location and a supported cause or unknown, and nothing else. Read-only apart from running the tests.
+description: Runs the repository's test suite or a named subset. Use after a code change for a pass or fail verdict without raw output. Returns the counts and each failure. Read-only apart from running the tests.
 tools: Read, Grep, Glob, Bash
 tier: low
 ---

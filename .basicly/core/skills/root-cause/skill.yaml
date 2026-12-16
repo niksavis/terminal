@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 81
+  listing: 39
 name: root-cause
 invocation: model
 upstream:
@@ -27,7 +27,7 @@ upstream:
         from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
       - text: recommend the cheap signal that is always on
         from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
-description: "Finds the cause of a failure, a bug that came back or a flaky test, link by link, to the earliest point where the system went wrong and a control this repository owns. Use when asked why something broke, keeps breaking or fails, when the cause is unclear, or before a null check, guard, retry or default goes in where a crash surfaced."
+description: "Finds the cause of a failure, a flaky test or a bug that came back. Use when asked why something broke or keeps breaking, or before a null check."
 covers:
   work_types: [bug]
   phases: [build]

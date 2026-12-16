@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Surveys a whole codebase for structural decay and returns a remediation backlog ordered by dependency. Use at a release boundary, or when a measure that no ratchet sees has moved, such as module count, call-chain depth or duplicated concepts. Not for a diff; `reviewer` owns that. Returns a remediation backlog ordered by dependency, each item with the measurement that found it and shaped so that the plan gate admits it unchanged. Writes the architecture document and nothing else; every other output is a proposal for a human and the engine.
+description: Surveys a codebase for structural decay. Use at a release boundary or when duplication or module count grew; not for a diff. Returns an ordered backlog. Writes only the architecture document.
 tools: Read, Grep, Glob, Bash, Write, Edit
 tier: high
 ---
