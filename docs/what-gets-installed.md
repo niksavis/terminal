@@ -203,9 +203,24 @@ Setup writes these only when `~/.claude` exists. Add `--skip-claude` to skip the
 | Add-on | Where | What it is for |
 | --- | --- | --- |
 | Status line | `~/.claude/statusline.sh`, and the `statusLine` key in `~/.claude/settings.json` | Shows the model, the git state, the context use, the rate limits and the cost. On Windows it needs Git for Windows. In WSL, Linux and macOS, setup needs `jq` to write the `statusLine` key. It finds the `jq` that it installs in `~/.local/bin`. Without `jq`, setup copies only the script and prints a warning. Setup keeps a `statusLine` command that wraps `statusline.sh`, such as one that runs `orch-statusline-tap`. With no wrapper set and `orch-statusline-tap` on `PATH`, it writes the wrapped command. |
+| No attribution | the `attribution` key in `~/.claude/settings.json` | Claude Code adds no co-author line to commits, no line to pull requests and no session link. It is a default: setup writes it only when the file has no `attribution` key and `includeCoAuthoredBy` is absent or `false`. In WSL, a run from Windows needs `jq` for it. To get the lines back, see [Change the attribution default](#change-the-attribution-default). |
 | `img-zoom` skill | `~/.claude/skills/img-zoom/SKILL.md` | Tells Claude Code that `img-zoom` exists. |
 | `trun` skill | `~/.claude/skills/trun/SKILL.md` | Tells Claude Code how to call `trun`, set the Bash tool timeout above `async_after` and stop a background run. |
 | `cli-tools` skill | `~/.claude/skills/cli-tools/` | One reference file for each of 22 tools. Claude Code picks `rg`, `fd`, `jq` and the other tools in any repository. |
+
+#### Change the attribution default
+
+Setup writes this key once and never changes it again:
+
+```json
+"attribution": { "commit": "", "pr": "", "sessionUrl": false }
+```
+
+- To get the standard text of Claude Code back, replace the key with `"attribution": {}`, and remove `includeCoAuthoredBy` when it is `false`. Do not delete the `attribution` key, because the next setup run writes the default again.
+- To use your own text, set `commit` and `pr` to it.
+- To keep the key out of the file, run setup with `--skip-claude`. This also skips the status line and the skills.
+
+Run from Windows, setup writes the key in the WSL home and in `%USERPROFILE%\.claude\settings.json`.
 
 ## Where each tool comes from
 

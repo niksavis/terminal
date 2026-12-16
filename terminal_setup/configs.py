@@ -351,6 +351,7 @@ def deploy_all(  # noqa: PLR0913
             runner.reporter.info("Skipping default shell change because --no-sudo was requested.")
     if include_claude:
         deploy_claude_statusline(runner, platform, nerdfont=claude_nerdfont)
+        deploy_claude_attribution(runner, platform)
         deploy_claude_img_zoom_skill(runner, platform)
         deploy_claude_trun_skill(runner, platform)
         attempt(
@@ -582,6 +583,74 @@ def _deploy_claude_statusline_host(
         "padding": 0,
     }
     runner.write_text(settings_path, json.dumps(settings, indent=2) + "\n")
+
+
+_ATTRIBUTION_KEY = "attribution"
+_ATTRIBUTION_OFF = {"commit": "", "pr": "", "sessionUrl": False}
+_ATTRIBUTION_OLD_KEY = "includeCoAuthoredBy"
+_ATTRIBUTION_DONE = "Claude Code adds no attribution to commits and pull requests"
+_ATTRIBUTION_UNREADABLE = "is not a JSON object; left it unchanged without the attribution default"
+
+
+def _claude_wsl_attribution_script() -> str:
+    missing = (
+        'if length != 1 or (.[0] | type) != "object" '
+        "or (tojson | contains([65533] | implode)) "
+        'then error("not one readable object") else .[0] | '
+        f'(has("{_ATTRIBUTION_KEY}") | not) and '
+        f'((has("{_ATTRIBUTION_OLD_KEY}") | not) or .{_ATTRIBUTION_OLD_KEY} == false) end'
+    )
+    return (
+        'PATH="$HOME/.local/bin:$PATH"; s="$HOME/.claude/settings.json"; '
+        '[ -d "$HOME/.claude" ] || exit 0; '
+        'command -v jq >/dev/null 2>&1 || { echo "WARN: jq not found; '
+        'left $s without the attribution default"; exit 0; }; '
+        '[ -e "$s" ] || [ -L "$s" ] || printf "%s" "{}" > "$s"; '
+        f'jq -es {shlex.quote(missing)} "$s" >/dev/null 2>&1; code=$?; '
+        '[ "$code" -ne 1 ] || exit 0; '
+        f'[ "$code" -eq 0 ] || {{ echo "WARN: $s {_ATTRIBUTION_UNREADABLE}"; exit 0; }}; '
+        'real="$(readlink -f "$s")" && tmp="$(mktemp "$real.XXXXXX")" || '
+        '{ echo "WARN: could not write $s"; exit 0; }; '
+        f'if cp -p "$real" "$tmp" && jq --argjson a {shlex.quote(json.dumps(_ATTRIBUTION_OFF))} '
+        f'\'.{_ATTRIBUTION_KEY} = $a\' "$real" > "$tmp" && mv "$tmp" "$real"; '
+        f'then echo "{_ATTRIBUTION_DONE}"; '
+        'else rm -f "$tmp"; echo "WARN: could not write $s"; fi'
+    )
+
+
+def deploy_claude_attribution(runner: Runner, platform: PlatformInfo) -> None:
+    if _is_windows_host(platform):
+        result = runner.run(
+            wsl_exec_command(_wsl_distro(platform), ["sh", "-c", _claude_wsl_attribution_script()]),
+            label="turn off the Claude Code attribution by default",
+        )
+        for line in (result.stdout or "").splitlines():
+            if line.startswith("WARN: "):
+                runner.reporter.warn(line.removeprefix("WARN: "))
+            else:
+                runner.reporter.info(line)
+    path = platform.home / ".claude" / "settings.json"
+    if not path.parent.is_dir():
+        return
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except ValueError:
+        settings = None
+    except OSError as error:
+        runner.reporter.warn(f"could not read {path}: {error.strerror or error}")
+        return
+    if not isinstance(settings, dict):
+        runner.reporter.warn(f"{path} {_ATTRIBUTION_UNREADABLE}")
+        return
+    if _ATTRIBUTION_KEY in settings or settings.get(_ATTRIBUTION_OLD_KEY, False) is not False:
+        return
+    settings[_ATTRIBUTION_KEY] = _ATTRIBUTION_OFF
+    try:
+        runner.write_text(path, json.dumps(settings, indent=2) + "\n")
+    except OSError as error:
+        runner.reporter.warn(f"could not write {path}: {error.strerror or error}")
+        return
+    runner.reporter.info(_ATTRIBUTION_DONE)
 
 
 _UV_MISSING = (

@@ -37,6 +37,7 @@ from terminal_setup.configs import (
     cli_tools_bundle,
     configure_vscode_terminal,
     deploy_all,
+    deploy_claude_attribution,
     deploy_claude_cli_tools_skills,
     deploy_claude_img_zoom_skill,
     deploy_claude_statusline,
@@ -2125,6 +2126,222 @@ def test_scripted_claude_steps_print_labels_not_scripts(
     assert "wsl -d Ubuntu --exec sh: install the Claude Code status line" in out
     assert "wsl -d Ubuntu --exec sh: install the img-zoom skill" in out
     assert "wsl -d Ubuntu --exec sh: install the basicly cli-tools skills" in out
+
+
+ATTRIBUTION_OFF = {"commit": "", "pr": "", "sessionUrl": False}
+OWN_ATTRIBUTION = {"attribution": {"commit": "By me"}, "theme": "dark"}
+ATTRIBUTION_CASES = [
+    pytest.param(None, {"attribution": ATTRIBUTION_OFF}, id="no-file"),
+    pytest.param({}, {"attribution": ATTRIBUTION_OFF}, id="no-key"),
+    pytest.param(
+        {"theme": "dark", "hooks": {"Stop": []}},
+        {"theme": "dark", "hooks": {"Stop": []}, "attribution": ATTRIBUTION_OFF},
+        id="other-keys",
+    ),
+    pytest.param(OWN_ATTRIBUTION, OWN_ATTRIBUTION, id="own-attribution"),
+    pytest.param({"attribution": False}, {"attribution": False}, id="attribution-false"),
+    pytest.param({"attribution": None}, {"attribution": None}, id="attribution-null"),
+    pytest.param({"includeCoAuthoredBy": True}, {"includeCoAuthoredBy": True}, id="old-key-true"),
+    pytest.param({"includeCoAuthoredBy": None}, {"includeCoAuthoredBy": None}, id="old-key-null"),
+    pytest.param(
+        {"includeCoAuthoredBy": False},
+        {"includeCoAuthoredBy": False, "attribution": ATTRIBUTION_OFF},
+        id="old-key-false",
+    ),
+]
+UNREADABLE_SETTINGS = ["{broken", "", "[]", '"text"']
+
+
+def _run_wsl_attribution(
+    tmp_path: Path, home: Path, *, jq: bool = True
+) -> subprocess.CompletedProcess[str]:
+    system_bin = tmp_path / "bin"
+    system_bin.mkdir(exist_ok=True)
+    for tool in ("cp", "mv", "rm", "mktemp", "readlink", *(("jq",) if jq else ())):
+        found = shutil.which(tool)
+        assert found is not None, tool
+        if not (system_bin / tool).exists():
+            (system_bin / tool).symlink_to(found)
+    result = subprocess.run(
+        [shutil.which("sh") or "sh", "-c", configs_module._claude_wsl_attribution_script()],
+        env={"HOME": str(home), "PATH": str(system_bin)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return result
+
+
+@pytest.mark.parametrize(("before", "after"), ATTRIBUTION_CASES)
+def test_attribution_default_is_written_once_and_keeps_the_choice_of_the_user(
+    tmp_path: Path, before: dict[str, object] | None, after: dict[str, object]
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    text = None if before is None else json.dumps(before)
+    if text is not None:
+        settings.write_text(text, encoding="utf-8")
+    platform = make_platform(OperatingSystem.LINUX, tmp_path)
+
+    deploy_claude_attribution(Runner(dry_run=False), platform)
+
+    first = settings.read_text(encoding="utf-8")
+    assert json.loads(first) == after
+    assert before != after or first == text
+    deploy_claude_attribution(Runner(dry_run=False), platform)
+    assert settings.read_text(encoding="utf-8") == first
+
+
+@_posix_only
+@pytest.mark.parametrize(("before", "after"), ATTRIBUTION_CASES)
+def test_wsl_attribution_default_is_written_once_and_keeps_the_choice_of_the_user(
+    tmp_path: Path, before: dict[str, object] | None, after: dict[str, object]
+) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    text = None if before is None else json.dumps(before)
+    if text is not None:
+        settings.write_text(text, encoding="utf-8")
+
+    _run_wsl_attribution(tmp_path, home)
+
+    first = settings.read_text(encoding="utf-8")
+    assert json.loads(first) == after
+    assert before != after or first == text
+    _run_wsl_attribution(tmp_path, home)
+    assert settings.read_text(encoding="utf-8") == first
+    assert [path.name for path in settings.parent.iterdir()] == ["settings.json"]
+
+
+@pytest.mark.parametrize("text", UNREADABLE_SETTINGS)
+def test_attribution_leaves_settings_that_are_no_json_object(tmp_path: Path, text: str) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text(text, encoding="utf-8")
+    deploy_claude_attribution(Runner(dry_run=False), make_platform(OperatingSystem.LINUX, tmp_path))
+    assert settings.read_text(encoding="utf-8") == text
+
+
+@_posix_only
+@pytest.mark.parametrize("text", UNREADABLE_SETTINGS)
+def test_wsl_attribution_leaves_settings_that_are_no_json_object(tmp_path: Path, text: str) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    settings.write_text(text, encoding="utf-8")
+    assert "WARN" in _run_wsl_attribution(tmp_path, home).stdout
+    assert settings.read_text(encoding="utf-8") == text
+
+
+@pytest.mark.parametrize("method", ["read_text", "write_text"])
+def test_attribution_warns_and_goes_on_when_the_settings_file_is_not_accessible(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text("{}", encoding="utf-8")
+    reporter = RecordingReporter()
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError("refused")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, method, refuse)
+        deploy_claude_attribution(
+            Runner(dry_run=False, reporter=reporter),
+            make_platform(OperatingSystem.LINUX, tmp_path),
+        )
+    assert settings.read_text(encoding="utf-8") == "{}"
+    assert any(
+        "settings.json" in message and "could not" in message for message in reporter.messages
+    )
+
+
+@_posix_only
+@pytest.mark.parametrize(
+    "content",
+    [b'{"name": "caf\xe9"}', b'{"caf\xe9": 1}', b'{"attribution": {"commit": "mine"}}\n{"b": 2}'],
+)
+def test_wsl_attribution_leaves_settings_that_jq_would_damage(
+    tmp_path: Path, content: bytes
+) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    settings.write_bytes(content)
+    assert "WARN" in _run_wsl_attribution(tmp_path, home).stdout
+    assert settings.read_bytes() == content
+
+
+@_posix_only
+def test_wsl_attribution_keeps_a_linked_settings_file_and_its_mode(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    real = tmp_path / "dotfiles.json"
+    real.write_text("{}", encoding="utf-8")
+    real.chmod(0o640)
+    settings.symlink_to(real)
+    _run_wsl_attribution(tmp_path, home)
+    assert settings.is_symlink()
+    assert json.loads(real.read_text(encoding="utf-8")) == {"attribution": ATTRIBUTION_OFF}
+    assert real.stat().st_mode & 0o777 == 0o640
+
+
+@_posix_only
+def test_wsl_attribution_warns_and_writes_nothing_without_jq(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    assert "jq not found" in _run_wsl_attribution(tmp_path, home, jq=False).stdout
+    assert not settings.exists()
+
+
+def test_attribution_writes_nothing_without_claude_code(tmp_path: Path) -> None:
+    deploy_claude_attribution(Runner(dry_run=False), make_platform(OperatingSystem.LINUX, tmp_path))
+    assert not (tmp_path / ".claude").exists()
+
+
+def test_attribution_on_windows_covers_the_distro_and_the_host_without_git_bash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("terminal_setup.configs.is_running_in_wsl", lambda: False)
+    monkeypatch.setattr("terminal_setup.configs._find_git_bash", lambda _platform: None)
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    runner = Runner(dry_run=False, reporter=RecordingReporter())
+    fake = _FakeRun()
+    monkeypatch.setattr(runner, "run", fake)
+
+    deploy_claude_attribution(runner, make_platform(OperatingSystem.WINDOWS, tmp_path))
+
+    assert fake.commands == [
+        wsl_exec_command("Ubuntu", ["sh", "-c", configs_module._claude_wsl_attribution_script()])
+    ]
+    assert json.loads(settings.read_text(encoding="utf-8")) == {"attribution": ATTRIBUTION_OFF}
+
+
+def test_attribution_on_windows_shows_a_warning_of_the_distro_and_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("terminal_setup.configs.is_running_in_wsl", lambda: False)
+    reporter = RecordingReporter()
+    runner = Runner(dry_run=False, reporter=reporter)
+    done = subprocess.CompletedProcess([], 0, "WARN: jq not found\n", "")
+    monkeypatch.setattr(runner, "run", lambda *_a, **_k: done)
+    deploy_claude_attribution(runner, make_platform(OperatingSystem.WINDOWS, tmp_path))
+    assert "jq not found" in reporter.messages
+
+
+@pytest.mark.parametrize("include_claude", [True, False])
+def test_skip_claude_skips_the_attribution_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, include_claude: bool
+) -> None:
+    calls: list[str] = []
+    for name in dir(configs_module):
+        if name.startswith(("deploy_", "set_")) and name != "deploy_all":
+            monkeypatch.setattr(
+                configs_module, name, lambda *_a, _name=name, **_k: calls.append(_name)
+            )
+    configs_module.deploy_all(
+        Runner(dry_run=True, reporter=RecordingReporter()),
+        make_platform(OperatingSystem.LINUX, tmp_path),
+        include_claude=include_claude,
+    )
+    assert ("deploy_claude_attribution" in calls) is include_claude
 
 
 @_posix_only
