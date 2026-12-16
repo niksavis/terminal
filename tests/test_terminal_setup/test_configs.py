@@ -832,7 +832,7 @@ def test_deploy_claude_statusline_leaves_invalid_settings_unchanged(tmp_path: Pa
     assert (claude / "settings.json").read_text(encoding="utf-8") == "{not json"
 
 
-@pytest.mark.parametrize("method", ["read_text", "replace"])
+@pytest.mark.parametrize("method", ["read_bytes", "replace"])
 def test_deploy_claude_statusline_warns_and_goes_on_when_settings_are_not_accessible(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
@@ -885,6 +885,79 @@ def test_a_write_that_stops_halfway_leaves_the_claude_settings_whole(
     assert not [
         path for path in settings.parent.iterdir() if path.name.startswith("settings.json.")
     ]
+
+
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+@pytest.mark.parametrize("changed", [b'{"theme": "light"}', b"\xe9"])
+def test_claude_settings_that_another_program_changes_before_the_replace_stay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, deploy: Callable[..., None], changed: bytes
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    reporter = RecordingReporter()
+    original = shutil.copystat
+
+    def change(source: Path, target: Path) -> None:
+        original(source, target)
+        settings.write_bytes(changed)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copystat", change)
+        deploy(
+            Runner(dry_run=False, reporter=reporter),
+            make_platform(OperatingSystem.LINUX, tmp_path),
+        )
+    assert settings.read_bytes() == changed
+    assert any("another program changed it" in message for message in reporter.messages)
+    assert not list(settings.parent.glob("settings.json.*"))
+
+
+def test_claude_settings_that_another_program_creates_after_the_read_stay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    reporter = RecordingReporter()
+    runner = Runner(dry_run=False, reporter=reporter)
+    monkeypatch.setattr(runner, "which", lambda _command: settings.write_bytes(b"{}") and None)
+    deploy_claude_statusline(runner, make_platform(OperatingSystem.LINUX, tmp_path))
+    assert settings.read_bytes() == b"{}"
+    assert any("another program changed it" in message for message in reporter.messages)
+
+
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+@pytest.mark.parametrize("refused", ["loads", "dumps"])
+def test_claude_settings_nested_too_deep_give_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, deploy: Callable[..., None], refused: str
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    reporter = RecordingReporter()
+
+    def too_deep(*_args: object, **_kwargs: object) -> None:
+        raise RecursionError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(json, refused, too_deep)
+        deploy(
+            Runner(dry_run=False, reporter=reporter),
+            make_platform(OperatingSystem.LINUX, tmp_path),
+        )
+    assert settings.read_text(encoding="utf-8") == '{"theme": "dark"}'
+    assert any("nested too deep" in message for message in reporter.messages)
+
+
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+def test_a_real_claude_settings_file_nested_too_deep_stays(
+    tmp_path: Path, deploy: Callable[..., None]
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    depth = 200_000
+    content = '{"a":' * depth + "1" + "}" * depth
+    settings.write_text(content, encoding="utf-8")
+    reporter = RecordingReporter()
+    deploy(Runner(dry_run=False, reporter=reporter), make_platform(OperatingSystem.LINUX, tmp_path))
+    assert settings.read_text(encoding="utf-8") == content
+    assert any("nested too deep" in message for message in reporter.messages)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX links and modes")
@@ -2353,7 +2426,7 @@ def _run_wsl_attribution(
 ) -> subprocess.CompletedProcess[str]:
     system_bin = tmp_path / "bin"
     system_bin.mkdir(exist_ok=True)
-    for tool in ("cp", "mv", "rm", "mktemp", "readlink", *(("jq",) if jq else ())):
+    for tool in ("cp", "mv", "rm", "mktemp", "readlink", "cat", *(("jq",) if jq else ())):
         found = shutil.which(tool)
         assert found is not None, tool
         if not (system_bin / tool).exists():
@@ -2427,7 +2500,7 @@ def test_wsl_attribution_leaves_settings_that_are_no_json_object(tmp_path: Path,
     assert settings.read_text(encoding="utf-8") == text
 
 
-@pytest.mark.parametrize("method", ["read_text", "write_text"])
+@pytest.mark.parametrize("method", ["read_bytes", "write_text"])
 def test_attribution_warns_and_goes_on_when_the_settings_file_is_not_accessible(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
@@ -2541,18 +2614,22 @@ def test_skip_claude_skips_the_attribution_default(
 
 
 def _run_wsl_statusline(
-    tmp_path: Path, home: Path, *, writable: bool = True
+    tmp_path: Path, home: Path, *, writable: bool = True, source: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
     system_bin = tmp_path / "bin"
     system_bin.mkdir(exist_ok=True)
-    for tool in ("cp", "mv", "rm", "mktemp", "readlink", "jq"):
+    for tool in ("cp", "mv", "rm", "mktemp", "readlink", "cat", "jq"):
         found = shutil.which(tool if writable or tool != "mktemp" else "false")
         assert found is not None, tool
         if not (system_bin / tool).exists():
             (system_bin / tool).symlink_to(found)
     script = configs_module._claude_wsl_install_script(
-        str(template_path("statusline.sh")), nerdfont=True
+        str(source or template_path("statusline.sh")), nerdfont=True
     )
+    return _run_wsl_script(script, home, system_bin)
+
+
+def _run_wsl_script(script: str, home: Path, system_bin: Path) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         [shutil.which("sh") or "sh", "-c", script],
         env={"HOME": str(home), "PATH": str(system_bin)},
@@ -2562,6 +2639,58 @@ def _run_wsl_statusline(
     )
     assert result.returncode == 0, result.stderr
     return result
+
+
+@_posix_only
+@pytest.mark.parametrize("content", [None, '{"theme": "dark"}'])
+def test_wsl_status_line_warns_and_leaves_the_settings_when_the_script_copy_fails(
+    tmp_path: Path, content: str | None
+) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    if content is not None:
+        settings.write_text(content, encoding="utf-8")
+    result = _run_wsl_statusline(tmp_path, home, source=tmp_path / "missing.sh")
+    assert f"WARN: could not write {settings.parent / 'statusline.sh'}" in result.stdout
+    assert (settings.read_text(encoding="utf-8") if settings.exists() else None) == content
+
+
+@_posix_only
+@pytest.mark.parametrize("script_name", ["statusline", "attribution"])
+def test_wsl_settings_that_another_program_changes_before_the_replace_stay(
+    tmp_path: Path, script_name: str
+) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    system_bin = tmp_path / "bin"
+    system_bin.mkdir()
+    for tool in ("cp", "mv", "rm", "mktemp", "readlink", "cat"):
+        found = shutil.which(tool)
+        assert found is not None, tool
+        (system_bin / tool).symlink_to(found)
+    real_jq = shutil.which("jq")
+    assert real_jq is not None
+    changed = '{"theme": "light"}'
+    fake_jq = system_bin / "jq"
+    fake_jq.write_text(
+        f'#!/bin/sh\n{shlex.quote(real_jq)} "$@"\ncode=$?\n'
+        f'case "$1" in --arg*) printf %s {shlex.quote(changed)} > '
+        f"{shlex.quote(str(settings))};; esac\nexit $code\n",
+        encoding="utf-8",
+    )
+    fake_jq.chmod(0o755)
+    script = {
+        "statusline": configs_module._claude_wsl_install_script(
+            str(template_path("statusline.sh")), nerdfont=True
+        ),
+        "attribution": configs_module._claude_wsl_attribution_script(),
+    }[script_name]
+    result = _run_wsl_script(script, home, system_bin)
+    assert "WARN: " in result.stdout
+    assert "another program changed it" in result.stdout
+    assert settings.read_text(encoding="utf-8") == changed
+    assert not list(settings.parent.glob("settings.json.*"))
 
 
 @_posix_only
