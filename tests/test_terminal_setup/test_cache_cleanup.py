@@ -442,7 +442,7 @@ def test_apply_reads_the_arguments_of_a_process_with_an_unreadable_folder(tmp_pa
 
 
 @LINKS
-def test_apply_skips_an_argument_longer_than_a_path(tmp_path: Path) -> None:
+def test_apply_reads_only_the_start_of_an_argument_longer_than_a_path(tmp_path: Path) -> None:
     target = tmp_path / "work/node_modules"
     target.mkdir(parents=True)
     long = "/a" * 20000
@@ -450,6 +450,28 @@ def test_apply_skips_an_argument_longer_than_a_path(tmp_path: Path) -> None:
     assert max(len(str(path)) for path in used) <= 4096
     with pytest.raises(cache_cleanup.RefusedError, match="live process"):
         cache_cleanup.require_idle(target, used, workspace=True)
+
+
+@LINKS
+def test_apply_sees_live_use_in_a_path_list_longer_than_a_path(tmp_path: Path) -> None:
+    target = tmp_path / "work/node_modules"
+    target.mkdir(parents=True)
+    classpath = f"{target}/classes" + ":/opt/lib/a.jar" * 400
+    used = live(tmp_path, ["java", "-cp", classpath], {})
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, used)
+
+
+@LINKS
+def test_live_use_check_keeps_few_parent_folders_of_long_arguments(tmp_path: Path) -> None:
+    repo = tmp_path / "work/repo"
+    (repo / "node_modules").mkdir(parents=True)
+    git(repo, "init", "-q")
+    cache_cleanup.live_git_folder.cache_clear()
+    command = ["node", *(f"/{index}" + "/a" * 2000 for index in range(3))]
+    used = live(tmp_path, command, {})
+    cache_cleanup.require_idle(repo / "node_modules", used, workspace=True)
+    assert cache_cleanup.live_git_folder.cache_info().currsize <= 1024
 
 
 @LINKS

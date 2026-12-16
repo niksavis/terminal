@@ -13,7 +13,7 @@ import tempfile
 import time
 from collections.abc import Iterable, Sequence
 from contextlib import suppress
-from functools import cache, lru_cache
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -161,11 +161,9 @@ def named_paths(command: bytes, cwd: Path | None) -> set[Path]:
     paths: set[Path] = set()
     previous = ""
     for raw in command.split(b"\0"):
-        argument = os.fsdecode(raw)
+        argument = os.fsdecode(raw[:PATH_LIMIT])
         named = "/" in argument and not argument.startswith("-") and previous != ROOT_OPTION
         previous = argument
-        if len(raw) > PATH_LIMIT:
-            continue
         if not named or (cwd is None and not argument.startswith("/")):
             continue
         path = absolute((cwd or Path("/")) / argument)
@@ -216,7 +214,7 @@ def common_git_folder(root: Path) -> Path:
     return Path(os.path.realpath(folder / common.strip()))
 
 
-@cache
+@lru_cache(maxsize=1024)
 def live_git_folder(root: Path) -> Path | None:
     try:
         return common_git_folder(root) if source_marker(root) else None
