@@ -594,7 +594,9 @@ _ATTRIBUTION_UNREADABLE = "is not a JSON object; left it unchanged without the a
 
 def _claude_wsl_attribution_script() -> str:
     missing = (
-        f'if type != "object" then error("no object") else '
+        'if length != 1 or (.[0] | type) != "object" '
+        "or (tojson | contains([65533] | implode)) "
+        'then error("not one readable object") else .[0] | '
         f'(has("{_ATTRIBUTION_KEY}") | not) and '
         f'((has("{_ATTRIBUTION_OLD_KEY}") | not) or .{_ATTRIBUTION_OLD_KEY} == false) end'
     )
@@ -604,7 +606,7 @@ def _claude_wsl_attribution_script() -> str:
         'command -v jq >/dev/null 2>&1 || { echo "WARN: jq not found; '
         'left $s without the attribution default"; exit 0; }; '
         '[ -e "$s" ] || [ -L "$s" ] || printf "%s" "{}" > "$s"; '
-        f'jq -e {shlex.quote(missing)} "$s" >/dev/null 2>&1; code=$?; '
+        f'jq -es {shlex.quote(missing)} "$s" >/dev/null 2>&1; code=$?; '
         '[ "$code" -ne 1 ] || exit 0; '
         f'[ "$code" -eq 0 ] || {{ echo "WARN: $s {_ATTRIBUTION_UNREADABLE}"; exit 0; }}; '
         'real="$(readlink -f "$s")" && tmp="$(mktemp "$real.XXXXXX")" || '
@@ -634,13 +636,20 @@ def deploy_claude_attribution(runner: Runner, platform: PlatformInfo) -> None:
         settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     except ValueError:
         settings = None
+    except OSError as error:
+        runner.reporter.warn(f"could not read {path}: {error.strerror or error}")
+        return
     if not isinstance(settings, dict):
         runner.reporter.warn(f"{path} {_ATTRIBUTION_UNREADABLE}")
         return
     if _ATTRIBUTION_KEY in settings or settings.get(_ATTRIBUTION_OLD_KEY, False) is not False:
         return
     settings[_ATTRIBUTION_KEY] = _ATTRIBUTION_OFF
-    runner.write_text(path, json.dumps(settings, indent=2) + "\n")
+    try:
+        runner.write_text(path, json.dumps(settings, indent=2) + "\n")
+    except OSError as error:
+        runner.reporter.warn(f"could not write {path}: {error.strerror or error}")
+        return
     runner.reporter.info(_ATTRIBUTION_DONE)
 
 

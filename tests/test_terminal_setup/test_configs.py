@@ -2231,6 +2231,44 @@ def test_wsl_attribution_leaves_settings_that_are_no_json_object(tmp_path: Path,
     assert settings.read_text(encoding="utf-8") == text
 
 
+@pytest.mark.parametrize("method", ["read_text", "write_text"])
+def test_attribution_warns_and_goes_on_when_the_settings_file_is_not_accessible(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text("{}", encoding="utf-8")
+    reporter = RecordingReporter()
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError("refused")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, method, refuse)
+        deploy_claude_attribution(
+            Runner(dry_run=False, reporter=reporter),
+            make_platform(OperatingSystem.LINUX, tmp_path),
+        )
+    assert settings.read_text(encoding="utf-8") == "{}"
+    assert any(
+        "settings.json" in message and "could not" in message for message in reporter.messages
+    )
+
+
+@_posix_only
+@pytest.mark.parametrize(
+    "content",
+    [b'{"name": "caf\xe9"}', b'{"caf\xe9": 1}', b'{"attribution": {"commit": "mine"}}\n{"b": 2}'],
+)
+def test_wsl_attribution_leaves_settings_that_jq_would_damage(
+    tmp_path: Path, content: bytes
+) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    settings.write_bytes(content)
+    assert "WARN" in _run_wsl_attribution(tmp_path, home).stdout
+    assert settings.read_bytes() == content
+
+
 @_posix_only
 def test_wsl_attribution_keeps_a_linked_settings_file_and_its_mode(tmp_path: Path) -> None:
     home = tmp_path / "home"
