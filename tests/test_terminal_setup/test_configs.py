@@ -919,6 +919,77 @@ def test_deploy_claude_statusline_warns_and_goes_on_when_the_script_is_not_writa
     assert any("statusline.sh" in m and "Permission denied" in m for m in reporter.messages)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX owner")
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+def test_claude_settings_keep_their_owner_and_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, deploy: Callable[..., None]
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text("{}", encoding="utf-8")
+    owner = settings.stat()
+    inode = owner.st_ino
+    changed: list[tuple[int, int, bool]] = []
+    monkeypatch.setattr(
+        os,
+        "chown",
+        lambda _path, uid, gid: changed.append((uid, gid, settings.stat().st_ino == inode)),
+    )
+    deploy(Runner(dry_run=False), make_platform(OperatingSystem.LINUX, tmp_path))
+    assert changed == [(owner.st_uid, owner.st_gid, True)]
+    assert settings.stat().st_ino != inode
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX owner")
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+def test_claude_settings_stay_when_the_owner_cannot_be_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, deploy: Callable[..., None]
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text("{}", encoding="utf-8")
+    reporter = RecordingReporter()
+
+    def refuse(*_args: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "chown", refuse)
+    deploy(Runner(dry_run=False, reporter=reporter), make_platform(OperatingSystem.LINUX, tmp_path))
+    assert settings.read_text(encoding="utf-8") == "{}"
+    assert any("Operation not permitted" in message for message in reporter.messages)
+    assert not list(settings.parent.glob("settings.json.*"))
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs Linux extended attributes")
+def test_claude_settings_keep_their_extended_attributes_and_get_a_new_time(tmp_path: Path) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text("{}", encoding="utf-8")
+    try:
+        os.setxattr(settings, "user.terminal", b"kept")
+    except OSError:
+        pytest.skip("the file system has no extended attributes")
+    os.utime(settings, (1, 1))
+    deploy_claude_attribution(Runner(dry_run=False), make_platform(OperatingSystem.LINUX, tmp_path))
+    assert os.getxattr(settings, "user.terminal") == b"kept"
+    assert settings.stat().st_mtime > 1
+
+
+@pytest.mark.parametrize("deploy", [deploy_claude_statusline, deploy_claude_attribution])
+def test_ctrl_c_before_the_replace_leaves_no_copy_of_the_claude_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, deploy: Callable[..., None]
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text("{}", encoding="utf-8")
+
+    def interrupt(*_args: object) -> None:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            deploy(Runner(dry_run=False), make_platform(OperatingSystem.LINUX, tmp_path))
+    assert settings.read_text(encoding="utf-8") == "{}"
+    assert not list(settings.parent.glob("settings.json.*"))
+
+
 def test_wsl_settings_write_never_asks_before_it_replaces_the_file() -> None:
     for script in (
         configs_module._claude_wsl_install_script("statusline.sh", nerdfont=True),

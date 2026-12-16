@@ -527,9 +527,13 @@ def _write_claude_settings(runner: Runner, path: Path, settings: dict[str, objec
     temporary = Path(name)
     try:
         temporary.write_text(content, encoding="utf-8", newline="\n")
-        shutil.copymode(real, temporary)
+        if sys.platform != "win32":
+            owner = real.stat()
+            os.chown(temporary, owner.st_uid, owner.st_gid)
+        shutil.copystat(real, temporary)
+        os.utime(temporary)
         temporary.replace(real)
-    except OSError:
+    except BaseException:
         temporary.unlink(missing_ok=True)
         raise
 
