@@ -832,6 +832,61 @@ def test_deploy_claude_statusline_leaves_invalid_settings_unchanged(tmp_path: Pa
     assert (claude / "settings.json").read_text(encoding="utf-8") == "{not json"
 
 
+@pytest.mark.parametrize("method", ["read_text", "write_text"])
+def test_deploy_claude_statusline_warns_and_goes_on_when_settings_are_not_accessible(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    reporter = RecordingReporter()
+
+    original = getattr(Path, method)
+
+    def refuse(path: Path, *args: Any, **kwargs: Any) -> Any:
+        if path == settings:
+            raise PermissionError("refused")
+        return original(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, method, refuse)
+        deploy_claude_statusline(
+            Runner(dry_run=False, reporter=reporter),
+            make_platform(OperatingSystem.LINUX, tmp_path),
+        )
+    assert settings.read_text(encoding="utf-8") == '{"theme": "dark"}'
+    assert any("could not" in message and str(settings) in message for message in reporter.messages)
+
+
+@pytest.mark.parametrize("content", [b"[]", b'{"name": "caf\xe9"}'])
+def test_deploy_claude_statusline_leaves_unusable_settings_unchanged(
+    tmp_path: Path, content: bytes
+) -> None:
+    settings = _make_claude_home(tmp_path) / "settings.json"
+    settings.write_bytes(content)
+    reporter = RecordingReporter()
+    deploy_claude_statusline(
+        Runner(dry_run=False, reporter=reporter), make_platform(OperatingSystem.LINUX, tmp_path)
+    )
+    assert settings.read_bytes() == content
+    assert any("Add the statusLine block manually" in message for message in reporter.messages)
+
+
+def test_statusline_on_windows_shows_a_warning_of_the_distro(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("terminal_setup.configs.is_running_in_wsl", lambda: False)
+    monkeypatch.setattr("terminal_setup.configs._find_git_bash", lambda _platform: None)
+    monkeypatch.setattr(
+        "terminal_setup.configs._to_wsl_path", lambda _runner, _distro, source: str(source)
+    )
+    reporter = RecordingReporter()
+    runner = Runner(dry_run=False, reporter=reporter)
+    done = subprocess.CompletedProcess([], 0, "WARN: could not write settings\n", "")
+    monkeypatch.setattr(runner, "run", lambda *_a, **_k: done)
+    deploy_claude_statusline(runner, make_platform(OperatingSystem.WINDOWS, tmp_path))
+    assert "could not write settings" in reporter.messages
+
+
 def test_deploy_claude_statusline_logs_replacement(tmp_path: Path) -> None:
     _make_claude_home(tmp_path)
     platform = make_platform(OperatingSystem.LINUX, tmp_path)
@@ -2344,6 +2399,85 @@ def test_skip_claude_skips_the_attribution_default(
     assert ("deploy_claude_attribution" in calls) is include_claude
 
 
+def _run_wsl_statusline(
+    tmp_path: Path, home: Path, *, writable: bool = True
+) -> subprocess.CompletedProcess[str]:
+    system_bin = tmp_path / "bin"
+    system_bin.mkdir(exist_ok=True)
+    for tool in ("cp", "mv", "rm", "mktemp", "readlink", "jq"):
+        found = shutil.which(tool if writable or tool != "mktemp" else "false")
+        assert found is not None, tool
+        if not (system_bin / tool).exists():
+            (system_bin / tool).symlink_to(found)
+    script = configs_module._claude_wsl_install_script(
+        str(template_path("statusline.sh")), nerdfont=True
+    )
+    result = subprocess.run(
+        [shutil.which("sh") or "sh", "-c", script],
+        env={"HOME": str(home), "PATH": str(system_bin)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return result
+
+
+@_posix_only
+@pytest.mark.skipif(
+    sys.platform != "win32" and os.geteuid() == 0, reason="root can write a read-only file"
+)
+def test_wsl_status_line_warns_and_leaves_a_read_only_settings_file(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    settings.chmod(0o444)
+    assert "WARN: could not write" in _run_wsl_statusline(tmp_path, home).stdout
+    assert settings.read_text(encoding="utf-8") == '{"theme": "dark"}'
+    assert sorted(path.name for path in settings.parent.iterdir()) == [
+        "settings.json",
+        "statusline.sh",
+    ]
+
+
+@_posix_only
+def test_wsl_status_line_keeps_a_linked_settings_file_and_its_mode(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    real = tmp_path / "dotfiles.json"
+    real.write_text('{"theme": "dark"}', encoding="utf-8")
+    real.chmod(0o640)
+    settings.symlink_to(real)
+    for _ in range(2):
+        _run_wsl_statusline(tmp_path, home)
+    assert settings.is_symlink()
+    written = json.loads(real.read_text(encoding="utf-8"))
+    assert written["theme"] == "dark"
+    assert written["statusLine"]["command"] == "bash ~/.claude/statusline.sh"
+    assert real.stat().st_mode & 0o777 == 0o640
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["bin", "dotfiles.json", "home"]
+
+
+@_posix_only
+def test_wsl_status_line_warns_when_the_settings_folder_is_not_writable(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    result = _run_wsl_statusline(tmp_path, home, writable=False)
+    assert "WARN: could not write" in result.stdout
+    assert settings.read_text(encoding="utf-8") == '{"theme": "dark"}'
+
+
+@_posix_only
+@pytest.mark.parametrize("content", [b"", b"[]", b'{"name": "caf\xe9"}', b'{"a": 1}\n{"b": 2}'])
+def test_wsl_status_line_leaves_unusable_settings_unchanged(tmp_path: Path, content: bytes) -> None:
+    home = tmp_path / "home"
+    settings = _make_claude_home(home) / "settings.json"
+    settings.write_bytes(content)
+    assert "WARN" in _run_wsl_statusline(tmp_path, home).stdout
+    assert settings.read_bytes() == content
+
+
 @_posix_only
 def test_wsl_status_line_uses_the_jq_that_setup_installs_in_local_bin(tmp_path: Path) -> None:
     home = tmp_path / "home"
@@ -2355,7 +2489,7 @@ def test_wsl_status_line_uses_the_jq_that_setup_installs_in_local_bin(tmp_path: 
     fake_jq.chmod(0o755)
     system_bin = tmp_path / "bin"
     system_bin.mkdir()
-    for tool in ("cp", "mv", "rm", "mktemp", "cat"):
+    for tool in ("cp", "mv", "rm", "mktemp", "readlink", "cat"):
         found = shutil.which(tool)
         assert found is not None
         (system_bin / tool).symlink_to(found)
@@ -2409,7 +2543,7 @@ def test_wsl_status_line_keeps_a_wrapper_and_wraps_when_the_tap_is_on_path(
         (local_bin / "orch-statusline-tap").chmod(0o755)
     system_bin = tmp_path / "bin"
     system_bin.mkdir()
-    for tool in ("cp", "mv", "rm", "mktemp", "cat", "jq"):
+    for tool in ("cp", "mv", "rm", "mktemp", "readlink", "cat", "jq"):
         found = shutil.which(tool)
         assert found is not None, tool
         (system_bin / tool).symlink_to(found)
