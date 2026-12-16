@@ -14,7 +14,7 @@
     "expect": "allow"
   },
   {
-    "name": "an agent with a declared tier and no model is denied with the model to use",
+    "name": "an agent whose file names the model of its tier and a call with no model",
     "payload": {
       "tool_name": "Agent",
       "tool_input": {

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../schemas/fragment.schema.json
+schema_version: 1
+token_cost:
+  claude: 0
+  codex: 35
+  copilot: 0
+id: no-ai-author
+description: No AI tool is an author; projected unless hooks.ai-credit turns the check off.
+category: security
+priority: critical
+applies_to: [all]
+requires: [ai-credit]
+tags:
+- security
+status: active
+title: Authorship
+body: |
+  - Never name Claude, Anthropic or another AI tool as author, co-author or contributor in a commit, pull request or release.

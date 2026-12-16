@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 88
+  listing: 43
 name: validate-as-consumer
 invocation: model
 upstream:
@@ -15,7 +15,7 @@ upstream:
         from: principle-prove-it-works
       - text: Build the lever for any check that is not trivial
         from: principle-build-the-lever
-description: "Runs a verified change the way a consumer does, against its requirement, and checks the real artifact, not a proxy. Use at VALIDATE, before a README claims a capability, when a PASS verdict was given before a rebase and may no longer cover the new head, or to prove a component still looks pixel for pixel the same after a migration."
+description: "Tries a change the way a consumer does. Use at VALIDATE, before a README claim, for a PASS verdict from before a rebase, or to show it looks the same."
 covers:
   phases: [validate]
 claude:

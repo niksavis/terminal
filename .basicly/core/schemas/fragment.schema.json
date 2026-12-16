@@ -56,8 +56,8 @@
     "extends": {"type": "array", "items": {"type": "string"}},
     "requires": {
       "type": "array",
-      "items": {"enum": ["orchestration"]},
-      "description": "Features a workspace must enable in basicly.toml before this fragment is projected; absent means always projected."
+      "items": {"enum": ["ai-credit", "orchestration"]},
+      "description": "Features that must be on before this fragment is projected; absent means always projected. A workspace turns orchestration on in basicly.toml; ai-credit is on until hooks.ai-credit turns it off."
     },
     "enforced_by": {
       "type": "array",

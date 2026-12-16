@@ -6,7 +6,7 @@
     "python_imports_ignored": true
   },
   "passed": true,
-  "target_sha256": "41d7cbae8ce88869057ccc3bf52e1508254c2c4564aaf7639f177721c4113211",
+  "target_sha256": "beb917b2b4ce05b9a36b428b30d547b2c49cd769758c1da253b875fecafee579",
   "files": [
     {
       "file": ".basicly/core/skills/correct/evals.yaml",
@@ -19,11 +19,10 @@
     {
       "file": ".basicly/core/skills/correct/skill.yaml",
       "longest_run": 8,
-      "share": 0.0032,
+      "share": 0.0017,
       "runs": [],
       "over": false,
       "run_words": [
-        8,
         8
       ]
     }

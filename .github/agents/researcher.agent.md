@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Establishes a fact about an external interface or a claimed best practice from primary sources, not from recall. Use before you write code, a design note, a rule or a claim that depends on how a third-party tool behaves, what a published practice says, or whether another project does what it advertises. Returns each claim with its evidence rung, the source it was verified against, the version and date of the check, and a list of what could not be established. Read-only.
+description: Establishes a fact about an external tool or practice from primary sources. Use before code, a design or a claim depends on it. Returns each claim with its source and date. Read-only.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 tier: high
 ---

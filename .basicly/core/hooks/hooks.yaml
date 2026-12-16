@@ -148,7 +148,7 @@ hooks:
     files: (^|/)(test_[^/]*|[^/]*_test|conftest)\.py$
     pass_filenames: true
   - id: commit-msg-script
-    description: "Validate conventional commit message format."
+    description: "Validate the conventional commit message format and refuse a line that credits an AI tool as author."
     script: commit-msg.py
     stage: commit-msg
     pass_filenames: true

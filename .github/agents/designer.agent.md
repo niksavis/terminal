@@ -1,6 +1,6 @@
 ---
 name: designer
-description: Draws mocks and judges the UI and UX of a terminal, web, desktop or mobile surface for the person who uses it. Use before a layout, a pane, a page, a screen or an interaction is built or changed, and when a person asks for a mock or a design review. Returns mocks of every state in the repository's own mock conventions, the commands and keyboard access, a migration from the old layout, open questions each with a recommended answer, and the failure modes. Read-only.
+description: Draws mocks and judges the UI and UX of a terminal, web, desktop or mobile surface. Use before a screen or interaction changes, or for a design review. Returns mocks and open questions. Read-only.
 tools: Read, Grep, Glob, Bash
 tier: high
 ---

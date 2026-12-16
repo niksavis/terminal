@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 schema_version: 1
 token_cost:
-  listing: 52
+  listing: 37
 name: no-comments
 invocation: model
 upstream:
@@ -9,7 +9,7 @@ upstream:
     parts:
       - section: Suppressions and warning comments
         from: no-comments
-description: "Keeps prose comments and docstrings out of code: where a fact goes instead and which tool directives stay. Use when writing a comment or docstring, or when the no-comments gate refuses a commit."
+description: "Keeps prose comments and docstrings out of code. Use when writing a comment or docstring, or when the no-comments gate refuses a commit."
 instructions: |
   # No comments in code
 

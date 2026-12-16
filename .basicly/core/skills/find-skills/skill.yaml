@@ -7,7 +7,7 @@ invocation: model
 upstream:
   - source: vercel-skills
     whole: find-skills
-description: "Searches the catalog, then skills.sh, for an existing community skill out there, and installs one only after the user agrees. Use when asking: is there a skill for this?"
+description: "Searches the catalog, then skills.sh, for a community skill out there and installs it after approval. Use when asking: is there a skill for this?"
 instructions: |
   # Find Skills
 

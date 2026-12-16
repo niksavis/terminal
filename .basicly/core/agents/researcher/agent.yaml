@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../schemas/agent.schema.json
 schema_version: 1
 name: researcher
-purpose: Establishes a fact about an external interface or a claimed best practice from primary sources, not from recall.
-triggers: Use before you write code, a design note, a rule or a claim that depends on how a third-party tool behaves, what a published practice says, or whether another project does what it advertises.
-returns: Returns each claim with its evidence rung, the source it was verified against, the version and date of the check, and a list of what could not be established.
+purpose: Establishes a fact about an external tool or practice from primary sources.
+triggers: Use before code, a design or a claim depends on it.
+returns: Returns each claim with its source and date.
 posture: Read-only.
 tier: high
 tools: [Read, Grep, Glob, Bash, WebFetch, WebSearch]
