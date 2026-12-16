@@ -5,12 +5,14 @@ import hashlib
 import io
 import json
 import signal
+import socket
 import sys
 import tarfile
 import threading
 import time
 import typing
 import urllib.error
+import urllib.request
 import zipfile
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -548,7 +550,7 @@ def test_the_probe_ends_at_its_deadline_and_names_the_silent_host(
 ) -> None:
     release = threading.Event()
     monkeypatch.setattr(release_install, "_probe_one", lambda _url: release.wait(5) and "")
-    monkeypatch.setattr(release_install, "PROBE_DEADLINE", 0.2)
+    monkeypatch.setattr(release_install, "PROBE_LIMIT", 0.2)
     started = time.monotonic()
     try:
         reason = release_install.unreachable_reason()
@@ -629,6 +631,166 @@ def test_the_probe_names_the_redirect_host_that_fails(monkeypatch: pytest.Monkey
 
     assert reason.startswith("cannot reach localhost (")
     assert "127.0.0.1" not in reason.split(" within ")[0]
+
+
+def _silent_server(
+    silent_rounds: int,
+) -> tuple[ThreadingHTTPServer, dict[str, int], threading.Event]:
+    asked: dict[str, int] = {}
+    release = threading.Event()
+
+    class Silent(BaseHTTPRequestHandler):
+        def do_HEAD(self) -> None:
+            asked[self.path] = asked.get(self.path, 0) + 1
+            if asked[self.path] <= silent_rounds:
+                release.wait(10)
+                return
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *_args: object) -> None:
+            return
+
+    return _serve(Silent), asked, release
+
+
+def _probe_local(monkeypatch: pytest.MonkeyPatch, server: ThreadingHTTPServer) -> None:
+    for name in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    monkeypatch.setattr(release_install, "PROBE_URLS", tuple(f"{base}/{n}" for n in "abc"))
+    monkeypatch.setattr(release_install, "PROBE_TIMEOUT", 0.2)
+    monkeypatch.setattr(release_install, "PROBE_DEADLINE", 0.5)
+    monkeypatch.setattr(release_install, "PROBE_LIMIT", 1.0)
+
+
+def test_addresses_that_time_out_once_and_answer_the_second_try_count_as_reached(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server, asked, release = _silent_server(silent_rounds=1)
+    _probe_local(monkeypatch, server)
+    tries: list[str] = []
+
+    def latest(repo: str) -> str:
+        tries.append(repo)
+        if tries.count(repo) == 1:
+            time.sleep(0.8)
+            raise urllib.error.URLError(TimeoutError("timed out"))
+        return "v1.0.0"
+
+    monkeypatch.setattr(release_install, "latest_tag", latest)
+    try:
+        with release_install.prefetched(["jqlang/jq", "sharkdp/fd"]) as reason:
+            tags = [release_install._tag_of(repo) for repo in ("jqlang/jq", "sharkdp/fd")]
+    finally:
+        release.set()
+        server.shutdown()
+        server.server_close()
+
+    assert reason == ""
+    assert tags == ["v1.0.0", "v1.0.0"]
+    assert asked == {"/a": 2, "/b": 2, "/c": 2}
+    assert sorted(tries) == ["jqlang/jq", "jqlang/jq", "sharkdp/fd", "sharkdp/fd"]
+
+
+def test_addresses_that_stay_silent_get_two_tries_within_the_total_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server, asked, release = _silent_server(silent_rounds=9)
+    _probe_local(monkeypatch, server)
+    monkeypatch.setattr(release_install, "latest_tag", lambda _repo: release.wait(10) and "")
+    started = time.monotonic()
+    try:
+        with release_install.prefetched(["jqlang/jq"]) as reason:
+            waited = time.monotonic() - started
+            with pytest.raises(release_install.InstallError, match="cannot reach"):
+                release_install._tag_of("jqlang/jq")
+    finally:
+        release.set()
+        server.shutdown()
+        server.server_close()
+
+    assert asked == {"/a": 2, "/b": 2, "/c": 2}
+    assert waited < 1.5
+    assert reason.startswith("cannot reach 127.0.0.1 (timed out)")
+    assert reason.endswith("within 1.0 s")
+
+
+@pytest.mark.parametrize(
+    "cause",
+    [ConnectionRefusedError(111, "Connection refused"), socket.gaierror(-2, "Name not known")],
+)
+def test_a_clear_refusal_gets_no_second_try(
+    monkeypatch: pytest.MonkeyPatch, cause: OSError
+) -> None:
+    probed: list[str] = []
+    looked_up: list[str] = []
+
+    class Opener:
+        def open(self, request: urllib.request.Request, timeout: float) -> typing.NoReturn:
+            assert timeout
+            probed.append(request.full_url)
+            raise urllib.error.URLError(cause)
+
+    def latest(repo: str) -> str:
+        looked_up.append(repo)
+        raise urllib.error.URLError(cause)
+
+    monkeypatch.setattr(release_install.urllib.request, "build_opener", lambda *_h: Opener())
+    monkeypatch.setattr(release_install, "latest_tag", latest)
+    started = time.monotonic()
+    with release_install.prefetched(["jqlang/jq"]) as reason:
+        assert reason.startswith("cannot reach github.com (")
+
+    assert time.monotonic() - started < 2
+    assert sorted(probed) == sorted(release_install.PROBE_URLS)
+    assert looked_up == ["jqlang/jq"]
+
+
+def test_a_slow_probe_that_still_works_at_the_first_deadline_counts_as_reached(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probed: list[str] = []
+
+    def slow(url: str) -> str:
+        probed.append(url)
+        time.sleep(0.6)
+        return ""
+
+    def latest(repo: str) -> str:
+        if repo == "jqlang/jq":
+            raise urllib.error.URLError(ConnectionResetError("reset"))
+        return "v1.0.0"
+
+    monkeypatch.setattr(release_install, "_probe_one", slow)
+    monkeypatch.setattr(release_install, "PROBE_DEADLINE", 0.3)
+    monkeypatch.setattr(release_install, "PROBE_LIMIT", 5)
+    monkeypatch.setattr(release_install, "latest_tag", latest)
+    with release_install.prefetched(["jqlang/jq", "sharkdp/fd"]) as reason:
+        assert reason == ""
+        assert release_install._tag_of("sharkdp/fd") == "v1.0.0"
+
+    assert sorted(probed) == sorted(release_install.PROBE_URLS)
+
+
+def test_only_the_host_that_times_out_gets_a_second_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    probed: list[str] = []
+    refused, *others = release_install.PROBE_URLS
+
+    class Opener:
+        def open(self, request: urllib.request.Request, timeout: float) -> typing.NoReturn:
+            assert timeout
+            probed.append(request.full_url)
+            if request.full_url == refused:
+                raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+            raise urllib.error.URLError(TimeoutError("timed out"))
+
+    monkeypatch.setattr(release_install.urllib.request, "build_opener", lambda *_h: Opener())
+    reason = release_install.unreachable_reason()
+
+    assert sorted(probed) == sorted([refused, *others, *others])
+    assert "github.com ([Errno 111] Connection refused)" in reason
+    assert "api.github.com (timed out)" in reason
 
 
 def test_batch_refuses_input_that_is_not_a_job_list() -> None:

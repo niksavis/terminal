@@ -42,8 +42,9 @@ PROBE_URLS = (
 )
 PROBE_TIMEOUT = 5
 PROBE_DEADLINE = 8
+PROBE_LIMIT = 15
 LOOKUP_TIMEOUT = 20
-LOOKUP_DEADLINE = 45
+LOOKUP_DEADLINE = 60
 BATCH_WORKERS = 8
 _PREFETCHED: dict[str, str] = {}
 _UNREACHED: dict[str, Exception] = {}
@@ -217,10 +218,16 @@ def latest_tag(repo: str) -> str:
     return urllib.parse.unquote(tag)
 
 
-def _prefetch_one(repo: str) -> tuple[str, Exception | None]:
+def _timed_out(error: Exception) -> bool:
+    return isinstance(getattr(error, "reason", None) or error, TimeoutError)
+
+
+def _prefetch_one(repo: str, *, again: bool = True) -> tuple[str, Exception | None]:
     try:
         return latest_tag(repo), None
     except (InstallError, OSError) as error:
+        if again and _timed_out(error):
+            return _prefetch_one(repo, again=False)
         return "", error
 
 
@@ -231,6 +238,7 @@ class _Bounded:
         self._call = call
         self._lock = threading.Lock()
         self._results: dict[str, typing.Any] = {}
+        self._started = time.monotonic()
         self._threads = [
             threading.Thread(target=self._work, args=(item,), daemon=True) for item in items
         ]
@@ -243,7 +251,7 @@ class _Bounded:
             self._results[item] = value
 
     def wait(self, seconds: float) -> dict[str, typing.Any]:
-        end = time.monotonic() + seconds
+        end = self._started + seconds
         for thread in self._threads:
             thread.join(max(0.0, end - time.monotonic()))
         with self._lock:
@@ -268,7 +276,7 @@ class _Trail(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _probe_one(url: str) -> str:
+def _probe_one(url: str, *, again: bool = True) -> str:
     request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "terminal-setup"})
     trail = _Trail(url)
     try:
@@ -280,12 +288,14 @@ def _probe_one(url: str) -> str:
         error.close()
         return ""
     except (OSError, http.client.HTTPException) as error:
+        if again and _timed_out(error):
+            return _probe_one(url, again=False)
         reason = _one_line(str(getattr(error, "reason", None) or error)) or type(error).__name__
         return f"{urllib.parse.urlsplit(trail.url).hostname} ({reason})"
 
 
 def unreachable_reason(probe: _Bounded | None = None) -> str:
-    answers = (probe or _Bounded(_probe_one, PROBE_URLS)).wait(PROBE_DEADLINE)
+    answers = (probe or _Bounded(_probe_one, PROBE_URLS)).wait(PROBE_LIMIT)
     failed = [
         answers[url] if url in answers else f"{urllib.parse.urlsplit(url).hostname} (no answer)"
         for url in PROBE_URLS
@@ -293,7 +303,7 @@ def unreachable_reason(probe: _Bounded | None = None) -> str:
     failed = [host for host in failed if host]
     if not failed:
         return ""
-    return f"cannot reach {', '.join(failed)} within {PROBE_DEADLINE} s"
+    return f"cannot reach {', '.join(failed)} within {PROBE_LIMIT} s"
 
 
 def offline_message(reason: str) -> str:

@@ -1,0 +1,1 @@
+- **Setup tries a slow github.com a second time.** One slow answer made setup skip its GitHub release tools, on Linux, in WSL and on Windows. Setup now tries the check and the release lookup once more after a timeout. When no host answers, each check ends after at most 15 s. Setup then names the host and goes on (term-lmwjgm).
