@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ import re
 import shlex
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -495,11 +497,60 @@ def _keeps_statusline_command(existing: object) -> bool:
     )
 
 
+_JQ_ONE_OBJECT = (
+    'length == 1 and (.[0] | type) == "object" and (tojson | contains([65533] | implode) | not)'
+)
+
+
+def _wsl_settings_write(jq_arguments: str, done: str) -> str:
+    return (
+        'real="$(readlink -f "$s")" && tmp="$(mktemp "$real.XXXXXX")" || '
+        '{ echo "WARN: could not write $s"; exit 0; }; '
+        f'if cp -p "$real" "$tmp" && jq {jq_arguments} "$real" > "$tmp" && '
+        'mv -f "$tmp" "$real"; '
+        f"then {done}; "
+        'else rm -f "$tmp"; echo "WARN: could not write $s"; fi'
+    )
+
+
+def _write_claude_settings(runner: Runner, path: Path, settings: dict[str, object]) -> None:
+    content = json.dumps(settings, indent=2) + "\n"
+    if runner.dry_run or not path.exists():
+        runner.write_text(path, content)
+        return
+    if not os.access(path, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+    runner.reporter.info(f"write file {path}")
+    real = path.resolve()
+    handle, name = tempfile.mkstemp(dir=real.parent, prefix=f"{real.name}.")
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        temporary.write_text(content, encoding="utf-8", newline="\n")
+        shutil.copymode(real, temporary)
+        temporary.replace(real)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def _report_wsl_lines(runner: Runner, output: str | None) -> None:
+    for line in (output or "").splitlines():
+        if line.startswith("WARN: "):
+            runner.reporter.warn(line.removeprefix("WARN: "))
+        else:
+            runner.reporter.info(line)
+
+
 def _claude_wsl_install_script(source: str, *, nerdfont: bool) -> str:
     plain = _claude_statusline_command(nerdfont=nerdfont)
     wrapped = _claude_statusline_command(nerdfont=nerdfont, tap=True)
     keep_test = " && ".join(
         f'[ "$cur" != {shlex.quote(form)} ]' for form in _STATUSLINE_PLAIN_FORMS
+    )
+    write = _wsl_settings_write(
+        '--arg c "$c" \'.statusLine = {type: "command", command: $c, padding: 0}\'',
+        ":",
     )
     return (
         'PATH="$HOME/.local/bin:$PATH"; '
@@ -511,18 +562,15 @@ def _claude_wsl_install_script(source: str, *, nerdfont: bool) -> str:
         's="$claude/settings.json"; [ -f "$s" ] || printf "%s" "{}" > "$s"; '
         'command -v jq >/dev/null 2>&1 || { echo "WARN: jq not found; add the statusLine '
         'block to $s manually"; exit 0; }; '
+        f'jq -es {shlex.quote(_JQ_ONE_OBJECT)} "$s" >/dev/null 2>&1 || {{ '
+        'echo "WARN: $s is not one readable JSON object; add the statusLine block manually"; '
+        "exit 0; }; "
         'cur="$(jq -r \'(.statusLine | objects | .command | strings) // empty\' "$s" '
         '2>/dev/null)"; '
         f'case "$cur" in *statusline.sh*) if {keep_test}; then '
         f"echo {shlex.quote(_STATUSLINE_KEPT)}; exit 0; fi;; esac; "
         f"if command -v {_STATUSLINE_TAP} >/dev/null 2>&1; then c={shlex.quote(wrapped)}; "
-        f"else c={shlex.quote(plain)}; fi; "
-        'tmp="$(mktemp)"; '
-        'if jq --arg c "$c" '
-        "'.statusLine = {type: \"command\", command: $c, padding: 0}' "
-        '"$s" > "$tmp" 2>/dev/null; then mv "$tmp" "$s"; '
-        'else rm -f "$tmp"; '
-        'echo "WARN: $s is not valid JSON; add the statusLine block manually"; fi'
+        f"else c={shlex.quote(plain)}; fi; {write}"
     )
 
 
@@ -535,10 +583,11 @@ def deploy_claude_statusline(
         distro = _wsl_distro(platform)
         wsl_source = _to_wsl_path(runner, distro, source)
         script = _claude_wsl_install_script(wsl_source, nerdfont=nerdfont)
-        runner.run(
+        result = runner.run(
             wsl_exec_command(distro, ["sh", "-c", script]),
             label="install the Claude Code status line",
         )
+        _report_wsl_lines(runner, result.stdout)
         if _find_git_bash(platform) is None:
             runner.reporter.info(
                 "Git Bash not found; skipping the Windows-native Claude status line "
@@ -560,18 +609,27 @@ def _deploy_claude_statusline_host(
     destination = claude_dir / "statusline.sh"
     if destination.exists():
         runner.reporter.info(f"Replacing existing {destination}")
-    runner.copy(source, destination)
+    try:
+        runner.copy(source, destination)
+    except OSError as error:
+        runner.reporter.warn(f"could not write {destination}: {error.strerror or error}")
+        return
     settings_path = claude_dir / "settings.json"
-    settings: dict[str, object] = {}
-    if settings_path.exists():
-        try:
-            settings = json.loads(settings_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            runner.reporter.warn(
-                "~/.claude/settings.json is not valid JSON; leaving it unchanged. "
-                "Add the statusLine block manually."
-            )
-            return
+    try:
+        settings = (
+            json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
+        )
+    except ValueError:
+        settings = None
+    except OSError as error:
+        runner.reporter.warn(f"could not read {settings_path}: {error.strerror or error}")
+        return
+    if not isinstance(settings, dict):
+        runner.reporter.warn(
+            "~/.claude/settings.json is not a JSON object; leaving it unchanged. "
+            "Add the statusLine block manually."
+        )
+        return
     current = settings.get("statusLine")
     if isinstance(current, dict) and _keeps_statusline_command(current.get("command")):
         runner.reporter.info(_STATUSLINE_KEPT)
@@ -582,7 +640,10 @@ def _deploy_claude_statusline_host(
         "command": _claude_statusline_command(nerdfont=nerdfont, tap=tap),
         "padding": 0,
     }
-    runner.write_text(settings_path, json.dumps(settings, indent=2) + "\n")
+    try:
+        _write_claude_settings(runner, settings_path, settings)
+    except OSError as error:
+        runner.reporter.warn(f"could not write {settings_path}: {error.strerror or error}")
 
 
 _ATTRIBUTION_KEY = "attribution"
@@ -594,11 +655,13 @@ _ATTRIBUTION_UNREADABLE = "is not a JSON object; left it unchanged without the a
 
 def _claude_wsl_attribution_script() -> str:
     missing = (
-        'if length != 1 or (.[0] | type) != "object" '
-        "or (tojson | contains([65533] | implode)) "
-        'then error("not one readable object") else .[0] | '
+        f'if ({_JQ_ONE_OBJECT} | not) then error("not one readable object") else .[0] | '
         f'(has("{_ATTRIBUTION_KEY}") | not) and '
         f'((has("{_ATTRIBUTION_OLD_KEY}") | not) or .{_ATTRIBUTION_OLD_KEY} == false) end'
+    )
+    write = _wsl_settings_write(
+        f"--argjson a {shlex.quote(json.dumps(_ATTRIBUTION_OFF))} '.{_ATTRIBUTION_KEY} = $a'",
+        f'echo "{_ATTRIBUTION_DONE}"',
     )
     return (
         'PATH="$HOME/.local/bin:$PATH"; s="$HOME/.claude/settings.json"; '
@@ -608,13 +671,7 @@ def _claude_wsl_attribution_script() -> str:
         '[ -e "$s" ] || [ -L "$s" ] || printf "%s" "{}" > "$s"; '
         f'jq -es {shlex.quote(missing)} "$s" >/dev/null 2>&1; code=$?; '
         '[ "$code" -ne 1 ] || exit 0; '
-        f'[ "$code" -eq 0 ] || {{ echo "WARN: $s {_ATTRIBUTION_UNREADABLE}"; exit 0; }}; '
-        'real="$(readlink -f "$s")" && tmp="$(mktemp "$real.XXXXXX")" || '
-        '{ echo "WARN: could not write $s"; exit 0; }; '
-        f'if cp -p "$real" "$tmp" && jq --argjson a {shlex.quote(json.dumps(_ATTRIBUTION_OFF))} '
-        f'\'.{_ATTRIBUTION_KEY} = $a\' "$real" > "$tmp" && mv "$tmp" "$real"; '
-        f'then echo "{_ATTRIBUTION_DONE}"; '
-        'else rm -f "$tmp"; echo "WARN: could not write $s"; fi'
+        f'[ "$code" -eq 0 ] || {{ echo "WARN: $s {_ATTRIBUTION_UNREADABLE}"; exit 0; }}; ' + write
     )
 
 
@@ -624,11 +681,7 @@ def deploy_claude_attribution(runner: Runner, platform: PlatformInfo) -> None:
             wsl_exec_command(_wsl_distro(platform), ["sh", "-c", _claude_wsl_attribution_script()]),
             label="turn off the Claude Code attribution by default",
         )
-        for line in (result.stdout or "").splitlines():
-            if line.startswith("WARN: "):
-                runner.reporter.warn(line.removeprefix("WARN: "))
-            else:
-                runner.reporter.info(line)
+        _report_wsl_lines(runner, result.stdout)
     path = platform.home / ".claude" / "settings.json"
     if not path.parent.is_dir():
         return
@@ -646,7 +699,7 @@ def deploy_claude_attribution(runner: Runner, platform: PlatformInfo) -> None:
         return
     settings[_ATTRIBUTION_KEY] = _ATTRIBUTION_OFF
     try:
-        runner.write_text(path, json.dumps(settings, indent=2) + "\n")
+        _write_claude_settings(runner, path, settings)
     except OSError as error:
         runner.reporter.warn(f"could not write {path}: {error.strerror or error}")
         return

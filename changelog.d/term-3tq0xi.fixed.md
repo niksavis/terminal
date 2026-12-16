@@ -1,0 +1,1 @@
+- **Setup keeps a linked Claude Code settings file.** In WSL, the status line step replaced a link at `~/.claude/settings.json` with a plain file. It now writes to the linked file and keeps its mode. When the settings file cannot be read or written, setup warns and goes on. A write that fails halfway, for example on a full disk, leaves the old settings whole (term-3tq0xi).
