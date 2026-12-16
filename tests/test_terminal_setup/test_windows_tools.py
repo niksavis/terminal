@@ -7,6 +7,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import zipfile
 from email.message import Message
 from pathlib import Path, PureWindowsPath
@@ -23,6 +25,7 @@ from terminal_setup.windows_tools import (
     STARSHIP,
     WINDOWS_TOOLS,
     Origin,
+    WindowsTool,
     classify,
     ensure_tool,
     ensure_windows_tools,
@@ -396,6 +399,46 @@ def test_ensure_windows_tools_skips_every_tool_with_one_warning_when_github_is_u
     warnings = [m for m in runner.reporter.messages if "cannot reach" in str(m)]
     assert len(warnings) == 1
     assert "WSL" not in str(warnings[0])
+
+
+def test_ensure_windows_tools_installs_every_tool_when_only_the_second_try_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+    seen: list[str] = []
+
+    def answer_the_second_time(key: str) -> None:
+        asked.append(key)
+        if asked.count(key) == 1:
+            raise urllib.error.URLError(TimeoutError("timed out"))
+
+    class Opener:
+        def open(self, request: urllib.request.Request, timeout: float) -> io.BytesIO:
+            assert timeout
+            answer_the_second_time(request.full_url)
+            return io.BytesIO()
+
+    def latest(repo: str) -> str:
+        answer_the_second_time(repo)
+        return "v1.0.0"
+
+    def install(_runner: object, _platform: object, tool: WindowsTool, **_kwargs: object) -> None:
+        assert release_install._tag_of(tool.repo) == "v1.0.0"
+        seen.append(tool.command)
+
+    monkeypatch.setattr(release_install.urllib.request, "build_opener", lambda *_h: Opener())
+    monkeypatch.setattr(release_install, "latest_tag", latest)
+    monkeypatch.setattr(windows_tools, "ensure_tool", install)
+    monkeypatch.setattr(windows_tools, "replace_winget_wezterm", lambda *_a, **_k: None)
+    monkeypatch.setattr(windows_tools, "_add_to_user_path", lambda *_a: None)
+    runner = FakeRunner()
+
+    ensure_windows_tools(
+        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+    )
+
+    assert sorted(seen) == sorted(tool.command for tool in WINDOWS_TOOLS)
+    assert runner.failures == []
 
 
 @pytest.mark.parametrize("include_starship", [True, False])

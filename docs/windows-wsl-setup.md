@@ -160,7 +160,7 @@ A corporate firewall or proxy must allow these hosts. The list comes from the se
 
 When the GitHub API limit stops a download, set the `GITHUB_TOKEN` environment variable and run the install again.
 
-Before the GitHub release tools, setup checks that it can reach GitHub and the release download host. When the release lookups do not answer, the check gets at most 8 s. When it ends with a timeout, setup tries it once more, so it stops after at most 16 s. A refused connection or an unknown host name gets no second try. It uses the same proxy settings (`HTTPS_PROXY`, `NO_PROXY`) as the downloads. When the check fails, setup prints one message that names the host, and skips the release tools, herdr and starship on that side. The other steps run as usual.
+Before the GitHub release tools, setup checks that it can reach GitHub and the release download host. When the release lookups do not answer, the check gets at most 15 s. A host that times out gets a second try in that time. A refused connection or an unknown host name gets no second try. When WSL cannot reach GitHub, setup on Windows also checks from Windows, which takes at most 15 s more. It uses the same proxy settings (`HTTPS_PROXY`, `NO_PROXY`) as the downloads. When the check fails, setup prints one message that names the host, and skips the release tools, herdr and starship on that side. The other steps run as usual.
 
 ### WSL networking behind a VPN
 

@@ -42,9 +42,9 @@ PROBE_URLS = (
 )
 PROBE_TIMEOUT = 5
 PROBE_DEADLINE = 8
-PROBE_TRIES = 2
+PROBE_LIMIT = 15
 LOOKUP_TIMEOUT = 20
-LOOKUP_DEADLINE = 45
+LOOKUP_DEADLINE = 60
 BATCH_WORKERS = 8
 _PREFETCHED: dict[str, str] = {}
 _UNREACHED: dict[str, Exception] = {}
@@ -276,7 +276,7 @@ class _Trail(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _probe_one(url: str) -> str:
+def _probe_one(url: str, *, again: bool = True) -> str:
     request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "terminal-setup"})
     trail = _Trail(url)
     try:
@@ -288,29 +288,22 @@ def _probe_one(url: str) -> str:
         error.close()
         return ""
     except (OSError, http.client.HTTPException) as error:
+        if again and _timed_out(error):
+            return _probe_one(url, again=False)
         reason = _one_line(str(getattr(error, "reason", None) or error)) or type(error).__name__
-        if _timed_out(error) and "timed out" not in reason:
-            reason = f"timed out: {reason}"
         return f"{urllib.parse.urlsplit(trail.url).hostname} ({reason})"
 
 
 def unreachable_reason(probe: _Bounded | None = None) -> str:
-    failed: list[str] = []
-    limit = 0
-    for tries in range(1, PROBE_TRIES + 1):
-        answers = (probe or _Bounded(_probe_one, PROBE_URLS)).wait(PROBE_DEADLINE)
-        probe = None
-        limit = tries * PROBE_DEADLINE
-        failed = [
-            answers[url] if url in answers else f"{urllib.parse.urlsplit(url).hostname} (no answer)"
-            for url in PROBE_URLS
-        ]
-        failed = [host for host in failed if host]
-        if not failed:
-            return ""
-        if not all("timed out" in host or host.endswith("(no answer)") for host in failed):
-            break
-    return f"cannot reach {', '.join(failed)} within {limit} s"
+    answers = (probe or _Bounded(_probe_one, PROBE_URLS)).wait(PROBE_LIMIT)
+    failed = [
+        answers[url] if url in answers else f"{urllib.parse.urlsplit(url).hostname} (no answer)"
+        for url in PROBE_URLS
+    ]
+    failed = [host for host in failed if host]
+    if not failed:
+        return ""
+    return f"cannot reach {', '.join(failed)} within {PROBE_LIMIT} s"
 
 
 def offline_message(reason: str) -> str:
