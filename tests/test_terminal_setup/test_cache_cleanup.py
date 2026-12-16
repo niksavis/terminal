@@ -463,6 +463,7 @@ def test_apply_sees_live_use_in_a_path_list_longer_than_a_path(tmp_path: Path) -
         [f"/opt/x{filler}:{target}/classes{filler}"],
         [f"/opt/x{filler}:{target}/classes"],
         [f"--class-path=/opt/x{filler}:{target}/classes"],
+        ["/." * 2100 + f"{target}/f.js"],
     ):
         used = live(tmp_path / f"case{len(command[0])}", ["java", "-cp", *command], {})
         with pytest.raises(cache_cleanup.RefusedError, match="live process"):

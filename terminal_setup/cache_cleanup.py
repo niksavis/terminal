@@ -169,10 +169,10 @@ def named_paths(command: bytes, cwd: Path | None) -> set[Path]:
         if option == ROOT_OPTION:
             continue
         for item in {value, *value.split(b":")}:
-            argument = os.fsdecode(item[:PATH_LIMIT])
+            argument = os.fsdecode(item)
             if "/" not in argument or (cwd is None and not argument.startswith("/")):
                 continue
-            path = absolute((cwd or Path("/")) / argument)
+            path = absolute((cwd or Path("/")) / os.path.normpath(argument)[:PATH_LIMIT])
             paths.update((path, Path(os.path.realpath(path))))
     return paths
 
