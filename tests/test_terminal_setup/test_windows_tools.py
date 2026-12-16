@@ -401,8 +401,9 @@ def test_ensure_windows_tools_skips_every_tool_with_one_warning_when_github_is_u
     assert "WSL" not in str(warnings[0])
 
 
+@pytest.mark.parametrize("copies", [[], ["C:/other/tool.exe"]])
 def test_ensure_windows_tools_installs_every_tool_when_only_the_second_try_answers(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, copies: list[str]
 ) -> None:
     asked: list[str] = []
     seen: list[str] = []
@@ -422,13 +423,16 @@ def test_ensure_windows_tools_installs_every_tool_when_only_the_second_try_answe
         answer_the_second_time(repo)
         return "v1.0.0"
 
-    def install(_runner: object, _platform: object, tool: WindowsTool, **_kwargs: object) -> None:
+    def install(tool: WindowsTool) -> str:
         assert release_install._tag_of(tool.repo) == "v1.0.0"
         seen.append(tool.command)
+        return ""
 
     monkeypatch.setattr(release_install.urllib.request, "build_opener", lambda *_h: Opener())
     monkeypatch.setattr(release_install, "latest_tag", latest)
-    monkeypatch.setattr(windows_tools, "ensure_tool", install)
+    monkeypatch.setattr(windows_tools, "all_copies", lambda *_a: copies)
+    monkeypatch.setattr(windows_tools, "ensure_tool", lambda _r, _p, tool, **_k: install(tool))
+    monkeypatch.setattr(windows_tools, "_download", lambda _p, tool, **_k: install(tool))
     monkeypatch.setattr(windows_tools, "replace_winget_wezterm", lambda *_a, **_k: None)
     monkeypatch.setattr(windows_tools, "_add_to_user_path", lambda *_a: None)
     runner = FakeRunner()
