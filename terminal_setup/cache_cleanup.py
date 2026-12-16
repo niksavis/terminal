@@ -12,7 +12,6 @@ import sys
 import tempfile
 import time
 from collections.abc import Iterable, Sequence
-from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -55,7 +54,8 @@ SCHEMA = 1
 PLAN_LIFETIME = 86400
 VM_DISKS = {".vhd", ".vhdx", ".vmdk", ".qcow", ".qcow2"}
 NO_PROC = (
-    "apply needs /proc to see which processes use a target, so it runs only on Linux and WSL; "
+    "apply needs the command line of every process in /proc to see which processes use a target, "
+    "so it runs only on Linux and WSL; "
     "the dry run works on every platform"
 )
 WSL_HOST = (
@@ -161,13 +161,19 @@ def named_paths(command: bytes, cwd: Path | None) -> set[Path]:
     paths: set[Path] = set()
     previous = ""
     for raw in command.split(b"\0"):
-        argument = os.fsdecode(raw[:PATH_LIMIT])
-        named = "/" in argument and not argument.startswith("-") and previous != ROOT_OPTION
-        previous = argument
-        if not named or (cwd is None and not argument.startswith("/")):
+        option, value = previous, raw
+        if raw.startswith(b"-"):
+            name, _, value = raw.partition(b"=")
+            option = os.fsdecode(name)
+        previous = os.fsdecode(raw)
+        if option == ROOT_OPTION:
             continue
-        path = absolute((cwd or Path("/")) / argument)
-        paths.update((path, Path(os.path.realpath(path))))
+        for item in {value, *value.split(b":")}:
+            argument = os.fsdecode(item[:PATH_LIMIT])
+            if "/" not in argument or (cwd is None and not argument.startswith("/")):
+                continue
+            path = absolute((cwd or Path("/")) / argument)
+            paths.update((path, Path(os.path.realpath(path))))
     return paths
 
 
@@ -189,8 +195,13 @@ def active_paths(proc_root: Path = Path("/proc")) -> set[Path] | None:
             cwd = (proc / "cwd").readlink()
         except OSError:
             cwd = None
-        with suppress(OSError):
-            paths |= named_paths((proc / "cmdline").read_bytes(), cwd)
+        try:
+            command = (proc / "cmdline").read_bytes()
+        except FileNotFoundError, ProcessLookupError:
+            command = b""
+        except OSError:
+            return None
+        paths |= named_paths(command, cwd)
         try:
             for line in (proc / "maps").read_text().splitlines():
                 fields = line.split(maxsplit=5)

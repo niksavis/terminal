@@ -456,10 +456,60 @@ def test_apply_reads_only_the_start_of_an_argument_longer_than_a_path(tmp_path: 
 def test_apply_sees_live_use_in_a_path_list_longer_than_a_path(tmp_path: Path) -> None:
     target = tmp_path / "work/node_modules"
     target.mkdir(parents=True)
-    classpath = f"{target}/classes" + ":/opt/lib/a.jar" * 400
-    used = live(tmp_path, ["java", "-cp", classpath], {})
+    (tmp_path / "other").mkdir()
+    filler = ":/opt/lib/a.jar" * 400
+    for command in (
+        [f"{target}/classes{filler}"],
+        [f"/opt/x{filler}:{target}/classes{filler}"],
+        [f"/opt/x{filler}:{target}/classes"],
+        [f"--class-path=/opt/x{filler}:{target}/classes"],
+    ):
+        used = live(tmp_path / f"case{len(command[0])}", ["java", "-cp", *command], {})
+        with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+            cache_cleanup.require_idle(target, used)
+        cache_cleanup.require_idle(tmp_path / "other", used)
+
+
+@LINKS
+def test_apply_sees_live_use_in_a_folder_with_a_colon_in_its_name(tmp_path: Path) -> None:
+    target = tmp_path / "a:b/node_modules"
+    target.mkdir(parents=True)
+    used = live(tmp_path, ["node", str(target / "f.js")], {})
     with pytest.raises(cache_cleanup.RefusedError, match="live process"):
         cache_cleanup.require_idle(target, used)
+
+
+@LINKS
+def test_apply_ignores_an_artifact_root_option_with_an_equals_sign(tmp_path: Path) -> None:
+    root = tmp_path / "work"
+    used = live(tmp_path, ["terminal-cache-cleanup", f"--artifact-root={root}"], {})
+    assert root not in used
+
+
+@LINKS
+@pytest.mark.parametrize(
+    ("error", "refused"), [(PermissionError, True), (OSError, True), (ProcessLookupError, False)]
+)
+def test_apply_keeps_every_target_when_a_command_line_is_unreadable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: type[OSError], refused: bool
+) -> None:
+    proc = fake_proc(tmp_path, {})
+    for pid in ("42", str(os.getpid())):
+        (proc / pid / "cmdline").write_bytes(b"x")
+    read = Path.read_bytes
+
+    def read_bytes(path: Path) -> bytes:
+        if path == proc / "42/cmdline":
+            raise error
+        return read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    used = cache_cleanup.active_paths(proc)
+    if refused:
+        with pytest.raises(cache_cleanup.RefusedError, match="apply needs"):
+            cache_cleanup.require_idle(tmp_path / "work", used)
+    else:
+        cache_cleanup.require_idle(tmp_path / "work", used)
 
 
 @LINKS
