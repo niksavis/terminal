@@ -42,6 +42,7 @@ PROBE_URLS = (
 )
 PROBE_TIMEOUT = 5
 PROBE_DEADLINE = 8
+PROBE_TRIES = 2
 LOOKUP_TIMEOUT = 20
 LOOKUP_DEADLINE = 45
 BATCH_WORKERS = 8
@@ -217,10 +218,16 @@ def latest_tag(repo: str) -> str:
     return urllib.parse.unquote(tag)
 
 
-def _prefetch_one(repo: str) -> tuple[str, Exception | None]:
+def _timed_out(error: Exception) -> bool:
+    return isinstance(getattr(error, "reason", None) or error, TimeoutError)
+
+
+def _prefetch_one(repo: str, *, again: bool = True) -> tuple[str, Exception | None]:
     try:
         return latest_tag(repo), None
     except (InstallError, OSError) as error:
+        if again and _timed_out(error):
+            return _prefetch_one(repo, again=False)
         return "", error
 
 
@@ -231,6 +238,7 @@ class _Bounded:
         self._call = call
         self._lock = threading.Lock()
         self._results: dict[str, typing.Any] = {}
+        self._started = time.monotonic()
         self._threads = [
             threading.Thread(target=self._work, args=(item,), daemon=True) for item in items
         ]
@@ -243,7 +251,7 @@ class _Bounded:
             self._results[item] = value
 
     def wait(self, seconds: float) -> dict[str, typing.Any]:
-        end = time.monotonic() + seconds
+        end = self._started + seconds
         for thread in self._threads:
             thread.join(max(0.0, end - time.monotonic()))
         with self._lock:
@@ -281,19 +289,28 @@ def _probe_one(url: str) -> str:
         return ""
     except (OSError, http.client.HTTPException) as error:
         reason = _one_line(str(getattr(error, "reason", None) or error)) or type(error).__name__
+        if _timed_out(error) and "timed out" not in reason:
+            reason = f"timed out: {reason}"
         return f"{urllib.parse.urlsplit(trail.url).hostname} ({reason})"
 
 
 def unreachable_reason(probe: _Bounded | None = None) -> str:
-    answers = (probe or _Bounded(_probe_one, PROBE_URLS)).wait(PROBE_DEADLINE)
-    failed = [
-        answers[url] if url in answers else f"{urllib.parse.urlsplit(url).hostname} (no answer)"
-        for url in PROBE_URLS
-    ]
-    failed = [host for host in failed if host]
-    if not failed:
-        return ""
-    return f"cannot reach {', '.join(failed)} within {PROBE_DEADLINE} s"
+    failed: list[str] = []
+    limit = 0
+    for tries in range(1, PROBE_TRIES + 1):
+        answers = (probe or _Bounded(_probe_one, PROBE_URLS)).wait(PROBE_DEADLINE)
+        probe = None
+        limit = tries * PROBE_DEADLINE
+        failed = [
+            answers[url] if url in answers else f"{urllib.parse.urlsplit(url).hostname} (no answer)"
+            for url in PROBE_URLS
+        ]
+        failed = [host for host in failed if host]
+        if not failed:
+            return ""
+        if not all("timed out" in host or host.endswith("(no answer)") for host in failed):
+            break
+    return f"cannot reach {', '.join(failed)} within {limit} s"
 
 
 def offline_message(reason: str) -> str:
