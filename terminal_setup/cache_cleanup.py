@@ -93,6 +93,7 @@ NETWORK_FILESYSTEMS = {
     "smbfs",
 }
 TIMEOUT = 120
+PATH_LIMIT = 4096
 RECHECK_KEYS = ("fingerprint", "bytes", "latest")
 
 Plan = dict[str, Any]
@@ -163,6 +164,8 @@ def named_paths(command: bytes, cwd: Path | None) -> set[Path]:
         argument = os.fsdecode(raw)
         named = "/" in argument and not argument.startswith("-") and previous != ROOT_OPTION
         previous = argument
+        if len(raw) > PATH_LIMIT:
+            continue
         if not named or (cwd is None and not argument.startswith("/")):
             continue
         path = absolute((cwd or Path("/")) / argument)
