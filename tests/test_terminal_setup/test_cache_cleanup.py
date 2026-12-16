@@ -442,7 +442,7 @@ def test_apply_reads_the_arguments_of_a_process_with_an_unreadable_folder(tmp_pa
 
 
 @LINKS
-def test_apply_skips_an_argument_longer_than_a_path(tmp_path: Path) -> None:
+def test_apply_reads_only_the_start_of_an_argument_longer_than_a_path(tmp_path: Path) -> None:
     target = tmp_path / "work/node_modules"
     target.mkdir(parents=True)
     long = "/a" * 20000
@@ -450,6 +450,79 @@ def test_apply_skips_an_argument_longer_than_a_path(tmp_path: Path) -> None:
     assert max(len(str(path)) for path in used) <= 4096
     with pytest.raises(cache_cleanup.RefusedError, match="live process"):
         cache_cleanup.require_idle(target, used, workspace=True)
+
+
+@LINKS
+def test_apply_sees_live_use_in_a_path_list_longer_than_a_path(tmp_path: Path) -> None:
+    target = tmp_path / "work/node_modules"
+    target.mkdir(parents=True)
+    (tmp_path / "other").mkdir()
+    filler = ":/opt/lib/a.jar" * 400
+    for command in (
+        [f"{target}/classes{filler}"],
+        [f"/opt/x{filler}:{target}/classes{filler}"],
+        [f"/opt/x{filler}:{target}/classes"],
+        [f"--class-path=/opt/x{filler}:{target}/classes"],
+        ["/." * 2100 + f"{target}/f.js"],
+    ):
+        used = live(tmp_path / f"case{len(command[0])}", ["java", "-cp", *command], {})
+        with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+            cache_cleanup.require_idle(target, used)
+        cache_cleanup.require_idle(tmp_path / "other", used)
+
+
+@LINKS
+def test_apply_sees_live_use_in_a_folder_with_a_colon_in_its_name(tmp_path: Path) -> None:
+    target = tmp_path / "a:b/node_modules"
+    target.mkdir(parents=True)
+    used = live(tmp_path, ["node", str(target / "f.js")], {})
+    with pytest.raises(cache_cleanup.RefusedError, match="live process"):
+        cache_cleanup.require_idle(target, used)
+
+
+@LINKS
+def test_apply_ignores_an_artifact_root_option_with_an_equals_sign(tmp_path: Path) -> None:
+    root = tmp_path / "work"
+    used = live(tmp_path, ["terminal-cache-cleanup", f"--artifact-root={root}"], {})
+    assert root not in used
+
+
+@LINKS
+@pytest.mark.parametrize(
+    ("error", "refused"), [(PermissionError, True), (OSError, True), (ProcessLookupError, False)]
+)
+def test_apply_keeps_every_target_when_a_command_line_is_unreadable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: type[OSError], refused: bool
+) -> None:
+    proc = fake_proc(tmp_path, {})
+    for pid in ("42", str(os.getpid())):
+        (proc / pid / "cmdline").write_bytes(b"x")
+    read = Path.read_bytes
+
+    def read_bytes(path: Path) -> bytes:
+        if path == proc / "42/cmdline":
+            raise error
+        return read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    used = cache_cleanup.active_paths(proc)
+    if refused:
+        with pytest.raises(cache_cleanup.RefusedError, match="apply needs"):
+            cache_cleanup.require_idle(tmp_path / "work", used)
+    else:
+        cache_cleanup.require_idle(tmp_path / "work", used)
+
+
+@LINKS
+def test_live_use_check_keeps_few_parent_folders_of_long_arguments(tmp_path: Path) -> None:
+    repo = tmp_path / "work/repo"
+    (repo / "node_modules").mkdir(parents=True)
+    git(repo, "init", "-q")
+    cache_cleanup.live_git_folder.cache_clear()
+    command = ["node", *(f"/{index}" + "/a" * 2000 for index in range(3))]
+    used = live(tmp_path, command, {})
+    cache_cleanup.require_idle(repo / "node_modules", used, workspace=True)
+    assert cache_cleanup.live_git_folder.cache_info().currsize <= 1024
 
 
 @LINKS
