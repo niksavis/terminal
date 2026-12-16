@@ -32,10 +32,10 @@ Each check is a command and its pass condition. A check that fails stops the pro
 | 2 | Before the install | `gh run list -R niksavis/basicly --workflow consumer-proof.yml --commit TAGSHA --limit 1 --json conclusion,headSha` and `gh issue list -R niksavis/basicly --label consumer-proof --state open --json number` | `conclusion` is `success`, `headSha` is `TAGSHA`, and the issue list is `[]` |
 | 3 | After the install | `uvx --no-cache --from <wheel> basicly install`, then `uvx --no-cache --from <wheel> basicly check` in the lane | the install ends with `repo converged`, and the check prints `All generated files and manifest are up to date.` |
 | 4 | At the commit | the commit hooks, and `uv run pyright <changed .py files>` in the lane | the hooks print `Summary: 0 error(s)`, and pyright reports `0 errors` |
-| 5 | After the push | `gh pr checks N -R niksavis/terminal --watch` | exit 0, with every check `pass` |
+| 5 | After the push | `gh pr checks N -R niksavis/terminal --watch` | exit 0, with every check `pass` or `skipping`. Only the Windows job `tests` can be `skipping` |
 | 6 | After the merge | `git grep -q -F 'KIT_VERSION = "X.Y.Z"' origin/main -- .basicly/core/kit/tracker/pin.py` | exit 0 (the pin proof) |
-| 7 | After the merge | `gh run list -R niksavis/terminal --branch main --commit SHA --json name,conclusion` | `basicly-gates`, `quality-gates` and `quality-gates-macos` each have `conclusion` `success` |
-| 8 | After the merge | `gh workflow run e2e-install.yml --ref main`, then `gh run list -R niksavis/terminal --workflow e2e-install.yml --limit 1 --json conclusion,headSha` | `conclusion` is `success` and `headSha` is `SHA` |
+| 7 | After the merge | `gh run list -R niksavis/terminal --branch main --commit SHA --json name,conclusion` | `basicly-gates` and `quality-gates` each have `conclusion` `success` |
+| 8 | After the merge | `gh workflow run e2e-install.yml --ref main`, then `gh run list -R niksavis/terminal --workflow e2e-install.yml --limit 1 --json databaseId,headSha`, then `gh run view RUN -R niksavis/terminal --json jobs --jq '[.jobs[].name, .jobs[].conclusion]'` | `headSha` is `SHA`, and the three Linux jobs (`linux` and both `linux-container`) each have `conclusion` `success`. A run by hand also starts the macOS and Windows jobs; they do not decide the check |
 
 Check 2 is basicly's own nightly proof: `consumer-proof.yml` clones terminal and runs `basicly consumer-proof --only handily --only terminal` against basicly `main`. It runs in basicly CI. Do not run `basicly consumer-proof` locally: the local test guard refuses it.
 
@@ -49,7 +49,7 @@ When a run on the tag commit failed, a rerun tests the same commit again, also a
 
 When no run tested the tag commit and basicly `main` has moved past the tag, a new run cannot test the release. Check 2 fails. Report it to the Orchestrator and do not install.
 
-Check 8 is the consumer install of terminal itself. terminal setup installs the basicly `cli-tools` skill from the wheel that `.basicly/state/install.json` pins (`terminal_setup/harness.py`), so the end-to-end install exercises the new release on Linux, macOS and Windows. See [Releases](releases.md) for its jobs.
+Check 8 is the consumer install of terminal itself. terminal setup installs the basicly `cli-tools` skill from the wheel that `.basicly/state/install.json` pins (`terminal_setup/harness.py`), so the end-to-end install exercises the new release on Linux. A run by hand also covers macOS and Windows. See [Releases](releases.md) for its jobs.
 
 ## Reports
 

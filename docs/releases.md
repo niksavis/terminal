@@ -31,13 +31,22 @@ The scripts in the repository default to `main`, so a clone and the e2e test run
 - Requires section heading format: `## vX.Y.Z - YYYY-MM-DD`.
 - Appends the pinned install commands for that tag: PowerShell, `sh` and `uvx`.
 - Writes `install.ps1` and `install.sh` with the default ref set to the tag (`.scripts/pin_bootstrap.py`), and attaches both to the release. The pin script refuses a tag that is not `vX.Y.Z`, and a script that does not hold exactly one default ref, so the release does not publish without them.
-- Runs the full `quality-gates` suite against the tagged tree and will not publish unless it passes; neither gate workflow triggers on tags, so before this a tag inherited its green from `main` having been pushed first.
+- Waits for the Linux jobs only. The macOS and Windows jobs do not run for a tag (user decision, 2026-12-16).
+- Runs the Linux `quality-gates` suite against the tagged tree and will not publish unless it passes; neither gate workflow triggers on tags, so before this a tag inherited its green from `main` having been pushed first.
 - Runs `.scripts/check_release_consistency.py` and fails the release when the tag disagrees with `pyproject.toml`, `terminal_setup/__init__.py`, `uv.lock` or the changelog heading. The pre-flight step below is the same check run earlier; this one is what makes skipping it harmless, since a tag cut on an unbumped tree cannot publish.
+
+## Tests on macOS and Windows
+
+No push, pull request, tag or schedule starts a macOS or Windows job. Start them by hand when you change code for one of these systems:
+
+- macOS tests: `gh workflow run quality-gates-macos.yml --ref BRANCH`
+- Windows tests: `gh workflow run quality-gates.yml --ref BRANCH`
+- Install on macOS and Windows: `gh workflow run e2e-install.yml --ref BRANCH`
 
 ## End-to-end install test
 
 - File: `.github/workflows/e2e-install.yml`
-- Runs the real install, as a user runs it, on GitHub-hosted runners:
+- Runs the real install, as a user runs it, on GitHub-hosted runners. A tag and the weekly schedule run only `linux` and `linux-container`. The macOS and Windows jobs run only when you start the workflow by hand:
 
   | Job | Runner | What it checks |
   | --- | --- | --- |
@@ -51,7 +60,7 @@ The scripts in the repository default to `main`, so a clone and the e2e test run
 - Time limit: `e2e-install` is a release check and must finish within 10 minutes of wall time. Every workflow that runs on pull requests must finish within 5 minutes (principal decision, 2026-12-11).
 
 - Triggers: `release.yml` runs it for each tag push (`v*`), next to `quality-gates`, and the weekly schedule and **Run workflow** on the Actions tab run it too. On demand, you can set the ref to install and the `--agents` value.
-- It blocks a release. The `release` job waits for `quality-gates` and for this test, and publishes only when both pass. So the test runs on the tagged tree, and no separate run on `main` is needed before the tag.
+- Its Linux jobs block a release. The `release` job waits for `quality-gates` and for this test, and publishes only when both pass. So the test runs on the tagged tree, and no separate run on `main` is needed before the tag.
 - A failed test after a tag is fixed forward: fix the cause on `main` and cut the next patch tag. A pushed tag is never deleted or moved.
 - It installs the commit under test: the bootstrap scripts come from the checkout, and `TERMINAL_SETUP_REF` points the archive download at the same commit.
 - Most tools install their latest release, so a run can fail when a tool changes upstream, with no change in this repository.
