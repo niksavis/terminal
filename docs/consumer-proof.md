@@ -24,7 +24,7 @@ A breaking change in the release notes (for example a removed command) is report
 
 ## Checks
 
-Each check is a command and its pass condition. A check that fails stops the proof. The terminal session reports the failing check and its cause, and fixes forward in the same lane.
+Each check is a command and its pass condition. A check that fails stops the proof. The terminal session reports the failing check and its cause. When check 1 or check 2 fails, no install starts. When a later check fails, the terminal session fixes forward in the same lane.
 
 | # | When | Command | Pass condition |
 | --- | --- | --- | --- |
@@ -45,7 +45,9 @@ A run on another commit does not test the release, so it does not pass check 2. 
 2. Start the run: `gh workflow run consumer-proof.yml -R niksavis/basicly --ref main`. The job runs only on `main`.
 3. Run the command of check 2 again, and wait until the run ends. The run for v0.74.9 took 27 minutes.
 
-When basicly `main` has moved past the tag, a run by hand cannot test the release. Check 2 fails. Report it to the Orchestrator and do not install.
+When a run on the tag commit failed, a rerun tests the same commit again, also after basicly `main` has moved: `gh run rerun RUN -R niksavis/basicly`, where `RUN` is the run id. Find and remove the cause first. The rerun clones the newest `main` of the consumers, so it sees a fix in terminal. It does not see a fix in basicly, because it keeps the tag commit.
+
+When no run tested the tag commit and basicly `main` has moved past the tag, a new run cannot test the release. Check 2 fails. Report it to the Orchestrator and do not install.
 
 Check 8 is the consumer install of terminal itself. terminal setup installs the basicly `cli-tools` skill from the wheel that `.basicly/state/install.json` pins (`terminal_setup/harness.py`), so the end-to-end install exercises the new release on Linux, macOS and Windows. See [Releases](releases.md) for its jobs.
 
