@@ -2,6 +2,76 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.30.0 - 2026-12-16
+
+Delta: v0.29.1..v0.30.0
+
+### Highlights
+
+- **`terminal-cache-cleanup` frees disk space from old tool caches.** It finds old pip, Playwright, Puppeteer and uv caches, and folders such as `.venv` and `node_modules` under a folder that you name. It deletes nothing by default: first it writes a plan, then `--apply` deletes only the items that you select. It refuses an item that a running program uses. The plan works on every platform, and `--apply` works on Linux and WSL (term-2ip1j2).
+- **Setup turns off the Claude Code attribution by default.** Claude Code then adds no co-author line to commits, no line to pull requests and no session link. Setup keeps your own choice when `~/.claude/settings.json` has an `attribution` key or `includeCoAuthoredBy` is `true`. To get the lines back, set `"attribution": {}`. `--skip-claude` skips this step (term-xl4aqd).
+- **Setup keeps a linked Claude Code settings file.** In WSL, setup replaced a link at `~/.claude/settings.json` with a plain file. It now writes to the linked file. When it cannot read or write the settings, it warns and goes on. A write that fails halfway leaves the old settings whole (term-3tq0xi).
+- **Setup works on a fresh Debian WSL.** Setup on Windows now installs `xz-utils` in the distro, so the Node.js install no longer fails (term-aeouh).
+- **Setup on Windows stops when you press Ctrl-C.** It no longer starts the downloads that still wait (term-y6tvri).
+- **The setup log names Windows for a Python that is already present.** The line has the same form as the lines for uv and Node.js (term-1ongj6).
+- **For contributors: the repository uses basicly v0.74.11.** The commit hook refuses a co-author line that names an AI tool (term-p9q02t).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for next release (term-q84tal) (0c80ce2)
+- fix(setup): keep the owner of the claude settings file (term-mjwfaz) (c0786d5)
+- fix(setup): replace the claude settings file only with a whole one (term-3tq0xi) (cbd259a)
+- fix(setup): keep a linked claude settings file in the status line step (term-3tq0xi) (386381c)
+- chore(basicly): install the released kit v0-74-11 (term-p9q02t) (50d762b)
+- fix(setup): go on when the claude settings file is not accessible (term-xl4aqd) (9ca2410)
+- feat(setup): turn off the claude code attribution by default (term-xl4aqd) (bbb8c86)
+- fix(settings): remove the deny rule that refuses harmless git commands (term-t0ynct) (2b9549a)
+- docs(release): say how to rerun check 2 after a failure (term-fnwazd) (8e005e2)
+- fix(cleanup): normalize an argument before the length cut (term-vwquac) (26741c8)
+- fix(cleanup): protect each folder of a path list and keep all when unreadable (term-vwquac) (9fd6792)
+- fix(cleanup): see live use in a path list longer than a path (term-vwquac) (55ede17)
+- fix(cleanup): skip arguments longer than a path in the live-use check (term-vs57ad) (37449f9)
+- docs(release): make check 2 test the release itself (term-yhl3og) (74c7960)
+- chore(basicly): install the released kit (term-rv9ucy.61808) (dc020fd)
+- fix(cleanup): see live use in a repository nested in the main folder (term-nxgv8s) (732d997)
+- fix(cleanup): compare the git folder of each live path with the target (term-nxgv8s) (99dbf31)
+- fix(cleanup): see live use in submodule worktrees and refuse network mounts (term-nxgv8s) (f1c4123)
+- fix(cleanup): name a release tag in the guide and add the changelog entry (term-2ip1j2) (726027c)
+- fix(cleanup): refuse mounts in a target and see live use in submodules (term-2ip1j2) (fed2e7a)
+- fix(cleanup): refuse live parents and host drives and a locked uv cache (term-2ip1j2) (15ee1f3)
+- fix(cleanup): close the reviewer findings on refusals (term-2ip1j2) (de1f385)
+- feat(cleanup): add terminal-cache-cleanup for tool caches (term-2ip1j2) (3dc0305)
+- chore(basicly): install the released kit (term-p9q02t) (4d0c5ca)
+- chore(basicly): install the released kit (term-p9q02t) (f09fac8)
+- chore(basicly): install the released kit (term-p9q02t) (95894f7)
+- chore(basicly): install the released kit (term-p9q02t) (1e9e15a)
+- chore(basicly): install the released kit (term-p9q02t) (5436609)
+- docs(release): link the consumer proof from the releases page (term-6jjaf3) (9eea182)
+- docs(release): add the consumer proof of basicly releases (term-6jjaf3) (9fe3c85)
+- chore(basicly): install the released kit (term-p9q02t) (ea2af4c)
+- chore(basicly): install the released kit (term-p9q02t) (1c00b44)
+- chore(basicly): install the released kit (term-p9q02t) (a186725)
+- chore(basicly): install the released kit (term-p9q02t) (949451b)
+- chore(basicly): install the released kit (term-p9q02t) (0161a79)
+- chore(basicly): install the released kit (term-p9q02t) (518580a)
+- fix(setup): install xz-utils in the wsl distro (term-aeouh) (8f43571)
+- ci(e2e): run the windows wsl install on debian too (term-aeouh) (d9e4951)
+- docs(releases): state the e2e and pull request time limits (term-0xf7uw) (9cc1ccc)
+- fix(setup): name windows in the present python line (term-1ongj6) (b52e631)
+- ci(e2e): check the wsl versions with the wsl-bash shell (term-p4b5z) (0e286c4)
+- ci(e2e): read the full setup log in the bare windows job (term-p4b5z) (2f07d2d)
+- ci(e2e): keep native stderr from stopping the bare windows job (term-p4b5z) (a75ade8)
+- ci(e2e): prove the unattended install on a bare windows host (term-p4b5z) (9dc2905)
+- chore(basicly): install the released kit (term-p9q02t) (99a414f)
+- chore(basicly): install the released kit (term-p9q02t) (15eb457)
+- chore(basicly): install the released kit (term-p9q02t) (f18d997)
+- test(setup): type the ctrl-c batch jobs as a list of objects (term-y6tvri) (f773636)
+- fix(setup): cancel queued windows downloads when setup stops (term-y6tvri) (007cf10)
+- chore(basicly): install the released kit (term-p9q02t) (ed6a295)
+- chore(basicly): install the released kit (term-p9q02t) (5de5c53)
+- docs(overlay): trim the quirks to keep agents md under its limit (term-t6wy7n) (3f117a9)
+- fix(overlay): drop the replace of the removed catalog-authoring id (term-34kr5f) (b4cad8f)
+
 ## v0.29.1 - 2026-12-10
 
 Delta: v0.29.0..v0.29.1
