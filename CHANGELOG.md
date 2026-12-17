@@ -2,6 +2,31 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.31.0 - 2026-12-17
+
+Delta: v0.30.1..v0.31.0
+
+### Highlights
+
+- **Old versions of the coding agents no longer stay on the disk (Linux and WSL).** After `agents update`, `agents install`, `terminal update` and setup, only the version in use of Claude Code, Codex and the Codex daemon stays. The command prints each path and its size before it deletes it. It keeps a version that a running process uses, and deletes nothing when it cannot read the version in use. `agents status` shows one line when old versions exist. Windows and macOS: not tested, so nothing is deleted there. A Codex daemon that runs during the cleanup was not tested (term-yh3pfx).
+- **Setup tries a slow github.com a second time.** One slow answer made setup skip its GitHub release tools, on Linux, in WSL and on Windows. Setup now tries the check and the release lookup once more after a timeout. When no host answers, each check ends after at most 15 s. Setup then names the host and goes on (term-lmwjgm).
+- **Setup does not overwrite a Claude Code settings file that changes during the run.** When another program changes `~/.claude/settings.json` while setup works on it, setup warns and leaves the file as it is. Run setup again to add the missing keys. In WSL, setup also leaves the settings alone when it cannot copy `statusline.sh`. A settings file that is nested too deep no longer stops setup (term-qeuu8k).
+- **This release was not tested on Windows or macOS.** The second try for a slow github.com and the safer Claude Code settings step also change the Windows installer (term-yh3pfx).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for v0-31-0 (term-yh3pfx) (d0e6a6d)
+- ci(e2e): choose the platforms of a start by hand (term-13k3ic) (5b0fab1)
+- feat(agents): name each old version before its delete (term-yh3pfx) (5ccf92f)
+- fix(agents): limit the cleanup to linux and stop when the selection changes (term-yh3pfx) (637f71c)
+- feat(agents): delete the old versions of the coding agents (term-yh3pfx) (e625a65)
+- chore(settings): use the default cache time of the client (term-kw10sa) (dd90a8e)
+- test(setup): cover both windows install paths of the second try (term-lmwjgm) (9b1b9d6)
+- fix(setup): let a slow github check go on to its limit (term-lmwjgm) (c9f9529)
+- docs(changelog): add the claude settings entry (term-qeuu8k) (3500799)
+- fix(setup): keep the claude settings when a status line step fails (term-qeuu8k) (1520159)
+- fix(setup): try a slow github once more before setup gives up (term-lmwjgm) (1e29e3f)
+
 ## v0.30.1 - 2026-12-16
 
 Delta: v0.30.0..v0.30.1
