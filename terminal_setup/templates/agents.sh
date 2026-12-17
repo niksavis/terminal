@@ -294,12 +294,13 @@ answers() {
 }
 
 old_versions() {
-  local agent="$1" root="$2" keep="$3" path name
+  local agent="$1" root="$2" keep="$3" path name target
+  target="${keep#"$(semver <<<"$keep")"}"
   for path in "$root"/*; do
     name="${path##*/}"
     [[ "$name" =~ $VERSION_NAME && ! -L "$path" && "$name" != "$keep" ]] || continue
     if [[ "$agent" != claude ]]; then
-      [[ -d "$path" ]] || continue
+      [[ -d "$path" && "$name" == *"$target" ]] || continue
     elif [[ ! -f "$path" || "${keep%%-*}" == "$name" ]] || { [[ -n "$keep" ]] && ! at_least "$keep" "$name"; }; then
       continue
     fi
@@ -417,6 +418,7 @@ delete_old() (
       continue
     fi
     kb="$(size_kb "$root/$name")"
+    echo "$title: deleting $root/$name ($(human "${kb:-0}"))"
     if find "$root/$name" -xdev -depth -delete; then
       deleted="$deleted${deleted:+, }$name"
       total=$((total + ${kb:-0}))

@@ -86,7 +86,10 @@ def test_the_old_versions_go_when_every_agent_is_up_to_date(tmp_path: Path, comm
     assert _releases(home, "codex") == ["0.171.0"]
     assert _releases(home, "daemon") == ["0.171.0"]
     assert settings.exists()
-    assert "deleted the old versions 2.0.8, 2.0.9" in result.stdout
+    named = result.stdout.index(f"deleting {versions / '2.0.8'} (")
+    assert named < result.stdout.index("deleted the old versions 2.0.8, 2.0.9")
+    release = _package(home, "daemon") / "releases" / f"0.168.0-{_TARGET}"
+    assert f"deleting {release} (" in result.stdout
 
 
 @needs_linux
@@ -270,6 +273,20 @@ def test_no_link_leads_the_delete_out_of_the_install_folder(tmp_path: Path, link
     assert result.returncode == 0
     assert "deleted" not in result.stdout
     assert len(list(outside.rglob("data"))) == (1 if linked == "release" else 2)
+
+
+@needs_linux
+def test_a_release_for_another_platform_stays(tmp_path: Path) -> None:
+    home = _agents_home(tmp_path, {})
+    (old,) = _codex(home, "codex", "0.170.0")
+    foreign = old.with_name("0.170.0-x86_64-pc-windows-msvc")
+    foreign.mkdir()
+
+    result = _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
+
+    assert foreign.exists()
+    assert not old.exists()
+    assert "windows" not in result.stdout
 
 
 @needs_linux
