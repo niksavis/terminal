@@ -357,16 +357,20 @@ def test_ps1_keeps_a_version_that_a_process_uses(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="an open file blocks a delete only on Windows")
 @needs_pwsh
-def test_ps1_skips_a_locked_version(tmp_path: Path) -> None:
+def test_ps1_keeps_every_file_of_a_version_with_one_locked_file(tmp_path: Path) -> None:
     profile = _ps_home(tmp_path)
     (old,) = _codex(profile, "codex", "0.170.0")
 
-    with (old / "codex-resources" / "data").open("rb"):
+    files = sorted(path for path in old.rglob("*") if path.is_file())
+    last = old / "zz-last"
+    last.write_text("", encoding="utf-8")
+
+    with last.open("rb"):
         result = _run_ps(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
 
     assert result.returncode == 0, _text(result)
     assert "because a file in it is locked" in result.stdout
-    assert (old / "codex-resources" / "data").exists()
+    assert all(path.exists() for path in (*files, last))
 
 
 @needs_pwsh

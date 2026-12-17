@@ -246,6 +246,13 @@ function Open-InstallLock($base) {
   }
   return $null
 }
+function Test-Locked($path) {
+  foreach ($file in @(Get-ChildItem -LiteralPath $path -Recurse -Force -File)) {
+    try { [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None).Dispose() }
+    catch { return $true }
+  }
+  return $false
+}
 function Remove-Version($title, $root, $name) {
   $path = Join-Path $root $name
   $isFolder = [IO.Directory]::Exists($path)
@@ -253,11 +260,15 @@ function Remove-Version($title, $root, $name) {
     Write-Host "!! $($title): kept $name, because it holds a link" -ForegroundColor Yellow
     return $false
   }
+  if (Test-Locked $path) {
+    Write-Host "$($title): kept $name, because a file in it is locked"
+    return $false
+  }
   try {
     if ($isFolder) { [IO.Directory]::Delete($path, $true) } else { [IO.File]::Delete($path) }
     return $true
   } catch {
-    Write-Host "$($title): skipped $name, because a file in it is locked. The next agents update tries again."
+    Write-Host "!! $($title): $name could not be deleted completely. The next agents update tries again." -ForegroundColor Yellow
     return $false
   }
 }
