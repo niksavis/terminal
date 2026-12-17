@@ -1032,6 +1032,11 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
                 "install the agents command",
                 partial(agents.deploy_agents_command, runner, platform_info),
             )
+            prerequisites.attempt(
+                runner,
+                "delete old agent versions",
+                partial(agents.clean_old_agent_versions, runner, platform_info),
+            )
         prerequisites.attempt(
             runner,
             "install the terminal command",

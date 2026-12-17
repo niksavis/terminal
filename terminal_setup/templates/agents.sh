@@ -238,6 +238,253 @@ print_table() {
   done
 }
 
+VERSION_NAME='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z._-]+)?$'
+physical() { (CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P); }
+
+install_base() {
+  case "$1" in
+    claude) echo "$HOME/.local/share/claude" ;;
+    codex) echo "$CODEX_DIR/packages/standalone" ;;
+    daemon) echo "$CODEX_DIR/packages/app-server-daemon" ;;
+  esac
+}
+versions_dir() {
+  local base
+  base="$(install_base "$1")"
+  if [[ "$1" == claude ]]; then
+    echo "$base/versions"
+  else
+    echo "$base/releases"
+  fi
+}
+owned_dir() {
+  local base
+  base="$(install_base "$1")"
+  [[ ! -L "$base" && ! -L "$(versions_dir "$1")" ]] || return 1
+  [[ "$1" == claude || ! -L "$CODEX_DIR/packages" ]] || return 1
+  physical "$(versions_dir "$1")"
+}
+
+selected_version() {
+  local agent="$1" root="$2" link target
+  link="$(install_base "$agent")/current"
+  if [[ "$agent" == claude ]]; then
+    link="$HOME/.local/bin/claude"
+  fi
+  target="$(readlink "$link" 2>/dev/null)" || return 1
+  case "$target" in
+    /*) ;;
+    *) target="$(dirname "$link")/$target" ;;
+  esac
+  target="${target%/}"
+  [[ "$(physical "${target%/*}")" == "$root" && "${target##*/}" =~ $VERSION_NAME ]] || return 1
+  [[ -e "$root/${target##*/}" && ! -L "$root/${target##*/}" ]] || return 1
+  printf '%s\n' "${target##*/}"
+}
+
+answers() {
+  local path="$1" bin
+  for bin in "$path/bin/codex" "$path/codex" "$path"; do
+    if [[ -f "$bin" && -x "$bin" ]]; then
+      [[ "$("$bin" --version 2>/dev/null </dev/null 9>&- | semver)" == "$(semver <<<"${path##*/}")" ]]
+      return
+    fi
+  done
+  return 1
+}
+
+old_versions() {
+  local agent="$1" root="$2" keep="$3" path name target
+  target="${keep#"$(semver <<<"$keep")"}"
+  for path in "$root"/*; do
+    name="${path##*/}"
+    [[ "$name" =~ $VERSION_NAME && ! -L "$path" && "$name" != "$keep" ]] || continue
+    if [[ "$agent" != claude ]]; then
+      [[ -d "$path" && "$name" == *"$target" ]] || continue
+    elif [[ ! -f "$path" || "${keep%%-*}" == "$name" ]] || { [[ -n "$keep" ]] && ! at_least "$keep" "$name"; }; then
+      continue
+    fi
+    printf '%s\n' "$name"
+  done
+}
+
+size_kb() { du -sk -- "$1" 2>/dev/null | awk '{ print $1 + 0 }'; }
+human() {
+  LC_ALL=C awk -v kb="$1" 'BEGIN {
+    if (kb >= 1048576) printf "%.1f GB\n", kb / 1048576
+    else if (kb >= 1024) printf "%.0f MB\n", kb / 1024
+    else printf "%d KB\n", kb
+  }'
+}
+
+mounted_paths() {
+  awk '{
+    path = $5
+    gsub(/\\040/, " ", path)
+    gsub(/\\011/, "\t", path)
+    gsub(/\\012/, "\n", path)
+    gsub(/\\134/, "\\", path)
+    print path
+  }' "$1"
+}
+
+paths_in_use() {
+  local process name
+  [[ -L /proc/self/exe ]] || return 1
+  if grep -Eq '(^|[ ,])hidepid=[^0, ]' /proc/self/mountinfo; then
+    return 1
+  fi
+  mounted_paths /proc/self/mountinfo || return 1
+  for process in /proc/[0-9]*; do
+    readlink "$process/exe" 2>/dev/null && continue
+    name="$(cat "$process/comm" 2>/dev/null)" || continue
+    case "$name" in
+      claude* | codex* | rg | bwrap | [0-9]*.[0-9]*.[0-9]*) ;;
+      *) continue ;;
+    esac
+    if [[ -d "$process" ]] && ! grep -Eq '^State:[[:space:]]*Z' "$process/status" 2>/dev/null; then
+      return 1
+    fi
+  done
+}
+
+version_in_use() {
+  local agent="$1" root="$2" name="$3" used="$4" line lock pid
+  while IFS= read -r line; do
+    case "$line" in "$root/$name" | "$root/$name/"* | "$root/$name "*) return 0 ;; esac
+  done <<<"$used"
+  [[ "$agent" == claude ]] || return 1
+  for lock in "$HOME/.local/state/claude/locks/$name.lock" "$HOME/.local/state/claude/locks/$name#"*.lock; do
+    pid="$(sed -n 's/.*"pid" *: *\([0-9][0-9]*\).*/\1/p' "$lock" 2>/dev/null | head -1)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+lock_install() {
+  local lock="$1/install.lock"
+  [[ ! -L "$lock" ]] || return 1
+  if command -v flock >/dev/null 2>&1; then
+    { exec 9>>"$lock"; } 2>/dev/null && flock -w 5 9
+  else
+    mkdir "$lock.d" 2>/dev/null || return 1
+    LOCK_DIR="$lock.d"
+    trap 'rm -f "$LOCK_DIR/pid" "$LOCK_DIR/started_at"; rmdir "$LOCK_DIR"' EXIT
+    sh -c 'echo "$PPID"' >"$LOCK_DIR/pid"
+    date +%s >"$LOCK_DIR/started_at"
+  fi
+}
+
+delete_old() (
+  agent="$1"
+  title="$(label "$agent") ($SIDE)"
+  root="$(owned_dir "$agent")" || {
+    if [[ -e "$(versions_dir "$agent")" ]]; then
+      echo "!! $title: the install folder is a link, so agents deletes no old version"
+    fi
+    exit 0
+  }
+  keep="$(selected_version "$agent" "$root")" || keep=""
+  old="$(old_versions "$agent" "$root" "$keep")"
+  [[ -n "$old" ]] || exit 0
+  if [[ "$agent" != claude ]] && ! lock_install "$(install_base "$agent")"; then
+    echo "$title: an installer holds the lock, so agents keeps the old versions: $(join_lines "$old")"
+    exit 0
+  fi
+  if [[ -z "$keep" || "$(selected_version "$agent" "$root")" != "$keep" || -e "$(install_base "$agent")/.migration-current" ]]; then
+    echo "!! $title: the version in use cannot be read, so agents deletes no old version in $root"
+    exit 0
+  fi
+  if ! answers "$root/$keep"; then
+    echo "!! $title: $keep does not answer --version, so agents deletes no old version"
+    exit 0
+  fi
+  if ! used="$(paths_in_use)"; then
+    echo "!! $title: the running processes cannot be read, so agents deletes no old version"
+    exit 0
+  fi
+  deleted=""
+  total=0
+  code=0
+  while IFS= read -r name; do
+    if [[ "$(selected_version "$agent" "$root")" != "$keep" ]]; then
+      echo "!! $title: the version in use changed, so agents stops the cleanup"
+      break
+    fi
+    if version_in_use "$agent" "$root" "$name" "$used"; then
+      echo "$title: kept $name, because a running process uses it"
+      continue
+    fi
+    kb="$(size_kb "$root/$name")"
+    echo "$title: deleting $root/$name ($(human "${kb:-0}"))"
+    if find "$root/$name" -xdev -depth -delete; then
+      deleted="$deleted${deleted:+, }$name"
+      total=$((total + ${kb:-0}))
+    else
+      echo "!! $title: $name could not be deleted"
+      code=1
+    fi
+  done <<<"$old"
+  if [[ -n "$deleted" ]]; then
+    echo "$title: deleted the old versions $deleted ($(human "$total"))"
+  fi
+  exit "$code"
+)
+join_lines() { printf '%s' "$1" | tr '\n' ' '; }
+
+report_second_copy() {
+  local agent="$1" found real manager=""
+  [[ "$(origin "$agent")" == native ]] || return 0
+  while IFS= read -r found; do
+    case "$found" in /mnt/*) continue ;; esac
+    real="$(readlink -f "$found" 2>/dev/null)" || continue
+    case "$real" in
+      */node_modules/*) manager="npm uninstall -g $(npm_package "$agent")" ;;
+      */Cellar/* | */Caskroom/*)
+        real="${real#*/Cellar/}"
+        real="${real#*/Caskroom/}"
+        manager="brew uninstall ${real%%/*}"
+        ;;
+      *) continue ;;
+    esac
+    echo "$(label "$agent") ($SIDE): a second copy is at $found. To remove it, run: $manager"
+  done < <(type -aP "$agent")
+}
+
+clean_all() {
+  local agent title
+  [[ "$SIDE" != macOS ]] || return 0
+  for agent in claude codex daemon; do
+    title="$(label "$agent") ($SIDE)"
+    case "|$(printf '%s|' "${FAILED[@]:-}")" in *"|$title|"*) continue ;; esac
+    delete_old "$agent" || FAILED+=("$title cleanup")
+  done
+  for agent in claude codex copilot; do
+    report_second_copy "$agent"
+  done
+}
+
+print_leftovers() {
+  local agent root keep name names="" count=0 total=0 kb
+  [[ "$SIDE" != macOS ]] || return 0
+  for agent in claude codex daemon; do
+    root="$(owned_dir "$agent")" || continue
+    keep="$(selected_version "$agent" "$root")" || continue
+    while IFS= read -r name; do
+      [[ -n "$name" ]] || continue
+      kb="$(size_kb "$root/$name")"
+      count=$((count + 1))
+      total=$((total + ${kb:-0}))
+      names="$names${names:+, }$agent $name"
+    done <<<"$(old_versions "$agent" "$root" "$keep")"
+  done
+  if ((count)); then
+    echo "leftovers: $count, $(human "$total") ($names). To delete them, run: agents update"
+  fi
+}
+
 needs() { ((FORCE)) || [[ "$(get ST "$1")" != ok ]]; }
 
 install_claude() { __CLAUDE_INSTALL__; }
@@ -303,8 +550,13 @@ run_local() {
         say "$SIDE"
       fi
       print_table
+      print_leftovers
       ;;
     update)
+      if [[ -n "${AGENTS_CLEAN_ONLY:-}" ]]; then
+        clean_all
+        return
+      fi
       check_all
       if [[ -z "${AGENTS_NO_HEADING:-}" ]]; then
         say "$SIDE"
@@ -314,6 +566,7 @@ run_local() {
       maybe codex update_agent
       maybe daemon update_daemon
       maybe copilot update_agent
+      clean_all
       ;;
     install)
       for name in claude codex copilot; do
@@ -327,6 +580,7 @@ run_local() {
           echo "already installed"
         fi
       done
+      clean_all
       ;;
     uninstall)
       for name in claude codex copilot; do
