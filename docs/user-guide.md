@@ -227,7 +227,7 @@ agents uninstall
 | `agents install` | installs each missing agent. With `--force`, it installs all of them again |
 | `agents uninstall` | asks you to type `yes`, then removes the agent programs. It keeps `~/.claude`, `~/.codex` and `~/.copilot` |
 
-After `agents update` and `agents install`, only the version in use of Claude Code, Codex and the Codex daemon stays on the disk. Setup and `terminal update` do the same. The cleanup deletes only version folders and files of the vendor, after the version in use has answered `--version`. It keeps and names a version that a running process uses, and every version while a Codex installer runs. `agents status` deletes nothing. When old versions exist, it prints one line with their number, size and names.
+On Linux and WSL, after `agents update` and `agents install`, only the version in use of Claude Code, Codex and the Codex daemon stays on the disk. Setup and `terminal update` do the same. The cleanup deletes only version folders and files of the vendor, after the version in use has answered `--version`. It keeps and names a version that a running process uses, and every version while a Codex installer runs. `agents status` deletes nothing. When old versions exist, it prints one line with their number, size and names. On Windows and macOS, the command does not delete old versions yet.
 
 In WSL, the command also runs the Windows side, and on Windows it also runs the WSL side. Add `--wsl` or `--win` to run only one side.
 

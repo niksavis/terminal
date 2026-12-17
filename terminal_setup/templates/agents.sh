@@ -300,7 +300,7 @@ old_versions() {
     [[ "$name" =~ $VERSION_NAME && ! -L "$path" && "$name" != "$keep" ]] || continue
     if [[ "$agent" != claude ]]; then
       [[ -d "$path" ]] || continue
-    elif [[ ! -f "$path" ]] || { [[ -n "$keep" ]] && ! at_least "$keep" "$name"; }; then
+    elif [[ ! -f "$path" || "${keep%%-*}" == "$name" ]] || { [[ -n "$keep" ]] && ! at_least "$keep" "$name"; }; then
       continue
     fi
     printf '%s\n' "$name"
@@ -316,40 +316,35 @@ human() {
   }'
 }
 
+mounted_paths() {
+  awk '{
+    path = $5
+    gsub(/\\040/, " ", path)
+    gsub(/\\011/, "\t", path)
+    gsub(/\\012/, "\n", path)
+    gsub(/\\134/, "\\", path)
+    print path
+  }' "$1"
+}
+
 paths_in_use() {
-  local process name other
-  if [[ -L /proc/self/exe ]]; then
-    if grep -Eq '(^|[ ,])hidepid=[^0, ]' /proc/self/mountinfo; then
+  local process name
+  [[ -L /proc/self/exe ]] || return 1
+  if grep -Eq '(^|[ ,])hidepid=[^0, ]' /proc/self/mountinfo; then
+    return 1
+  fi
+  mounted_paths /proc/self/mountinfo || return 1
+  for process in /proc/[0-9]*; do
+    readlink "$process/exe" 2>/dev/null && continue
+    name="$(cat "$process/comm" 2>/dev/null)" || continue
+    case "$name" in
+      claude* | codex* | rg | bwrap | [0-9]*.[0-9]*.[0-9]*) ;;
+      *) continue ;;
+    esac
+    if [[ -d "$process" ]] && ! grep -Eq '^State:[[:space:]]*Z' "$process/status" 2>/dev/null; then
       return 1
     fi
-    awk '{ print $5 }' /proc/self/mountinfo || return 1
-    for process in /proc/[0-9]*; do
-      readlink "$process/exe" 2>/dev/null && continue
-      name="$(cat "$process/comm" 2>/dev/null)" || continue
-      case "$name" in
-        claude* | codex* | rg | bwrap | [0-9]*.[0-9]*.[0-9]*) ;;
-        *) continue ;;
-      esac
-      if [[ -d "$process" ]] && ! grep -Eq '^State:[[:space:]]*Z' "$process/status" 2>/dev/null; then
-        return 1
-      fi
-    done
-    return 0
-  fi
-  [[ -x /usr/sbin/lsof ]] || return 1
-  other="$(ps -axo uid=,comm=)" || return 1
-  awk -v me="$(id -u)" '$1 != me { sub(/.*\//, ""); if (/^(claude|codex)/) found = 1 } END { exit found }' <<<"$other" || return 1
-  { /usr/sbin/lsof -nP -F n +D "$1" 2>&1 || [[ "$?" == 1 ]]; } | LC_ALL=C ROOT="$1" awk '
-    /^n/ { print substr($0, 2); next }
-    /^[pf]/ { next }
-    /^lsof: WARNING: can.t stat\(\) [^ ]+ file system / {
-      sub(/^.* file system /, "")
-      if ($0 == "/" || index(ENVIRON["ROOT"] "/", $0 "/") == 1) bad = 1
-      next
-    }
-    /^      (Output information may be incomplete|assuming "dev=)/ { next }
-    { bad = 1 }
-    END { exit bad }'
+  done
 }
 
 version_in_use() {
@@ -370,9 +365,7 @@ version_in_use() {
 lock_install() {
   local lock="$1/install.lock"
   [[ ! -L "$lock" ]] || return 1
-  if [[ "$SIDE" == macOS ]] && command -v lockf >/dev/null 2>&1; then
-    { exec 9<>"$lock"; } 2>/dev/null && lockf -s -t 5 9
-  elif command -v flock >/dev/null 2>&1; then
+  if command -v flock >/dev/null 2>&1; then
     { exec 9>>"$lock"; } 2>/dev/null && flock -w 5 9
   else
     mkdir "$lock.d" 2>/dev/null || return 1
@@ -407,7 +400,7 @@ delete_old() (
     echo "!! $title: $keep does not answer --version, so agents deletes no old version"
     exit 0
   fi
-  if ! used="$(paths_in_use "$root")"; then
+  if ! used="$(paths_in_use)"; then
     echo "!! $title: the running processes cannot be read, so agents deletes no old version"
     exit 0
   fi
@@ -415,6 +408,10 @@ delete_old() (
   total=0
   code=0
   while IFS= read -r name; do
+    if [[ "$(selected_version "$agent" "$root")" != "$keep" ]]; then
+      echo "!! $title: the version in use changed, so agents stops the cleanup"
+      break
+    fi
     if version_in_use "$agent" "$root" "$name" "$used"; then
       echo "$title: kept $name, because a running process uses it"
       continue
@@ -456,6 +453,7 @@ report_second_copy() {
 
 clean_all() {
   local agent title
+  [[ "$SIDE" != macOS ]] || return 0
   for agent in claude codex daemon; do
     title="$(label "$agent") ($SIDE)"
     case "|$(printf '%s|' "${FAILED[@]:-}")" in *"|$title|"*) continue ;; esac
@@ -468,6 +466,7 @@ clean_all() {
 
 print_leftovers() {
   local agent root keep name names="" count=0 total=0 kb
+  [[ "$SIDE" != macOS ]] || return 0
   for agent in claude codex daemon; do
     root="$(owned_dir "$agent")" || continue
     keep="$(selected_version "$agent" "$root")" || continue
