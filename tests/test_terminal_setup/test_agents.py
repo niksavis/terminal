@@ -712,9 +712,13 @@ def _ps_home(tmp_path: Path) -> Path:
 
 
 def _run_ps(
-    tmp_path: Path, *arguments: str, extra_path: Path | None = None, **extra: str
+    tmp_path: Path,
+    *arguments: str,
+    extra_path: Path | None = None,
+    shell: str = "pwsh",
+    **extra: str,
 ) -> subprocess.CompletedProcess[str]:
-    pwsh = str(shutil.which("pwsh"))
+    pwsh = str(shutil.which(shell))
     profile = tmp_path / "profile"
     parts = [
         str(tmp_path / "stubs"),
@@ -740,6 +744,7 @@ def _run_ps(
             pwsh,
             "-NoProfile",
             "-NonInteractive",
+            *(["-ExecutionPolicy", "RemoteSigned"] if sys.platform == "win32" else []),
             "-File",
             str(tmp_path / "wrapper.ps1"),
             str(tmp_path / "agents.ps1"),

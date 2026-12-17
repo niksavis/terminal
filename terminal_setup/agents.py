@@ -419,6 +419,41 @@ def deploy_agents_command(runner: Runner, platform: PlatformInfo) -> None:
     install_wsl_command(runner, platform, "agents", render_agents_command("agents"))
 
 
+_CLEAN_SHELL = (
+    'test -x "$HOME/.local/bin/agents" || exit 0; '
+    'AGENTS_CLEAN_ONLY=1 AGENTS_NESTED=1 exec "$HOME/.local/bin/agents" update --wsl'
+)
+_CLEAN_PS1 = (
+    "$env:AGENTS_CLEAN_ONLY = '1'; $env:AGENTS_NESTED = '1'; "
+    "& (Join-Path $env:USERPROFILE '.local\\bin\\agents.ps1') update --win; exit $LASTEXITCODE"
+)
+
+
+def clean_old_agent_versions(runner: Runner, platform: PlatformInfo) -> None:
+    windows_host = platform.os == OperatingSystem.WINDOWS and not is_running_in_wsl()
+    wsl_distro = _wsl_distro(platform) if windows_host else None
+    where = "in WSL" if windows_host else "on this host"
+    _run_shell_command(
+        runner,
+        _CLEAN_SHELL,
+        label=f"delete old agent versions {where}",
+        wsl_distro=wsl_distro,
+    )
+    if windows_host:
+        runner.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "RemoteSigned",
+                "-Command",
+                _CLEAN_PS1,
+            ],
+            interactive=True,
+            label="delete old agent versions on Windows",
+        )
+
+
 def _herdr_command(platform: PlatformInfo, *arguments: str, script: str = _HERDR_RUN) -> list[str]:
     command = ["sh", "-c", script, "herdr", *arguments]
     if platform.os == OperatingSystem.WINDOWS and not is_running_in_wsl():

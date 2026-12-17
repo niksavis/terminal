@@ -52,8 +52,8 @@ function NpmRoots {
   }
   return $script:NpmRoots
 }
-function Origin($c) {
-  $p = Locate $c
+function Origin($c) { Origin-Of (Locate $c) }
+function Origin-Of($p) {
   if (-not $p) { return "missing" }
   $full = [IO.Path]::GetFullPath($p)
   if ($full -match '[\\/]node_modules[\\/]') { return "npm" }
@@ -148,6 +148,189 @@ function Print-Table {
     Write-Host $script:St[$n] -ForegroundColor $color
   }
 }
+$VersionName = '^\d+\.\d+\.\d+(-[0-9A-Za-z._-]+)?$'
+function Is-Link($path) {
+  $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+  return [bool]($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+function Install-Base($n) {
+  switch ($n) {
+    "claude" { Join-Path $H ".local\share\claude" }
+    "codex" { Join-Path $CodexDir "packages\standalone" }
+    "daemon" { Join-Path $CodexDir "packages\app-server-daemon" }
+  }
+}
+function Versions-Dir($n) { Join-Path (Install-Base $n) $(if ($n -eq "claude") { "versions" } else { "releases" }) }
+function Test-Owned($n) {
+  $parts = @((Install-Base $n), (Versions-Dir $n))
+  if ($n -ne "claude") { $parts += Join-Path $CodexDir "packages" }
+  foreach ($part in $parts) { if (Is-Link $part) { return $false } }
+  return $true
+}
+function Same-Path($a, $b) {
+  $ends = [char[]]'\/'
+  $left = [IO.Path]::GetFullPath($a).TrimEnd($ends)
+  $right = [IO.Path]::GetFullPath($b).TrimEnd($ends)
+  return [string]::Equals($left, $right, [StringComparison]::OrdinalIgnoreCase)
+}
+function Selected-Version($n) {
+  $root = Versions-Dir $n
+  if ($n -eq "claude") {
+    $found = Locate claude
+    if (-not $found -or -not (Same-Path (Split-Path -Parent $found) (Join-Path $H ".local\bin"))) { return "" }
+    $name = Cur claude
+  } else {
+    $link = Get-Item -LiteralPath (Join-Path (Install-Base $n) "current") -Force -ErrorAction SilentlyContinue
+    $target = if ($link) { "$($link.Target)" } else { "" }
+    if (-not $target -or -not (Same-Path (Split-Path -Parent $target) $root)) { return "" }
+    $name = Split-Path -Leaf $target
+  }
+  if ("$name" -notmatch $VersionName) { return "" }
+  $path = Join-Path $root $name
+  if (-not (Test-Path -LiteralPath $path) -or (Is-Link $path)) { return "" }
+  return $name
+}
+function Test-Answers($n, $name) {
+  if ($n -eq "claude") { return $true }
+  $path = Join-Path (Versions-Dir $n) $name
+  foreach ($bin in (Join-Path $path "bin"), $path) {
+    $program = Get-Command (Join-Path $bin "codex") -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($program) { return (SemVer ((& $program.Source --version 2>$null) | Select-Object -First 1)) -eq (SemVer $name) }
+  }
+  return $false
+}
+function Old-Versions($n, $keep) {
+  $root = Versions-Dir $n
+  if (-not (Test-Path -LiteralPath $root)) { return }
+  foreach ($item in (Get-ChildItem -LiteralPath $root -Force)) {
+    if ($item.Name -notmatch $VersionName -or $item.Name -eq $keep) { continue }
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+    if ([bool]$item.PSIsContainer -eq ($n -eq "claude")) { continue }
+    if ($n -eq "claude" -and $keep -and (ToVer (SemVer $item.Name)) -gt (ToVer (SemVer $keep))) { continue }
+    $item.Name
+  }
+}
+function Size-Of($path) {
+  [long](Get-ChildItem -LiteralPath $path -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+}
+function Human($bytes) {
+  $culture = [Globalization.CultureInfo]::InvariantCulture
+  if ($bytes -ge 1GB) { return [string]::Format($culture, "{0:0.0} GB", $bytes / 1GB) }
+  if ($bytes -ge 1MB) { return [string]::Format($culture, "{0:0} MB", $bytes / 1MB) }
+  return "$([math]::Ceiling($bytes / 1KB)) KB"
+}
+function Test-InUse($n, $name) {
+  $path = Join-Path (Versions-Dir $n) $name
+  $below = $path + [IO.Path]::DirectorySeparatorChar
+  foreach ($process in Get-Process) {
+    $program = try { $process.Path } catch { $null }
+    if (-not $program) { continue }
+    if ($program -eq $path -or $program.StartsWith($below, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+  }
+  if ($n -ne "claude") { return $false }
+  $locks = Join-Path $H ".local\state\claude\locks"
+  foreach ($lock in (Get-ChildItem -LiteralPath $locks -Force -File -ErrorAction SilentlyContinue)) {
+    if ($lock.Name -ne "$name.lock" -and -not $lock.Name.StartsWith("$name#")) { continue }
+    if ((Get-Content -LiteralPath $lock.FullName -Raw -ErrorAction SilentlyContinue) -match '"pid"\s*:\s*(\d+)') {
+      if (Get-Process -Id $Matches[1] -ErrorAction SilentlyContinue) { return $true }
+    }
+  }
+  return $false
+}
+function Open-InstallLock($base) {
+  $path = Join-Path $base "install.lock"
+  if (Is-Link $path) { return $null }
+  for ($try = 0; $try -lt 20; $try++) {
+    try { return [IO.File]::Open($path, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+    catch { Start-Sleep -Milliseconds 250 }
+  }
+  return $null
+}
+function Remove-Version($title, $root, $name) {
+  $path = Join-Path $root $name
+  $isFolder = [IO.Directory]::Exists($path)
+  if ($isFolder -and @(Get-ChildItem -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) {
+    Write-Host "!! $($title): kept $name, because it holds a link" -ForegroundColor Yellow
+    return $false
+  }
+  try {
+    if ($isFolder) { [IO.Directory]::Delete($path, $true) } else { [IO.File]::Delete($path) }
+    return $true
+  } catch {
+    Write-Host "$($title): skipped $name, because a file in it is locked. The next agents update tries again."
+    return $false
+  }
+}
+function Clean-Agent($n) {
+  $title = "$($Label[$n]) (Windows)"
+  $root = Versions-Dir $n
+  if (-not (Test-Path -LiteralPath $root)) { return }
+  if (-not (Test-Owned $n)) {
+    Write-Host "!! $($title): the install folder is a link, so agents deletes no old version" -ForegroundColor Yellow
+    return
+  }
+  $keep = Selected-Version $n
+  $old = @(Old-Versions $n $keep)
+  if (-not $old.Count) { return }
+  $lock = $null
+  if ($n -ne "claude") {
+    $lock = Open-InstallLock (Install-Base $n)
+    if (-not $lock) {
+      Write-Host "$($title): an installer holds the lock, so agents keeps the old versions: $($old -join ' ')"
+      return
+    }
+  }
+  try {
+    if (-not $keep -or (Selected-Version $n) -ne $keep -or (Test-Path -LiteralPath (Join-Path (Install-Base $n) ".migration-current"))) {
+      Write-Host "!! $($title): the version in use cannot be read, so agents deletes no old version in $root" -ForegroundColor Yellow
+      return
+    }
+    if (-not (Test-Answers $n $keep)) {
+      Write-Host "!! $($title): $keep does not answer --version, so agents deletes no old version" -ForegroundColor Yellow
+      return
+    }
+    $deleted = @()
+    $total = [long]0
+    foreach ($name in $old) {
+      if (Test-InUse $n $name) { Write-Host "$($title): kept $name, because a running process uses it"; continue }
+      $size = Size-Of (Join-Path $root $name)
+      if (Remove-Version $title $root $name) { $deleted += $name; $total += $size }
+    }
+    if ($deleted.Count) { Write-Host "$($title): deleted the old versions $($deleted -join ', ') ($(Human $total))" }
+  } finally { if ($lock) { $lock.Dispose() } }
+}
+function Report-SecondCopy($n) {
+  if ((Origin $n) -ne "native") { return }
+  foreach ($found in @(Get-Command $n -All -CommandType Application, ExternalScript -ErrorAction SilentlyContinue)) {
+    if ((Origin-Of $found.Source) -eq "npm") {
+      Write-Host "$($Label[$n]) (Windows): a second copy is at $($found.Source). To remove it, run: npm uninstall -g $($NpmPackage[$n])"
+      return
+    }
+  }
+}
+function Clean-All {
+  foreach ($n in "claude", "codex", "daemon") {
+    if ($script:Failed -contains "$($Label[$n]) (Windows)") { continue }
+    Clean-Agent $n
+  }
+  foreach ($n in "claude", "codex", "copilot") { Report-SecondCopy $n }
+  $global:LASTEXITCODE = 0
+}
+function Print-Leftovers {
+  $names = @()
+  $total = [long]0
+  foreach ($n in "claude", "codex", "daemon") {
+    if (-not (Test-Owned $n)) { continue }
+    $keep = Selected-Version $n
+    if (-not $keep) { continue }
+    foreach ($name in @(Old-Versions $n $keep)) {
+      $names += "$n $name"
+      $total += Size-Of (Join-Path (Versions-Dir $n) $name)
+    }
+  }
+  if ($names.Count) { Write-Host "leftovers: $($names.Count), $(Human $total) ($($names -join ', ')). To delete them, run: agents update" }
+}
+
 function Needs($n) { $Force -or $script:St[$n] -ne "ok" }
 
 function Install-Claude { __CLAUDE_INSTALL_PS1__ }
@@ -222,13 +405,15 @@ function Maybe($n, [scriptblock]$block) {
 
 function Run-Windows {
   switch ($Cmd) {
-    "status" { Check-All; if (-not $env:AGENTS_NO_HEADING) { Say "Windows" }; Print-Table }
+    "status" { Check-All; if (-not $env:AGENTS_NO_HEADING) { Say "Windows" }; Print-Table; Print-Leftovers }
     "update" {
+      if ($env:AGENTS_CLEAN_ONLY) { Clean-All; return }
       Check-All; if (-not $env:AGENTS_NO_HEADING) { Say "Windows" }; Print-Table
       Maybe claude { Update-Agent claude }
       Maybe codex { Update-Agent codex }
       Maybe daemon { Update-Daemon }
       Maybe copilot { Update-Agent copilot }
+      Clean-All
     }
     "install" {
       foreach ($n in "claude", "codex", "copilot") {
@@ -240,6 +425,7 @@ function Run-Windows {
         }
         else { Say $title; "already installed" }
       }
+      Clean-All
     }
     "uninstall" {
       foreach ($n in "claude", "codex", "copilot") { Step "$($Label[$n]) (Windows)" { Uninstall-Agent $n } }
