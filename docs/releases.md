@@ -41,12 +41,12 @@ No push, pull request, tag or schedule starts a macOS or Windows job. Start them
 
 - macOS tests: `gh workflow run quality-gates-macos.yml --ref BRANCH`
 - Windows tests: `gh workflow run quality-gates.yml --ref BRANCH`
-- Install on macOS and Windows: `gh workflow run e2e-install.yml --ref BRANCH`
+- Install on macOS and Windows: `gh workflow run e2e-install.yml --ref BRANCH -f platforms=all`. Use `macos` or `windows` for one system. Without `platforms`, only the Linux jobs run
 
 ## End-to-end install test
 
 - File: `.github/workflows/e2e-install.yml`
-- Runs the real install, as a user runs it, on GitHub-hosted runners. A tag and the weekly schedule run only `linux` and `linux-container`. The macOS and Windows jobs run only when you start the workflow by hand:
+- Runs the real install, as a user runs it, on GitHub-hosted runners. A tag and the weekly schedule run only `linux` and `linux-container`. The macOS and Windows jobs run only when you start the workflow by hand and choose them with `platforms`:
 
   | Job | Runner | What it checks |
   | --- | --- | --- |
@@ -59,7 +59,7 @@ No push, pull request, tag or schedule starts a macOS or Windows job. Start them
 
 - Time limit: `e2e-install` is a release check and must finish within 10 minutes of wall time. Every workflow that runs on pull requests must finish within 5 minutes (principal decision, 2026-12-11).
 
-- Triggers: `release.yml` runs it for each tag push (`v*`), next to `quality-gates`, and the weekly schedule and **Run workflow** on the Actions tab run it too. On demand, you can set the ref to install and the `--agents` value.
+- Triggers: `release.yml` runs it for each tag push (`v*`), next to `quality-gates`, and the weekly schedule and **Run workflow** on the Actions tab run it too. On demand, you can set the ref to install, the `--agents` value and the platforms.
 - Its Linux jobs block a release. The `release` job waits for `quality-gates` and for this test, and publishes only when both pass. So the test runs on the tagged tree, and no separate run on `main` is needed before the tag.
 - A failed test after a tag is fixed forward: fix the cause on `main` and cut the next patch tag. A pushed tag is never deleted or moved.
 - It installs the commit under test: the bootstrap scripts come from the checkout, and `TERMINAL_SETUP_REF` points the archive download at the same commit.

@@ -24,6 +24,11 @@ name: e2e-install
         description: Value for --agents, for example all or claude,codex.
         required: false
         default: all
+      platforms:
+        description: The Linux jobs always run. This adds the macOS jobs, the Windows jobs or both.
+        type: choice
+        options: [linux, macos, windows, all]
+        default: linux
 
 permissions:
   contents: read
@@ -120,7 +125,7 @@ jobs:
           if grep -Eq ": install (uv|Node\.js|Python 3\.14)$" "${log}"; then echo "The second run installed uv, Node.js or Python again"; exit 1; fi
 
   macos:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["macos", "all"]'), inputs.platforms)
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -136,7 +141,7 @@ jobs:
         run: sh ./install.sh --only report
 
   windows-wsl:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["windows", "all"]'), inputs.platforms)
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
@@ -239,7 +244,7 @@ jobs:
           $global:LASTEXITCODE = 0
 
   windows-bare:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["windows", "all"]'), inputs.platforms)
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -340,7 +345,7 @@ jobs:
           $global:LASTEXITCODE = 0
 
   windows-without-wsl:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["windows", "all"]'), inputs.platforms)
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
