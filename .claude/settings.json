@@ -192,9 +192,7 @@
       }
     ]
   },
-  "subagentPromptCacheTtl": "1h",
   "skillListingBudgetFraction": 0.02,
-  "promptCacheTtl": "1h",
   "attribution": {
     "commit": "",
     "pr": "",
