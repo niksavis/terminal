@@ -36,9 +36,12 @@ check_download() {
   fi
 }
 checked_release() {
-  tag=$(curl -fsSLo /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest") ||
-    return 1
-  tag=${tag##*/}
+  tag=${3:-}
+  if [ -z "$tag" ]; then
+    tag=$(curl -fsSLo /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest") ||
+      return 1
+    tag=${tag##*/}
+  fi
   page=$(curl -fsSL "https://api.github.com/repos/$1/releases/tags/$tag" 2>/dev/null) ||
     page=$(curl -fsSL "https://github.com/$1/releases/expanded_assets/$tag") || return 1
   digest=$(printf '%s\n' "$page" | awk -v file="$2" '

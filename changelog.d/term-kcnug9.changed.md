@@ -1,0 +1,1 @@
+- **`terminal update` checks `install.sh` before it runs it (WSL, Linux and macOS).** The command piped the `install.sh` of the release into a shell unread. It now compares the sha256 of the file with the one that GitHub publishes for the release. A missing or wrong checksum stops that step, and the summary names it as failed. macOS was not tested (term-kcnug9).

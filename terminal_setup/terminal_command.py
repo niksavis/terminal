@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from . import installers
 from .agents import (
     install_wsl_command,
     render_git_bash_shim,
@@ -41,7 +42,8 @@ def setup_source() -> str:
     return f"{SETUP_ARCHIVES}{setup_ref()}.zip"
 
 
-RELEASES = "https://github.com/niksavis/terminal/releases"
+REPO = "niksavis/terminal"
+RELEASES = f"https://github.com/{REPO}/releases"
 
 
 def render_terminal_command(name: str) -> str:
@@ -49,6 +51,8 @@ def render_terminal_command(name: str) -> str:
         "__SETUP_SOURCE__": setup_source(),
         "__SETUP_REF__": setup_ref(),
         "__RELEASES__": RELEASES,
+        "__CHECKED_DOWNLOAD__": installers.CHECKED_DOWNLOAD,
+        "__TERMINAL_INSTALL__": installers.terminal_install(REPO),
     }
     return render_template(TERMINAL_COMMAND_TEMPLATES[name], values)
 

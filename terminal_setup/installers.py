@@ -28,9 +28,12 @@ check_download() {
   fi
 }
 checked_release() {
-  tag=$(curl -fsSLo /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest") ||
-    return 1
-  tag=${tag##*/}
+  tag=${3:-}
+  if [ -z "$tag" ]; then
+    tag=$(curl -fsSLo /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest") ||
+      return 1
+    tag=${tag##*/}
+  fi
   page=$(curl -fsSL "https://api.github.com/repos/$1/releases/tags/$tag" 2>/dev/null) ||
     page=$(curl -fsSL "https://github.com/$1/releases/expanded_assets/$tag") || return 1
   digest=$(printf '%s\n' "$page" | awk -v file="$2" '
@@ -95,9 +98,9 @@ _COPILOT = r"""(
 )"""
 
 
-def _release_script(repo: str, file_name: str, environment: str) -> str:
+def _release_script(repo: str, file_name: str, environment: str, tag: str = "") -> str:
     return (
-        f"(\n  open_scratch && checked_release {repo} {file_name} &&\n"
+        f"(\n  open_scratch && checked_release {repo} {file_name}{tag} &&\n"
         f'    {environment}sh <"$scratch/{file_name}"\n)'
     )
 
@@ -108,6 +111,10 @@ def codex_install(environment: str = "") -> str:
 
 def uv_install(environment: str = "") -> str:
     return _release_script("astral-sh/uv", "uv-installer.sh", environment)
+
+
+def terminal_install(repo: str) -> str:
+    return _release_script(repo, "install.sh", 'TERMINAL_SETUP_REF="$1" ', ' "$1"')
 
 
 AGENT_INSTALLS = {"claude": _CLAUDE, "copilot": _COPILOT, "codex": codex_install()}
