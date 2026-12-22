@@ -2,6 +2,21 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.31.1 - 2026-12-22
+
+Delta: v0.31.0..v0.31.1
+
+### Highlights
+
+- **The Claude Code status line leaves no git lock behind.** The status line ran `git status` in a way that takes the git index lock. When git was killed at that moment, an empty `.git/index.lock` stayed, and `git pull` and `git commit` failed until you deleted it. The status line now reads without the lock. This needs git 2.15 or newer (term-rv9ucy.72811).
+- **This release was not tested on Windows or macOS.** The status line changes there too (term-rv9ucy.72811).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for v0-31-1 (term-rv9ucy.72811) (51d2f0c)
+- fix(statusline): read git status without the index lock (term-rv9ucy.72811) (0efeaf5)
+- chore(basicly): install the released kit v0-79-0 (term-ngoo3c) (7869b80)
+
 ## v0.31.0 - 2026-12-17
 
 Delta: v0.30.1..v0.31.0

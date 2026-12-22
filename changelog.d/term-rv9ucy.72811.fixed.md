@@ -1,1 +1,0 @@
-- **The Claude Code status line leaves no git lock behind.** The status line ran `git status` in a way that takes the git index lock. When git was killed at that moment, an empty `.git/index.lock` stayed, and `git pull` and `git commit` failed until you deleted it. The status line now reads without the lock (term-rv9ucy.72811).
