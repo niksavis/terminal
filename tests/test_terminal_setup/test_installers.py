@@ -36,7 +36,7 @@ case "$url" in
   */releases/latest) printf '%stag/v9.9.9' "${url%latest}"; exit 0 ;;
 esac
 case "$url" in
-  *"${INTERRUPT:-no-interrupt}") echo partial >"$out"; kill -TERM "$PPID"; sleep 1 ;;
+  *"${INTERRUPT:-no-interrupt}") echo partial >"$out"; kill -"$SIGNAL" 0; sleep 1 ;;
 esac
 file="$FAKE_WEB/$(printf '%s' "$url" | tr '/:' '__')"
 [ -f "$file" ] || exit 22
@@ -45,6 +45,7 @@ if [ -n "$out" ]; then cat "$file" >"$out"; else cat "$file"; fi
 _TOOLS = [
     "awk",
     "basename",
+    "bash",
     "cat",
     "chmod",
     "gzip",
@@ -153,7 +154,13 @@ def _pages(name: str, digest: str | None) -> dict[str, bytes]:
 
 
 def _run(
-    tmp_path: Path, name: str, pages: dict[str, bytes], *, without: str = "", **env: str
+    tmp_path: Path,
+    name: str,
+    pages: dict[str, bytes],
+    *,
+    without: str = "",
+    command: tuple[str, ...] = (),
+    **env: str,
 ) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
     web, stubs, home = tmp_path / "web", tmp_path / "stubs", tmp_path / "home"
     for folder in (web, stubs, home):
@@ -173,10 +180,11 @@ def _run(
             (stubs / tool).symlink_to(found)
     ran = tmp_path / "ran"
     result = subprocess.run(
-        ["sh", "-c", _script(name)],
+        command or ["sh", "-c", _script(name)],
         check=False,
         capture_output=True,
         text=True,
+        start_new_session=True,
         env={
             "HOME": str(home),
             "PATH": str(stubs),
@@ -274,12 +282,46 @@ def test_a_host_without_a_hash_tool_runs_no_installer(tmp_path: Path) -> None:
     assert calls == []
 
 
+@pytest.mark.parametrize("signal", ["INT", "TERM"])
 @pytest.mark.parametrize("name", ["claude", "codex"])
-def test_a_stopped_download_leaves_no_scratch_folder(tmp_path: Path, name: str) -> None:
+def test_a_stopped_download_leaves_no_scratch_folder(
+    tmp_path: Path, name: str, signal: str
+) -> None:
     pages = _pages(name, _digest(_payload(name)))
     file = "/install.sh" if name == "codex" else "/claude"
 
-    result, calls, _requests = _run(tmp_path, name, pages, INTERRUPT=file)
+    result, calls, _requests = _run(tmp_path, name, pages, INTERRUPT=file, SIGNAL=signal)
+
+    assert result.returncode != 0
+    assert calls == []
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="the agents command needs bash")
+@pytest.mark.parametrize("signal", ["INT", "TERM"])
+def test_ctrl_c_stops_the_agents_command_before_the_next_agent(tmp_path: Path, signal: str) -> None:
+    pages = _pages("codex", _digest(_INSTALLER))
+    template = (ROOT / "terminal_setup" / "templates" / "agents.sh").read_text(encoding="utf-8")
+    step = template[template.index("step() {") : template.index("semver() {")]
+    script = "\n".join([
+        "set -uo pipefail",
+        "FAILED=()",
+        'say() { echo "$1"; }',
+        step,
+        installers.CHECKED_DOWNLOAD,
+        f"install_codex() {{ {installers.AGENT_INSTALLS['codex']}; }}",
+        'next_agent() { echo "next agent" >>"$RAN"; }',
+        "step Codex install_codex",
+        "step Next next_agent",
+    ])
+
+    result, calls, _requests = _run(
+        tmp_path,
+        "codex",
+        pages,
+        command=("bash", "-c", script),
+        INTERRUPT="/install.sh",
+        SIGNAL=signal,
+    )
 
     assert result.returncode != 0
     assert calls == []

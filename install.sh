@@ -11,7 +11,11 @@ export PATH
 open_scratch() {
   mkdir -p "$HOME/.cache" &&
     scratch=$(mktemp -d "$HOME/.cache/terminal-setup.XXXXXX") &&
-    trap 'rm -rf "$scratch"' EXIT && trap 'exit 130' INT && trap 'exit 143' TERM
+    trap 'rm -rf "$scratch"' EXIT || return 1
+  if [ -z "${BASH_VERSION:-}" ]; then
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+  fi
 }
 check_download() {
   if [ -z "$2" ]; then
