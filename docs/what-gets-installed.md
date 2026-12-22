@@ -255,12 +255,13 @@ To see where each tool and agent is, run setup with `--only report`. It prints t
 
 ### Checked downloads
 
-In WSL, on Linux and on macOS, setup, `install.sh` and the `agents` command check the sha256 of these files before they run them:
+In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `terminal update` commands check the sha256 of these files before they run them:
 
 | Tool | Checked file | Published checksum |
 | --- | --- | --- |
 | uv | `uv-installer.sh` of the GitHub release | GitHub release digest |
 | Codex | `install.sh` of the GitHub release | GitHub release digest |
+| this setup, when `terminal update` installs a release | `install.sh` of that release | GitHub release digest |
 | Copilot CLI, starship | the release archive | GitHub release digest |
 | Claude Code | the program file | `manifest.json` of that version on `downloads.claude.ai` |
 

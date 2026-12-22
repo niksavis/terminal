@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from terminal_setup import agents, installers, release_install
+from terminal_setup import agents, installers, release_install, terminal_command
 from terminal_setup.prerequisites import STARSHIP_RELEASE, UV_INSTALL_SCRIPT
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -345,7 +345,9 @@ def test_the_bootstrap_carries_the_same_check_as_setup() -> None:
 
 
 def test_no_linux_installer_pipes_a_download_into_a_shell() -> None:
-    texts = [_script(name) for name in RUNS] + [agents.render_agents_command("agents")]
+    texts = [_script(name) for name in RUNS]
+    texts += [agents.render_agents_command("agents")]
+    texts += [terminal_command.render_terminal_command("terminal").replace('install.sh | sh"', "")]
 
     for text in texts:
         assert not re.search(r"curl[^\n]*\|\s*(?:\S+=\S+\s+)*(?:ba)?sh\b", text)

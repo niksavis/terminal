@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import itertools
 import os
 import shutil
@@ -246,15 +247,23 @@ needs_bash = pytest.mark.skipif(
 )
 
 
-_FAKE_CURL = r"""for arg in "$@"; do url="$arg"; done
+_BOOTSTRAP = (
+    'echo "bootstrap ref=$TERMINAL_SETUP_REF" >> "$TERMINAL_TEST_LOG"\nexit "$TERMINAL_TEST_BOOT"\n'
+)
+_BOOTSTRAP_DIGEST = "sha256:" + hashlib.sha256(_BOOTSTRAP.encode()).hexdigest()
+_FAKE_CURL = r"""out=/dev/stdout
+for arg in "$@"; do
+  case "$url" in -*o) out="$arg" ;; esac
+  url="$arg"
+done
 case "$url" in
   */releases/latest)
     [ -n "$TERMINAL_TEST_TAG" ] || exit 22
     base=https://github.com/niksavis/terminal/releases/tag
     printf 'HTTP/2 302\r\nlocation: %s/%s\r\n' "$base" "$TERMINAL_TEST_TAG" ;;
-  */install.sh)
-    printf '%s\n' 'echo "bootstrap ref=$TERMINAL_SETUP_REF" >> "$TERMINAL_TEST_LOG"' \
-      'exit "$TERMINAL_TEST_BOOT"' ;;
+  https://api.github.com/repos/niksavis/terminal/releases/tags/v*)
+    printf '"name": "install.sh",\n"digest": "%s"\n' "$TERMINAL_TEST_DIGEST" ;;
+  */install.sh) printf '%s' "$TERMINAL_TEST_PAYLOAD" >"$out" ;;
   *) exit 22 ;;
 esac"""
 
@@ -274,6 +283,8 @@ def _run_terminal(
         "TERMINAL_TEST_LOG": str(tmp_path / "calls.log"),
         "TERMINAL_TEST_TAG": "",
         "TERMINAL_TEST_BOOT": "0",
+        "TERMINAL_TEST_PAYLOAD": _BOOTSTRAP,
+        "TERMINAL_TEST_DIGEST": _BOOTSTRAP_DIGEST,
         **extra,
     }
     return subprocess.run(
@@ -627,6 +638,26 @@ def test_terminal_update_runs_the_bootstrap_for_a_new_setup_release(tmp_path: Pa
     assert _bootstrap_calls(tmp_path) == ["bootstrap ref=v9.9.9"]
     log = (tmp_path / "calls.log").read_text(encoding="utf-8")
     assert f"{terminal_command.RELEASES}/download/v9.9.9/install.sh" in log
+
+
+@needs_bash
+@pytest.mark.parametrize(
+    ("digest", "reason"),
+    [
+        ("sha256:" + "a" * 64, "the sha256 does not match the published one"),
+        ("null", "the vendor publishes no sha256 for it"),
+    ],
+)
+def test_terminal_update_runs_no_release_installer_without_a_valid_checksum(
+    tmp_path: Path, digest: str, reason: str
+) -> None:
+    result = _update(tmp_path, TERMINAL_TEST_TAG="v9.9.9", TERMINAL_TEST_DIGEST=digest)
+
+    assert result.returncode == 1
+    assert _bootstrap_calls(tmp_path) == []
+    assert f"install.sh: {reason}, so setup does not run it" in result.stderr
+    assert _summary(result).startswith("failed: setup v9.9.9")
+    assert list((tmp_path / "home" / ".cache").glob("*")) == []
 
 
 @needs_bash

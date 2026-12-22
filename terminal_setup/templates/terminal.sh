@@ -112,7 +112,8 @@ run_step() {
 
 # shellcheck disable=SC2329
 bootstrap_release() {
-  curl -fsSL "$RELEASES/download/$1/install.sh" | TERMINAL_SETUP_REF="$1" sh
+  __CHECKED_DOWNLOAD__
+  __TERMINAL_INSTALL__
 }
 
 # shellcheck disable=SC2329
