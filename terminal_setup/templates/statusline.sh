@@ -126,7 +126,7 @@ while IFS= read -r line; do
     '#'*) ;;
     ?*) dirty=1; break ;;
   esac
-done <<<"$(git -C "$cwd" status --porcelain=v2 --branch 2>/dev/null)"
+done <<<"$(git --no-optional-locks -C "$cwd" status --porcelain=v2 --branch 2>/dev/null)"
 if [ -n "$branch" ]; then
   repo_dir=${proj##*/}; repo_dir=${repo_dir##*\\}
   trunc "$repo_dir" 20; repo=$_t
