@@ -10,7 +10,7 @@ Write prose that a reader with a different first language and culture understand
 
 ## Rules
 
-Write ASD-STE100 Simplified Technical English:
+Write mostly in the style of ASD-STE100 Simplified Technical English:
 
 - **One word, one meaning.** A synonym reads as a second thing.
 - **Active voice.** "The gate refused the commit", not "the commit was refused".

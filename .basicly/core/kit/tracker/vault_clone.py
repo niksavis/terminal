@@ -36,6 +36,7 @@ git_runner = _load("git_runner.py", "basicly_tracker_kit_git_runner")
 events = _load("events.py", "basicly_tracker_kit_events")
 vault_shapes = _load("vault_shapes.py", "basicly_tracker_kit_vault_shapes")
 vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
+vault_trouble = _load("vault_trouble.py", "basicly_tracker_kit_vault_trouble")
 
 STATE_NAME = "basicly-tracker"
 STATE_VARIABLE = "BASICLY_TRACKER_STATE"
@@ -183,19 +184,6 @@ def ref(clone: Clone, name: str, runner: Runner, timeout: float) -> str:
         return runner(["rev-parse", "--verify", "-q", name], clone.bare, timeout=timeout).strip()
     except git_runner.GitCommandError:
         return ""
-
-
-def _fetch_twice(clone: Clone, runner: Runner, timeout: float) -> Exception | None:
-    argv = ["fetch", "--quiet", "--no-tags", "origin", FETCH_REFSPEC]
-    failed = None
-    for _attempt in range(2):
-        try:
-            runner(argv, clone.bare, timeout=timeout, allow_file=clone.allow_file)
-        except git_runner.GitRunnerError as error:
-            failed = error
-            continue
-        return None
-    return failed
 
 
 def durable(path: Path, text: str, *, append: bool = False) -> None:
@@ -422,11 +410,16 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
                 joined = False
         covered = _covered_head(clone, runner, timeout) if joined else ""
         joined = bool(covered)
-        failed = None if joined else _fetch_twice(clone, runner, timeout)
+        failed = (
+            None
+            if joined
+            else vault_trouble.fetch_twice(clone, FETCH_REFSPEC, runner, timeout, clock)
+        )
         fetched = failed is None
         head = covered if joined else ref(clone, HEAD_REF, runner, timeout)
         if not head:
-            message = f"could not fetch {clone.url} and no earlier fetch exists; retry"
+            why = f"; git said: {vault_trouble.said(clone, failed)}" if failed else ""
+            message = f"could not fetch {clone.url} and no earlier fetch exists{why}; retry"
             raise CloneError(message) from failed
         if joined:
             seen = {"seen": head, "moved": False}
@@ -445,6 +438,10 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
         "age_s": age,
         "fetch_lock_wait_s": waited,
         **({"coalesced": True} if joined else {}),
-        **({"fetch_error": f"{type(failed).__name__}: {failed}"} if failed else {}),
+        **(
+            {"fetch_error": f"{type(failed).__name__}: {vault_trouble.said(clone, failed)}"}
+            if failed
+            else {}
+        ),
         **seen,
     }

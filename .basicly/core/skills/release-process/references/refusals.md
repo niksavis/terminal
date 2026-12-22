@@ -41,9 +41,13 @@ When `__version__` already is the version and `CHANGELOG.md` has its `## vX.Y.Z`
 
 ## Consumer proof
 
-When `.github/workflows/consumer-proof.yml` exists, a nightly job proves main in each public consumer on a GitHub runner. It installs the wheel and runs the consumer's own CI commands. It installs the Claude Code CLI at the version that handily's own CI pins, so move that pin when handily moves it. It does not cover a tracker commit through the consumer's hooks with its vault; each consumer's own install pull request covers that, after the release.
+When `.github/workflows/consumer-proof.yml` exists, a nightly job proves main in each public consumer on a GitHub runner. It installs the wheel and runs the consumer's own CI commands, split into parts that run at the same time. The job name of a failed part names the consumer and the part. The last job fails when a part, a command or a test file did not run exactly one time; run `gh run view RUN --log-failed` to read which one. It installs the Claude Code CLI at the version that handily's own CI pins, so move that pin when handily moves it. It does not cover a tracker commit through the consumer's hooks with its vault; each consumer's own install pull request covers that, after the release.
 
 A failed run opens one issue with the label `consumer-proof`, and the next green run closes it. `basicly release` refuses while that issue is open, and when gh cannot read the issues. To prove main now, run `gh workflow run consumer-proof.yml` and wait for it to pass.
+
+The tag step also refuses while no green run of that workflow tested the files of HEAD, or while gh cannot read the runs. It compares the git tree of the tested commit with the tree of HEAD. A proof of the commit before the release commit does not count, because the version changed after it. The refusal names the command that starts the run, also for the case that main moved after the merge. Wait for the green run, then run the release command again.
+
+The proof does not need the published release. A consumer command that fetches the pinned wheel from the release page gets the wheel under proof, because the proof sets `UV_OVERRIDE`.
 
 ## Record checks
 

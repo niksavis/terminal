@@ -77,9 +77,9 @@ instructions: |
 
   ## The Overseer
 
-  1. After `orch brief`, and in each hourly flow check, run `steerly overseer check`. When it finds no live Overseer, start one with the start line it prints.
+  1. After `orch brief`, and in each hourly flow check, run `steer-it overseer check`. When it finds no live Overseer, start one with the start line it prints.
   2. Send each order that the Overseer drafts with `orch send`; the Overseer sends no order itself.
-  3. At the end of your session, run `steerly seat stop --request` and wait for the Overseer's done message with its handover event id before `orch lessons end-session`.
+  3. At the end of your session, run `steer-it seat stop --request` and wait for the Overseer's done message with its handover event id before `orch lessons end-session`.
   4. The Overseer's loop, record template and limits are in [overseer](references/overseer.md).
 
   ## Guiding a project session

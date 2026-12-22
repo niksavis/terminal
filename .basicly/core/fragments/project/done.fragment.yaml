@@ -2,7 +2,7 @@
 schema_version: 1
 token_cost:
   claude: 0
-  codex: 74
+  codex: 140
   copilot: 0
 id: done
 description: The definition of done and how to report.
@@ -14,4 +14,4 @@ tags:
 status: active
 title: 'Done'
 body: |
-  Done means the change is on the main branch with CI green, and, for a released product, released. Committed or branch-only work is not done. When you report, say what ran, what failed and what did not run. After the merge, remove the branches, worktrees and temporary files you made.
+  When the task asks you to deliver, commit, push or open a pull request, done means the change is on the main branch with CI green, and, for a released product, released. Committed or branch-only work is then not done. When the task asks only for a change, done means the change is made and checked; do not file a record, branch, commit or open a pull request unasked, and do not report those steps as missing. When you report, say what ran, what failed and what did not run. After a merge, remove the branches, worktrees and temporary files you made.

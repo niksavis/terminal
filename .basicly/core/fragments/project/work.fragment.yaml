@@ -14,7 +14,7 @@ tags:
 status: active
 title: 'Work'
 body: |
-  - Track work in the tracker. One record, one branch, one pull request; keep each small.
+  - When you deliver work, track it in the tracker: one record, one branch, one pull request; keep each small.
   - Write commit messages as `type(scope): subject (record-id)`. Run `git commit` alone, not chained with a push or a tracker write.
   - Locally, run only the tests of the files you changed. CI runs the full suite.
   - Before you build something, search for the code that would call it. Before you claim that something is absent, run the same search on a case known to match.

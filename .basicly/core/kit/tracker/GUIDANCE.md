@@ -82,6 +82,20 @@ python3 .basicly/kit/tracker/cli.py sync
 python3 .basicly/kit/tracker/cli.py fsck
 ```
 
+## One task that you deliver now
+
+Two commands do all tracker steps. No help call is needed.
+
+```sh
+python3 .basicly/kit/tracker/cli.py start .basicly/ledger --type task --title "Reject an empty name" \
+  --why "An empty name makes a broken row." --check "When the name is empty, save shall raise ValueError."
+python3 .basicly/kit/tracker/cli.py finish .basicly/ledger RECORD-ID --result "Ran 1 test: OK" -- python3 -m unittest test_save
+```
+
+`start` files the task, sets a missing id prefix and a missing pseudonym, and claims the task.
+Run the check first. `finish` takes what it printed as `--result` and the command after `--`. It
+records the evidence, closes the task, stages the ledger and prints the commit subject.
+
 ## Rules
 
 - **Many people share this tracker. Never take a story that someone holds.** `ready` names

@@ -15,6 +15,7 @@ module no gate is looking at. That is how the tier kit's three files went ungate
 | `tracker/` | the owned append-only work-tracker ledger: events, snapshot, `fsck`, import, ranking | [`tracker/SPEC.md`](tracker/SPEC.md) |
 | [`comments/`](comments/README.md) | reporting and removing prose comments from code files, so the code is the only source of truth | [`comments/README.md`](comments/README.md) |
 | [`board/`](board/README.md) | an optional add-on to `tracker/`: a web page and an HTTP API over the ledger, on localhost | [`board/README.md`](board/README.md) |
+| [`pace/`](pace/README.md) | the pace of each usage window of the host and one advice: start more work, hold, or finish and save | [`pace/README.md`](pace/README.md) |
 
 ## How a consumer gets one
 

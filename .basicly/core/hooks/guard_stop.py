@@ -8,8 +8,15 @@ import sys
 from pathlib import Path
 
 from guard_shell import Outcome
-from guard_steps import HOOKS_DIR, load, named, save, state_file
+from guard_steps import HOOKS_DIR, load, named, rounds, save, state_file
 
+REFUSALS_THAT_ASK = 3
+RECHECK = (
+    "you changed files after the last review: run each acceptance criterion of the task again on "
+    "the changed code, with the exact inputs that its text names; undo a change that breaks one "
+    "or adds behavior that they exclude, report that conflict, and name each criterion that you "
+    "could not check"
+)
 TIER_HOOK = HOOKS_DIR.parent / "kit" / "tier" / "claude_tier_hook.py"
 
 
@@ -57,7 +64,11 @@ def _reviewer_step(root: Path | None) -> str:
         if "model" in call
         else "subagent_type reviewer"
     )
-    return f"start the reviewer agent (Agent tool, {named_call}) on your change"
+    return (
+        f"start the reviewer agent (Agent tool, {named_call}) on your change and give it the "
+        "acceptance criteria of the task; when a finding asks for behavior that the criteria "
+        "exclude, report the conflict and keep the accepted behavior"
+    )
 
 
 def missing_steps(held: dict, root: Path | None = None) -> list[str]:
@@ -71,7 +82,7 @@ def missing_steps(held: dict, root: Path | None = None) -> list[str]:
     if held.get("bug") and "root-cause" not in skills:
         missing.append("load root-cause and write the cause chain")
     failures = _failures(held)
-    repeated = int(held.get("refusals", 0)) > 0 or any(
+    repeated = int(held.get("refusals", 0)) >= REFUSALS_THAT_ASK or any(
         int(count) >= 2 for count in failures.values()
     )
     if repeated and not {"correct", "session-finish"} & skills:
@@ -82,19 +93,31 @@ def missing_steps(held: dict, root: Path | None = None) -> list[str]:
     return missing
 
 
-def on_stop(payload: dict, root: Path | None = None) -> Outcome | None:
-    path = state_file(payload, root)
-    if path is None or payload.get("stop_hook_active"):
-        return None
-    marker = path.with_suffix(".stopped")
-    if marker.exists():
-        return None
-    missing = missing_steps(load(path), root)
-    if not missing:
-        return None
+def changed_after_review(held: dict) -> bool:
+    edits = held.get("edited_after")
+    return isinstance(edits, dict) and edits.get(str(rounds(held))) is True
+
+
+def claim(marker: Path) -> bool:
     try:
         os.close(os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     except FileExistsError:
+        return False
+    return True
+
+
+def on_stop(payload: dict, root: Path | None = None) -> Outcome | None:
+    path = state_file(payload, root)
+    if path is None:
+        return None
+    held = load(path)
+    missing = [] if payload.get("stop_hook_active") else missing_steps(held, root)
+    if missing and not claim(path.with_suffix(".stopped")):
+        missing = []
+    if changed_after_review(held):
+        save(path, {"rounds": 1})
+        missing.insert(0, RECHECK)
+    if not missing:
         return None
     reason = "basicly: before you finish, " + "; ".join(missing) + "."
     return Outcome(0, json.dumps({"decision": "block", "reason": reason}) + "\n", "")

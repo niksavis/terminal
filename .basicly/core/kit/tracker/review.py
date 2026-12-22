@@ -62,6 +62,14 @@ def _starts(drafts: Sequence[Any], record: str) -> bool:
     )
 
 
+def _type_step(record: str, fields: Mapping[str, object]) -> str:
+    if fields.get(shaping.TYPE_FIELD):
+        return ""
+    tool = _load("locate.py", "basicly_tracker_kit_locate").typed_in(_HERE / "cli.py", Path.cwd())
+    command = f"{tool} update <ledger> {record} --field issue_type=task"
+    return f"; it has no type: `{command}` sets it"
+
+
 def _unreviewed(record: str, owed: Sequence[str], debt: Sequence[str]) -> str:
 
     shape = [heading for heading in owed if heading not in debt]
@@ -112,6 +120,7 @@ def refuse(
                 else process.review_note(found, record, fields, drafts, template=template)
             )
             why += f" ({note})" if note else ""
+            why += _type_step(record, fields)
             raise UnreviewedError(
                 f"{record} cannot start: {why}; an agent reviews it and fills the missing "
                 f"detail first",

@@ -46,7 +46,12 @@ This repo requires every commit to reference an issue the tracker holds.
 Reference an id as a parenthetical after the description, e.g.:
   feat(basicly): add fragment loader (basicly-idr)
 
-File the issue first if one does not exist yet. The `conventional-commits`
+If no task exists yet, make one with this command (type task, bug or chore) and follow the
+command that it prints:
+  python3 .basicly/core/kit/tracker/cli.py start .basicly/ledger --type task \\
+    --title "..." --why "..." --check "When ..., ... shall ..."
+
+The `conventional-commits`
 skill covers the message format this gate expects.
 """
 
