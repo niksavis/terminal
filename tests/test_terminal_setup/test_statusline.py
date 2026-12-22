@@ -309,6 +309,10 @@ def git_repo(tmp_path: Path) -> Path:
     git("config", "branch.main.remote", "origin")
     git("config", "branch.main.merge", "refs/heads/main")
     (repo / "untracked").write_text("dirty", encoding="utf-8")
+    tracked = repo / "tracked"
+    tracked.write_text("same", encoding="utf-8")
+    git("add", "tracked")
+    os.utime(tracked, (1_000_000_000, 1_000_000_000))
     return repo
 
 
@@ -319,8 +323,11 @@ def test_statusline_glyphs_render_in_every_target_font(tmp_path: Path, nerdfont:
     payload = full_payload()
     payload["cwd"] = str(repo)
     payload["workspace"] = {"project_dir": str(repo), "git_worktree": "a-worktree"}
+    index = repo / ".git" / "index"
+    index_before = index.read_bytes()
     output = render(payload, CLAUDE_CONFIG_DIR=str(tmp_path), STATUSLINE_NERDFONT=nerdfont)
 
+    assert index.read_bytes() == index_before, "the status line took the git index lock"
     assert "fable 83%" in output and "a-worktree" in output
     for char in output:
         cp = ord(char)
