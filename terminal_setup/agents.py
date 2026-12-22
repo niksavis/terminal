@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import cache, partial
 from pathlib import Path, PureWindowsPath
 
-from . import __version__, release_install
+from . import __version__, installers, release_install
 from .platform import (
     OperatingSystem,
     PlatformInfo,
@@ -36,15 +36,10 @@ NPM_PACKAGES = {
     "codex": "@openai/codex",
     "copilot": "@github/copilot",
 }
-SHELL_INSTALL_SCRIPTS = {
-    "claude": "curl -fsSL https://claude.ai/install.sh | bash",
-    "copilot": "curl -fsSL https://gh.io/copilot-install | bash",
-    "codex": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
-}
 CLAUDE_INSTALL_PS1 = "irm https://claude.ai/install.ps1 | iex"
 CODEX_INSTALL_PS1 = "irm https://chatgpt.com/codex/install.ps1 | iex"
-CODEX_NON_INTERACTIVE = "CODEX_NON_INTERACTIVE=1"
-CODEX_DAEMON_ONLY = "CODEX_INSTALL_DAEMON_ONLY=1"
+CODEX_NON_INTERACTIVE = "CODEX_NON_INTERACTIVE=1 "
+CODEX_DAEMON_ONLY = "CODEX_INSTALL_DAEMON_ONLY=1 "
 LATEST_VERSION_URLS = {
     "claude": "https://downloads.claude.ai/claude-code-releases",
     "codex": "https://releases.openai.com/codex/channels/latest",
@@ -86,10 +81,9 @@ def present_query(agent: str) -> str:
 
 
 def shell_install_script(agent: str, *, unattended: bool = False) -> str:
-    script = SHELL_INSTALL_SCRIPTS[agent]
     if agent == "codex" and unattended:
-        return script.replace("| sh", f"| {CODEX_NON_INTERACTIVE} sh")
-    return script
+        return installers.standalone(installers.codex_install(CODEX_NON_INTERACTIVE))
+    return installers.standalone(installers.AGENT_INSTALLS[agent])
 
 
 def windows_codex_command(*, unattended: bool) -> list[str]:
@@ -330,12 +324,6 @@ def installed_agents(runner: Runner, platform: PlatformInfo) -> tuple[str, ...]:
     return tuple(found)
 
 
-def codex_daemon_install_script() -> str:
-    return SHELL_INSTALL_SCRIPTS["codex"].replace(
-        "| sh", f"| {CODEX_DAEMON_ONLY} {CODEX_NON_INTERACTIVE} sh"
-    )
-
-
 _REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 
 
@@ -349,10 +337,13 @@ def setup_ref() -> str:
 def _agents_command_values() -> dict[str, str]:
     return {
         "__SETUP_REF__": setup_ref(),
-        "__CLAUDE_INSTALL__": SHELL_INSTALL_SCRIPTS["claude"],
-        "__CODEX_INSTALL__": shell_install_script("codex", unattended=True),
-        "__COPILOT_INSTALL__": SHELL_INSTALL_SCRIPTS["copilot"],
-        "__CODEX_DAEMON_INSTALL__": codex_daemon_install_script(),
+        "__CHECKED_DOWNLOAD__": installers.CHECKED_DOWNLOAD,
+        "__CLAUDE_INSTALL__": installers.AGENT_INSTALLS["claude"],
+        "__CODEX_INSTALL__": installers.codex_install(CODEX_NON_INTERACTIVE),
+        "__COPILOT_INSTALL__": installers.AGENT_INSTALLS["copilot"],
+        "__CODEX_DAEMON_INSTALL__": installers.codex_install(
+            CODEX_DAEMON_ONLY + CODEX_NON_INTERACTIVE
+        ),
         "__CLAUDE_INSTALL_PS1__": CLAUDE_INSTALL_PS1,
         "__CODEX_INSTALL_PS1__": CODEX_INSTALL_PS1,
         "__CLAUDE_LATEST_URL__": LATEST_VERSION_URLS["claude"],

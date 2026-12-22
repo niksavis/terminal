@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -18,7 +19,6 @@ from terminal_setup import agents
 from terminal_setup.agents import (
     AGENTS,
     CLAUDE_INSTALL_PS1,
-    SHELL_INSTALL_SCRIPTS,
     ensure_agents,
     parse_agents,
     present_query,
@@ -170,15 +170,16 @@ def test_installed_agents_probes_wsl_only_for_agents_missing_on_a_windows_host(
     assert runner.commands == [_wsl(present_query("copilot"))]
 
 
-def test_the_shell_installers_are_the_vendor_scripts() -> None:
-    assert shell_install_script("claude") == "curl -fsSL https://claude.ai/install.sh | bash"
-    assert shell_install_script("copilot") == "curl -fsSL https://gh.io/copilot-install | bash"
-    assert shell_install_script("codex") == "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
+def test_the_shell_installers_come_from_the_vendor_releases() -> None:
+    assert "https://downloads.claude.ai/claude-code-releases" in shell_install_script("claude")
+    assert "checked_release github/copilot-cli " in shell_install_script("copilot")
+    assert "checked_release openai/codex install.sh" in shell_install_script("codex")
     assert "npm" not in " ".join(shell_install_script(agent) for agent in AGENTS)
 
 
 def test_an_unattended_codex_install_answers_its_questions_with_no() -> None:
-    assert shell_install_script("codex", unattended=True).endswith("| CODEX_NON_INTERACTIVE=1 sh")
+    assert "CODEX_NON_INTERACTIVE=1 sh <" in shell_install_script("codex", unattended=True)
+    assert "CODEX_NON_INTERACTIVE" not in shell_install_script("codex")
     assert "CODEX_NON_INTERACTIVE = '1'" in agents.windows_codex_command(unattended=True)[-1]
     assert "CODEX_NON_INTERACTIVE" not in agents.windows_codex_command(unattended=False)[-1]
 
@@ -300,12 +301,12 @@ def _rendered(name: str) -> str:
 
 def test_the_agents_command_uses_only_the_installers_of_this_module() -> None:
     known = {
-        *SHELL_INSTALL_SCRIPTS.values(),
+        *(shell_install_script(agent) for agent in AGENTS),
         CLAUDE_INSTALL_PS1,
         agents.CODEX_INSTALL_PS1,
         *agents.LATEST_VERSION_URLS.values(),
     }
-    allowed = {url for text in known for url in re.findall(r"https://[^\s\"'|/]+[^\s\"'|]*", text)}
+    allowed = {url for text in known for url in re.findall(r"https://[^\s\"'|$]+", text)}
     for name in agents.AGENTS_COMMAND_TEMPLATES:
         text = _rendered(name)
         assert re.search(r"__[A-Z0-9_]+__", text) is None
@@ -348,19 +349,32 @@ needs_bash = pytest.mark.skipif(
 )
 
 _LATEST = {"claude": "2.1.0", "codex": "0.171.0", "copilot": "1.0.5"}
-_FAKE_CURL = """#!/bin/sh
-for arg in "$@"; do url="$arg"; done
+_FAKE_INSTALLER = 'echo "installer=$CODEX_INSTALL_DAEMON_ONLY" >> "$AGENTS_TEST_LOG"\n'
+_FAKE_DIGEST = hashlib.sha256(_FAKE_INSTALLER.encode()).hexdigest()
+_FAKE_CURL = (
+    f"""#!/bin/sh
+case "$*" in
+  *api.github.com/repos/openai/codex/*)
+    printf '"name": "install.sh",\\n"digest": "sha256:{_FAKE_DIGEST}"\\n'
+    exit 0 ;;
+  *openai/codex/releases/latest) printf 'https://github.com/x/releases/tag/rust-v1'; exit 0 ;;
+  *openai/codex/releases/download/*/install.sh)
+    cat >"$2" <<'EOF'
+{_FAKE_INSTALLER}EOF
+    exit 0 ;;
+esac
+"""
+    + """for arg in "$@"; do url="$arg"; done
 [ -n "$AGENTS_TEST_OFFLINE" ] && exit 22
 case "$url" in
   *claude-code-releases/*) echo "$LATEST_CLAUDE" ;;
   *codex/channels/latest) printf '{"tag_name": "rust-v%s"}' "$LATEST_CODEX" ;;
   *copilot-cli/releases/latest)
     printf 'HTTP/2 302\\r\\nlocation: %s/tag/v%s\\r\\n' "$url" "$LATEST_COPILOT" ;;
-  *install.sh)
-    printf 'echo "installer=$CODEX_INSTALL_DAEMON_ONLY" >> "$AGENTS_TEST_LOG"\\n' ;;
   *) echo "unexpected url $url" >&2; exit 22 ;;
 esac
 """
+)
 
 
 def _fake_agent(path: Path, version: str, *, daemon_update: int = 0) -> None:

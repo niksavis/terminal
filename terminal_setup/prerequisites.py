@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PureWindowsPath
 
-from . import release_install, windows_node
+from . import installers, release_install, windows_node
 from .platform import (
     OperatingSystem,
     PackageManager,
@@ -477,7 +477,7 @@ def _run_shell_read(
     return runner.run(command, check=False, dry_run_safe=True)
 
 
-UV_INSTALL_SCRIPT = "curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh"
+UV_INSTALL_SCRIPT = installers.standalone(installers.uv_install("UV_NO_MODIFY_PATH=1 "))
 _RUST_ASSETS = (
     r"[^/]*-{arch}-unknown-linux-musl\.(?:tar\.gz|zip)",
     r"[^/]*-{arch}-unknown-linux-gnu\.(?:tar\.gz|zip)",
@@ -2209,12 +2209,6 @@ def _update_windows_release(
     install(runner, platform, path)
 
 
-_STARSHIP_INSTALL_SCRIPT = (
-    "mkdir -p ~/.local/bin && "
-    "curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b ~/.local/bin"
-)
-
-
 def _ensure_starship_wsl_guest(
     runner: Runner, platform: PlatformInfo, *, update: bool = False
 ) -> None:
@@ -2246,7 +2240,7 @@ def ensure_starship(runner: Runner, platform: PlatformInfo, *, update: bool = Fa
     if runner.which("starship"):
         return
     if platform.os == OperatingSystem.LINUX:
-        runner.run(["sh", "-c", _STARSHIP_INSTALL_SCRIPT], label="install starship")
+        _install_release_tool(runner, "starship", update=update, spec=STARSHIP_RELEASE)
         return
     if platform.os == OperatingSystem.MACOS and platform.package_manager == PackageManager.HOMEBREW:
         install_package(runner, PackageManager.HOMEBREW, "starship")
