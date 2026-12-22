@@ -11,7 +11,7 @@ export PATH
 open_scratch() {
   mkdir -p "$HOME/.cache" &&
     scratch=$(mktemp -d "$HOME/.cache/terminal-setup.XXXXXX") &&
-    trap 'rm -rf "$scratch"' EXIT
+    trap 'rm -rf "$scratch"' EXIT && trap 'exit 130' INT && trap 'exit 143' TERM
 }
 check_download() {
   if [ -z "$2" ]; then
@@ -20,8 +20,11 @@ check_download() {
   fi
   if command -v sha256sum >/dev/null 2>&1; then
     actual=$(sha256sum <"$scratch/$1")
-  else
+  elif command -v shasum >/dev/null 2>&1; then
     actual=$(shasum -a 256 <"$scratch/$1")
+  else
+    echo "$1: sha256sum and shasum are missing, so setup cannot check it and does not run it" >&2
+    return 1
   fi
   if [ "${actual%% *}" != "$2" ]; then
     echo "$1: the sha256 does not match the published one, so setup does not run it" >&2

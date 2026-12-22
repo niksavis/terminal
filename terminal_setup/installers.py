@@ -3,7 +3,7 @@ from __future__ import annotations
 CHECKED_DOWNLOAD = r"""open_scratch() {
   mkdir -p "$HOME/.cache" &&
     scratch=$(mktemp -d "$HOME/.cache/terminal-setup.XXXXXX") &&
-    trap 'rm -rf "$scratch"' EXIT
+    trap 'rm -rf "$scratch"' EXIT && trap 'exit 130' INT && trap 'exit 143' TERM
 }
 check_download() {
   if [ -z "$2" ]; then
@@ -12,8 +12,11 @@ check_download() {
   fi
   if command -v sha256sum >/dev/null 2>&1; then
     actual=$(sha256sum <"$scratch/$1")
-  else
+  elif command -v shasum >/dev/null 2>&1; then
     actual=$(shasum -a 256 <"$scratch/$1")
+  else
+    echo "$1: sha256sum and shasum are missing, so setup cannot check it and does not run it" >&2
+    return 1
   fi
   if [ "${actual%% *}" != "$2" ]; then
     echo "$1: the sha256 does not match the published one, so setup does not run it" >&2
@@ -39,6 +42,11 @@ checked_release() {
 }"""
 
 _CLAUDE = r"""(
+  if [ "$(id -u)" = 0 ] && [ "${SUDO_USER:-root}" != root ] &&
+    [ -z "${CLAUDE_INSTALL_ALLOW_SUDO:-}" ]; then
+    echo "claude: do not install it with sudo, because it then goes into the home of root" >&2
+    exit 1
+  fi
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64 | Linux-amd64) platform=linux-x64 ;;
     Linux-aarch64 | Linux-arm64) platform=linux-arm64 ;;

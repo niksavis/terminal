@@ -35,6 +35,9 @@ echo "$url" >>"$FAKE_WEB/requests"
 case "$url" in
   */releases/latest) printf '%stag/v9.9.9' "${url%latest}"; exit 0 ;;
 esac
+case "$url" in
+  *"${INTERRUPT:-no-interrupt}") echo partial >"$out"; kill -TERM "$PPID"; sleep 1 ;;
+esac
 file="$FAKE_WEB/$(printf '%s' "$url" | tr '/:' '__')"
 [ -f "$file" ] || exit 22
 if [ -n "$out" ]; then cat "$file" >"$out"; else cat "$file"; fi
@@ -52,6 +55,7 @@ _TOOLS = [
     "sh",
     "sha256sum",
     "shasum",
+    "sleep",
     "tar",
     "tr",
     "uname",
@@ -149,18 +153,23 @@ def _pages(name: str, digest: str | None) -> dict[str, bytes]:
 
 
 def _run(
-    tmp_path: Path, name: str, pages: dict[str, bytes]
+    tmp_path: Path, name: str, pages: dict[str, bytes], *, without: str = "", **env: str
 ) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
     web, stubs, home = tmp_path / "web", tmp_path / "stubs", tmp_path / "home"
     for folder in (web, stubs, home):
         folder.mkdir()
     for url, content in pages.items():
         (web / re.sub("[/:]", "_", url)).write_bytes(content)
-    for stub, text in (("curl", _FAKE_CURL), ("uvx", '#!/bin/sh\necho uvx >>"$RAN"\n')):
+    for stub, text in (
+        ("curl", _FAKE_CURL),
+        ("uvx", '#!/bin/sh\necho uvx >>"$RAN"\n'),
+        ("id", '#!/bin/sh\necho "$' + '{FAKE_UID:-1000}"\n'),
+    ):
         (stubs / stub).write_text(text, encoding="utf-8")
         (stubs / stub).chmod(0o755)
     for tool in _TOOLS:
-        if (found := shutil.which(tool)) is not None:
+        found = None if without and without in tool else shutil.which(tool)
+        if found is not None:
             (stubs / tool).symlink_to(found)
     ran = tmp_path / "ran"
     result = subprocess.run(
@@ -173,13 +182,16 @@ def _run(
             "PATH": str(stubs),
             "FAKE_WEB": str(web),
             "RAN": str(ran),
+            **env,
         },
     )
     calls = ran.read_text(encoding="utf-8").splitlines() if ran.exists() else []
+    log = web / "requests"
+    requests = log.read_text(encoding="utf-8") if log.exists() else ""
     if (home / ".local" / "bin" / "copilot").exists():
         calls.append("copilot installed")
     assert list((home / ".cache").glob("*")) == [], "the scratch folder stays"
-    return result, calls, (web / "requests").read_text(encoding="utf-8")
+    return result, calls, requests
 
 
 def _digest(payload: bytes) -> str:
@@ -250,6 +262,37 @@ def test_the_public_release_page_gives_the_checksum_when_the_api_refuses(
 
     assert (result.returncode == 0) is runs, result.stderr
     assert calls == (RUNS["codex"] if runs else [])
+
+
+def test_a_host_without_a_hash_tool_runs_no_installer(tmp_path: Path) -> None:
+    pages = _pages("codex", _digest(_INSTALLER))
+
+    result, calls, _requests = _run(tmp_path, "codex", pages, without="sha")
+
+    assert result.returncode != 0
+    assert "sha256sum and shasum are missing" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.parametrize("name", ["claude", "codex"])
+def test_a_stopped_download_leaves_no_scratch_folder(tmp_path: Path, name: str) -> None:
+    pages = _pages(name, _digest(_payload(name)))
+    file = "/install.sh" if name == "codex" else "/claude"
+
+    result, calls, _requests = _run(tmp_path, name, pages, INTERRUPT=file)
+
+    assert result.returncode != 0
+    assert calls == []
+
+
+def test_claude_is_not_installed_for_root_through_sudo(tmp_path: Path) -> None:
+    pages = _pages("claude", _digest(_PROGRAM))
+
+    result, calls, _requests = _run(tmp_path, "claude", pages, FAKE_UID="0", SUDO_USER="someone")
+
+    assert result.returncode != 0
+    assert "do not install it with sudo" in result.stderr
+    assert calls == []
 
 
 def test_the_bootstrap_carries_the_same_check_as_setup() -> None:

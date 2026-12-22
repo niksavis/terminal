@@ -104,8 +104,8 @@ Setup does not change VS Code settings on Linux or macOS.
 
 | Rule | Tools |
 | --- | --- |
-| Latest GitHub release on the day of the install, checked against its sha256 digest | WezTerm (Windows), herdr (WSL, Linux), starship, lazygit, fd, bat, ripgrep, fzf, jq, yq, shellcheck, git-lfs, direnv, xh, ast-grep, sd, just, delta, typos, gitleaks, hyperfine, duckdb, gh |
-| Latest release from the vendor installer | uv, Claude Code, OpenAI Codex, GitHub Copilot CLI (WSL, Linux, macOS) |
+| Latest GitHub release on the day of the install, checked against its sha256 digest | WezTerm (Windows), herdr (WSL, Linux), GitHub Copilot CLI (WSL, Linux, macOS), starship, lazygit, fd, bat, ripgrep, fzf, jq, yq, shellcheck, git-lfs, direnv, xh, ast-grep, sd, just, delta, typos, gitleaks, hyperfine, duckdb, gh |
+| Latest release from the vendor installer | uv, Claude Code, OpenAI Codex |
 | Latest release from the npm registry | GitHub Copilot CLI on Windows |
 | Python 3.14, the newest 3.14 patch that uv knows | Python |
 | Node.js 26, the newest 26.x release on nodejs.org, checked against `SHASUMS256.txt` | Node.js |
@@ -266,6 +266,8 @@ In WSL, on Linux and on macOS, setup, `install.sh` and the `agents` command chec
 
 When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead.
 
+The Claude Code program is not compressed, so this download is larger than the one of the vendor script on a host that has `zstd`. Copilot CLI always goes into `~/.local/bin`, also for root, and the environment variables `PREFIX` and `VERSION` of the vendor script have no effect.
+
 The checksum comes from the host that also serves the file, or from the GitHub page of the same release. So the check finds a damaged or mixed download. It does not protect you when an attacker controls the vendor's host or release. Setup does not check the GPG signature that Anthropic publishes for `manifest.json`.
 
 On Windows, setup still runs the installers of uv, Claude Code and Codex without this check.
@@ -351,10 +353,10 @@ When a config file differs from the template, setup keeps the old file as `<file
 
 - Installs directly on the current host
 - WezTerm install path: `apt` repo / `pacman` / `dnf` / Homebrew cask (platform-dependent). Inside WSL, setup installs the nightly AppImage into `~/.local/bin` when WezTerm is missing; on Windows, use the WezTerm that setup installs on the Windows host
-- Starship install path: Linux install script or Homebrew on macOS
+- Starship install path: latest release into `~/.local/bin`, or Homebrew on macOS
 - Config destinations: all files under `~` on the host
 
-By default the setup installs user-locally. Inside WSL, every managed tool goes into `~/.local` without sudo, so re-running updates everything from one place. The exceptions are the apt system packages, and starship when a system copy exists. On Windows, the tools go into `%LOCALAPPDATA%\Programs\` and `%USERPROFILE%\.local\bin`, and setup keeps a machine-wide copy. Tools published on GitHub (fd, bat, ripgrep, xh, ast-grep, sd, just, delta, typos, gitleaks, hyperfine, duckdb, gh, fzf, jq, yq, shellcheck, git-lfs, direnv, and lazygit and starship in WSL) come from the project's latest release binary, checked against the sha256 digest GitHub records for the file; nothing is compiled, so a fresh WSL needs no compiler. A re-run skips a tool that is at the latest release, and updates one that is older. The latest release is read without the GitHub API, which is used only to download; if the API rate limit is reached, set `GITHUB_TOKEN`. `--system-install` opts into the system-wide package-manager path (apt/brew, needs sudo/admin). On a native Linux host the default stays on apt (a user-local host install is not yet implemented there), except `yq`, `gitleaks`, `duckdb` and `gh`, which always come from their GitHub releases, so that every Linux host has the same version; macOS uses Homebrew, which needs no admin, except lazygit, which goes into `/usr/local/bin` with sudo unless you add `--no-sudo`.
+By default the setup installs user-locally. Inside WSL, every managed tool goes into `~/.local` without sudo, so re-running updates everything from one place. The exceptions are the apt system packages, and starship when a system copy exists. On Windows, the tools go into `%LOCALAPPDATA%\Programs\` and `%USERPROFILE%\.local\bin`, and setup keeps a machine-wide copy. Tools published on GitHub (fd, bat, ripgrep, xh, ast-grep, sd, just, delta, typos, gitleaks, hyperfine, duckdb, gh, fzf, jq, yq, shellcheck, git-lfs, direnv, and lazygit in WSL, and starship in WSL and on Linux) come from the project's latest release binary, checked against the sha256 digest GitHub records for the file; nothing is compiled, so a fresh WSL needs no compiler. A re-run skips a tool that is at the latest release, and updates one that is older. The latest release is read without the GitHub API, which is used only to download; if the API rate limit is reached, set `GITHUB_TOKEN`. `--system-install` opts into the system-wide package-manager path (apt/brew, needs sudo/admin). On a native Linux host the default stays on apt (a user-local host install is not yet implemented there), except `yq`, `gitleaks`, `duckdb`, `gh` and starship, which always come from their GitHub releases, so that every Linux host has the same version; macOS uses Homebrew, which needs no admin, except lazygit, which goes into `/usr/local/bin` with sudo unless you add `--no-sudo`.
 
 A fresh Ubuntu WSL lacks some system packages that only apt can install: `zsh`, `tmux` and `tree`, `podman` for containers, and `bubblewrap` and `socat`, which the Claude Code sandbox (`/sandbox`) needs on WSL2, and `libatomic1`, which Node.js 26 needs, and `xz-utils`, which setup needs to unpack the Node.js archive. Ubuntu has `xz-utils`, but a fresh Debian WSL does not. When any are missing, setup asks once to run `sudo apt-get update && sudo apt-get install -y <missing packages>`. With `--update`, the command also upgrades the whole distro: `sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get install -y <missing packages>`; when you decline, when the run cannot prompt, or with `--no-sudo`, it prints that command for you to run. It adds `podman-docker`, which provides a `docker` command backed by podman, only when no Docker is installed, because that package would replace `docker.io` or `docker-ce-cli`. `--system-install` runs the command without asking.
 
