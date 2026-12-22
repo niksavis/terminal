@@ -73,7 +73,10 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `local-test-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a local test set: pytest with no file, a folder, an unchanged file that no held record plans and that names no changed module, or more than 5 files that only name one, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2, basicly-4gtwwsw.38909). |
 | `local-test-guard-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la). |
 | `local-test-guard-copilot` | `pretooluse` | `copilot` | [`guard.py`](guard.py) | Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la). |
-| `step-nudge` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Before the first edit of a test, or of code in a bug session, add one line that names the skill for that step, once per session and kind; never refuses (basicly-ptohg9o). |
+| `windows-program-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a start of powershell.exe, pwsh.exe or cmd.exe from WSL with a bypassed execution policy, an encoded command, a hidden window or a script file (basicly-m35p16z). |
+| `windows-program-guard-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Refuse the same start of a Windows program in a Codex session (basicly-m35p16z). |
+| `windows-program-guard-copilot` | `pretooluse` | `copilot` | [`guard.py`](guard.py) | Refuse the same start of a Windows program in a Copilot session (basicly-m35p16z). |
+| `step-nudge` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Before the first edit of a test, or of code in a bug session, add one line that names the skill for that step, once per session and kind. Before the first edit in a repository with a tracker, name the claim command once, unless the session ran it; never refuses (basicly-ptohg9o, basicly-693m1du). |
 | `headroom-guard` | `pretooluse` | `claude` | [`headroom-guard.py`](headroom-guard.py) | Put a Python module's remaining ratchet room in context before it is edited. |
 | `protect-generated-commit` | `pre-commit` | `git` | [`protect-generated-commit.py`](protect-generated-commit.py) | Block a commit that stages a hand-edited basicly-generated file (git backstop). |
 | `tool-usage` | `posttooluse` | `claude` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
@@ -81,7 +84,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `step-record` | `posttooluse` | `claude` | [`guard.py`](guard.py) | Record which skills and agents a session used, for the step nudges (basicly-ptohg9o). |
 | `step-failure` | `posttoolusefailure` | `claude` | [`guard.py`](guard.py) | Count failed shell commands per session by a hash of the command, for the step check at Stop (basicly-ptohg9o). |
 | `step-prompt` | `userpromptsubmit` | `claude` | [`guard.py`](guard.py) | Mark a session as a bug task when its prompt names the bug type or has a Steps to Reproduce section, for the root-cause line (basicly-ptohg9o). |
-| `step-stop` | `stop` | `claude` | [`guard.py`](guard.py) | At the first Stop of a session that skipped a step, block once with one line naming the reviewer agent, validate-as-consumer, root-cause, or correct and session-finish (basicly-ptohg9o). |
+| `step-stop` | `stop` | `claude` | [`guard.py`](guard.py) | At the first Stop of a session that skipped a step, block once with one line naming the reviewer agent, validate-as-consumer, root-cause, or correct and session-finish (basicly-ptohg9o). After a review, each new edit makes the next Stop ask for each acceptance criterion again (basicly-lczl8kq). Files in the temporary folder or a scratchpad folder, the ledger and the memory of the agent do not count as an edit. |
 | `tool-usage-copilot` | `posttooluse` | `copilot` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
 | `session-start` | `sessionstart` | `claude` | [`session-start.py`](session-start.py) | Put the ready count and the top 3 ready records in Claude's context at session open, from the stored answer (basicly-6sr35wk). |
 | `session-brief` | `userpromptsubmit` | `claude` | [`session-brief.py`](session-brief.py) | Keep the prompts of a session on this machine, for the next session of the clone (basicly-gtb19bg.43991). |
@@ -97,6 +100,14 @@ The checks that `hooks.yaml` marks `dispatch: guard` run only in `guard.py`.
 Claude Code calls it on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep, and `lefthook-runtime.py` skips those checks.
 Codex calls `guard.py codex pre` on PreToolUse for `Bash` and `apply_patch`, and `guard.py codex start` at session start; `python3 guard.py --fixtures codex` replays the fixtures in the Codex shape.
 Copilot reads one generated file, `.github/hooks/basicly.json`. Its preToolUse calls `guard.py copilot pre`, which turns the Copilot payload into the shape the checks read and denies with one `permissionDecision` object; PowerShell calls run only the credential and local-test checks. Its postToolUse and sessionStart still call `lefthook-runtime.py`. `python3 guard.py --fixtures copilot` replays the fixtures as Copilot payloads.
+`windows-program-guard` reads the command text, `bash -c`, a heredoc and a shell script file that the same call runs. Native Windows is not affected, because PowerShell is the normal shell there. To refuse every start of the three programs, set this in `basicly.toml`:
+
+```toml
+[hooks.windows-programs]
+refuse_every_start = true
+```
+
+The guard has a limit: a program that starts the `.exe` by itself, such as a Python script, gets past it.
 `python3 guard.py --bench` times it against the cases in `fixtures/`.
 
 ## Installation

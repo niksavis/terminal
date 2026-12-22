@@ -28,8 +28,10 @@ TRACKER_WRITES = frozenset({
     "confirm",
     "create",
     "dep",
+    "finish",
     "mark-ready",
     "review",
+    "start",
     "unassign",
     "update",
 })

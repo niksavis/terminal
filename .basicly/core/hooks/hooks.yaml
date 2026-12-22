@@ -293,8 +293,28 @@ hooks:
     stage: pretooluse
     manager: copilot
     dispatch: guard
+  - id: windows-program-guard
+    description: "Refuse a start of powershell.exe, pwsh.exe or cmd.exe from WSL with a bypassed execution policy, an encoded command, a hidden window or a script file (basicly-m35p16z)."
+    script: guard.py
+    stage: pretooluse
+    manager: claude
+    matcher: Bash
+    dispatch: guard
+  - id: windows-program-guard-codex
+    description: "Refuse the same start of a Windows program in a Codex session (basicly-m35p16z)."
+    script: guard.py
+    stage: pretooluse
+    manager: codex
+    matcher: Bash
+    dispatch: guard
+  - id: windows-program-guard-copilot
+    description: "Refuse the same start of a Windows program in a Copilot session (basicly-m35p16z)."
+    script: guard.py
+    stage: pretooluse
+    manager: copilot
+    dispatch: guard
   - id: step-nudge
-    description: "Before the first edit of a test, or of code in a bug session, add one line that names the skill for that step, once per session and kind; never refuses (basicly-ptohg9o)."
+    description: "Before the first edit of a test, or of code in a bug session, add one line that names the skill for that step, once per session and kind. Before the first edit in a repository with a tracker, name the claim command once, unless the session ran it; never refuses (basicly-ptohg9o, basicly-693m1du)."
     script: guard.py
     stage: pretooluse
     manager: claude
@@ -363,7 +383,7 @@ hooks:
     matcher: "*"
     dispatch: guard
   - id: step-stop
-    description: "At the first Stop of a session that skipped a step, block once with one line naming the reviewer agent, validate-as-consumer, root-cause, or correct and session-finish (basicly-ptohg9o)."
+    description: "At the first Stop of a session that skipped a step, block once with one line naming the reviewer agent, validate-as-consumer, root-cause, or correct and session-finish (basicly-ptohg9o). After a review, each new edit makes the next Stop ask for each acceptance criterion again (basicly-lczl8kq). Files in the temporary folder or a scratchpad folder, the ledger and the memory of the agent do not count as an edit."
     script: guard.py
     stage: stop
     manager: claude

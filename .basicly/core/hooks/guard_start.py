@@ -115,6 +115,11 @@ def take_lines(answer: dict, root: Path) -> list[str]:
     ]
 
 
+def holds_no_record(found: Place) -> bool:
+    logs = kit("ledger_files").ledger_paths(found.view)
+    return found.clone is None and not any(path.stat().st_size for path in logs)
+
+
 def refresh_failure(clone: Path | None) -> str | None:
     if clone is None:
         return None
@@ -227,6 +232,8 @@ def brief(payload: dict, root: Path) -> str:
 def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -> list[str]:
     if found is None:
         return [NO_TRACKER]
+    if holds_no_record(found):
+        return []
     if found.clone is None:
         answer, fresh = kit("queries").ready(found.view), True
     else:
@@ -258,7 +265,9 @@ def start(
         found, shown = None, [read_failure(error)]
     text = "\n".join(shown)
     extra = brief(payload, found.root if found is not None else begin)
-    sys.stdout.write(text + "\n" + (f"\n{extra}\n" if extra else ""))
+    sys.stdout.write("\n\n".join(part for part in (text, extra) if part))
+    if text or extra:
+        sys.stdout.write("\n")
     return 0
 
 

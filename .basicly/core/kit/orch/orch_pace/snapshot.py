@@ -60,8 +60,8 @@ def incoming(status: object) -> dict[str, tuple[float, int]]:
         if not isinstance(window, dict):
             continue
         used, resets = window.get("used_percentage"), window.get("resets_at")
-        if _number(used) and _number(resets) and 0 <= used <= 100 and resets > 0:
-            found[name] = (float(used), int(resets))
+        if _number(used) and _number(resets) and used >= 0 and resets > 0:
+            found[name] = (min(100.0, float(used)), int(resets))
     return found
 
 

@@ -337,7 +337,7 @@ def to_vault(
             saved = True
         try:
             vault_share._push(
-                plan.clone, str(shown["tip"]), plan.runner, git_runner.DEFAULT_TIMEOUT
+                plan.clone, str(shown["tip"]), plan.runner, git_runner.DEFAULT_TIMEOUT, plan.clock
             )
         except git_runner.GitRunnerError:
             continue

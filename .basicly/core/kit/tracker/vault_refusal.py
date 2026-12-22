@@ -1,8 +1,30 @@
 from __future__ import annotations
 
+import importlib.util
 import shlex
+import sys
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
+
+_HERE = Path(__file__).resolve().parent
+
+
+def _load(file_name: str, module_name: str) -> Any:
+
+    cached = sys.modules.get(module_name)
+    if cached is not None:
+        return cached
+    spec = importlib.util.spec_from_file_location(module_name, _HERE / file_name)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"the tracker kit's {file_name} is missing from beside vault_refusal.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+redact = _load("redact.py", "basicly_tracker_kit_redact")
 
 REFUSED_FORMS = frozenset({"assign", "resolve", "acknowledge-loss", "delete"})
 
@@ -12,6 +34,10 @@ def _plain(value: object) -> str:
 
 
 def message(code: int, report: Mapping[str, object]) -> str:
+    return redact.text(_message(code, report))
+
+
+def _message(code: int, report: Mapping[str, object]) -> str:
     record = shlex.quote(_plain(report.get("record")))
     held = report.get("holder")
     holder = held if isinstance(held, Mapping) else {}
@@ -22,7 +48,8 @@ def message(code: int, report: Mapping[str, object]) -> str:
         return f"{record} is held by {name}; run {_plain(steps)}"
     messages = {
         4: f"{record} is unsettled; run sync, then claim {record} again",
-        5: f"the vault could not be reached for {record}; check its connection and run sync",
+        5: f"the vault could not be synced for {record}; run sync, "
+        "read what git said and check the connection",
         6: f"the vault could not finish the request for {record}; run sync and retry",
         7: f"{record} is already held by this session; continue work on {record}",
     }

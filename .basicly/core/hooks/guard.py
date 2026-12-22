@@ -29,6 +29,7 @@ from guard_steps import after_tool, before_write, note_refusal, on_prompt
 from guard_stop import on_failure, on_stop
 from guard_tests import local_test_guard, local_test_guard_could_fire
 from guard_traps import bare_var_guard, pipe_status_guard, unsplit_loop_guard
+from guard_windows import windows_could_fire, windows_guard
 
 HOOKS_DIR = Path(__file__).resolve().parent
 FIXTURES_DIR = HOOKS_DIR / "fixtures"
@@ -38,12 +39,9 @@ CRASHES = (
     OSError,
     ValueError,
     TypeError,
-    KeyError,
-    IndexError,
     AttributeError,
     LookupError,
     RuntimeError,
-    UnicodeError,
     re.error,
 )
 USAGE = (
@@ -88,6 +86,7 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check(
         "local-test-guard", ("Bash", "PowerShell"), local_test_guard, local_test_guard_could_fire
     ),
+    Check("windows-program-guard", ("Bash",), windows_guard, windows_could_fire),
     Check("step-nudge", ("Edit", "Write", "MultiEdit", "NotebookEdit"), before_write),
 )
 CLAUDE_ONLY = frozenset({"step-nudge", "step-record"})

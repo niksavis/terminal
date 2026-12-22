@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import shlex
 
 from guard_shell import (
     Outcome,
@@ -71,6 +72,16 @@ PS_PASS_THROUGH = frozenset({
     "fold",
     "rev",
 })
+PS_LISTERS = frozenset({"ls", "cat", "rg", "grep"})
+PS_GIT_LISTERS = frozenset({"ls-files", "log", "show", "status"})
+PS_FILTERS = PS_PASS_THROUGH - {"tee", "less", "more"} | {"rg", "grep", "cut", "tr"}
+PS_NOT_PLAIN = re.compile(r"[`<>&]|\$\(")
+PS_QUIET = re.compile(r"\s2>/dev/null(?=\s|$)")
+PS_RUNS_OR_WRITES = {
+    "rg": ("--pre", "--hostname-bin"),
+    "git": ("--output", "--ext-diff", "--textconv", "--paginate"),
+    "sort": ("-o", "--output", "--compress-program"),
+}
 PS_HANDLED = re.compile(r"\bPIPESTATUS\b|\bpipefail\b")
 PS_CONDITION_HEAD = re.compile(r"^\s*(?:if|while|until)\b")
 PS_OPERATORS = ("||", "&&")
@@ -84,6 +95,8 @@ PS_ADVICE = (
     "  <cmd> | tail -5; <next>                          # status not needed: ; not &&\n"
     "In a Code Mode REPL script, cut the output in JavaScript so .exitCode stays the command's:\n"
     "  const r = await $`<cmd>`.nothrow(); [r.exitCode, r.stdout.split('\\n').slice(-5)]\n"
+    "A plain list, such as git ls-files | head, may stand before && only when each command "
+    "after it also only lists. Else split the commands or use set -o pipefail.\n"
     "Then confirm the result from the explicit pass/fail summary line, not from the "
     "exit code alone — truncated output hides failures."
 )
@@ -160,6 +173,52 @@ def ps_reads_status(parts: list[tuple[str, str]], index: int) -> bool:
     return bool(PS_CONDITION_HEAD.match(parts[start][0]))
 
 
+def ps_words(stage: str) -> list[str]:
+    try:
+        return shlex.split(PS_QUIET.sub(" ", stage))
+    except ValueError:
+        return []
+
+
+def ps_runs_or_writes(words: list[str]) -> bool:
+    options = [word for word in words[1:] if word.startswith("-")]
+    if words[0] == "uniq":
+        return len(words) - len(options) > 1
+    if words[0] == "sort" and any(re.match(r"-[A-Za-z]*o", option) for option in options):
+        return True
+    named = PS_RUNS_OR_WRITES.get(words[0], ())
+    return any(
+        len(full := option.partition("=")[0]) > 2 and (full.startswith(one) or one.startswith(full))
+        for option in options
+        for one in named
+    )
+
+
+def ps_stage_lists(stage: str, *, first: bool) -> bool:
+    words = [] if PS_NOT_PLAIN.search(PS_QUIET.sub(" ", stage)) else ps_words(stage)
+    if not words or ps_runs_or_writes(words):
+        return False
+    if not first:
+        return words[0] in PS_FILTERS
+    if words[0] == "git":
+        return words[1:] == ["remote", "-v"] or (len(words) > 1 and words[1] in PS_GIT_LISTERS)
+    return words[0] in PS_LISTERS
+
+
+def ps_chain_lists(parts: list[tuple[str, str]], index: int) -> bool:
+    start = index
+    while start > 0 and parts[start - 1][1] == "|":
+        start -= 1
+    for at in range(start, len(parts)):
+        segment, operator = parts[at]
+        first = at == start or parts[at - 1][1] != "|"
+        if not ps_stage_lists(segment, first=first):
+            return False
+        if operator not in {"|", "&&"}:
+            return operator in {"", ";", "\n"}
+    return False
+
+
 def ps_unread_pipe_filters(command: str, *, background: bool = False) -> tuple[str, ...]:
     text = strip_heredocs(command)
     if PS_HANDLED.search(text):
@@ -172,7 +231,8 @@ def ps_unread_pipe_filters(command: str, *, background: bool = False) -> tuple[s
         name = ps_head_token(segment)
         if name not in PS_PASS_THROUGH:
             continue
-        if background or operator in PS_OPERATORS or ps_reads_status(parts, index):
+        unread = operator == "&&" and not ps_chain_lists(parts, index)
+        if background or operator == "||" or unread or ps_reads_status(parts, index):
             found.append(name)
     return tuple(dict.fromkeys(found))
 

@@ -1,0 +1,79 @@
+[
+  {
+    "name": "execution policy bypass",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File drv.ps1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "encoded command",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "powershell.exe -enc SQBFAFgAIAAoAE4AZQB3AC0A"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "hidden window in bash -c",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "bash -c 'pwsh.exe -WindowStyle Hidden -Command Get-Date'"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "batch file through cmd.exe",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd /tmp && cmd.exe /c run.bat"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "plain read",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "powershell.exe -NoProfile -Command Get-Date"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "names in a search pattern",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rg -n 'powershell.exe -ExecutionPolicy Bypass' docs"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "names in a printed text",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo 'cmd.exe /c run.bat'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

@@ -3,13 +3,17 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 
 from guard_shell import Outcome
+from guard_start import FAILURES, KIT_DIR, kit
 
 HOOKS_DIR = Path(__file__).resolve().parent
 STATE_DIR = Path(".basicly/usage/steps")
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+LANES = ".worktrees"
+AGENT_FOLDERS = ("/scratchpad/", "/.claude/projects/")
 SESSION = re.compile(r"[A-Za-z0-9_-]{1,128}")
 BUG_PROMPT = re.compile(
     r"^[ \t]*(?:type|issue[ _]type)[ \t]*[:=][ \t]*bug\b|^#+[ \t]*steps to reproduce",
@@ -17,6 +21,15 @@ BUG_PROMPT = re.compile(
 )
 TEST_PATH = re.compile(
     r"(?:^|/)(?:tests?|__tests__)/|(?:^|/)test_[^/]*\.py$|_test\.(?:py|go)$|\.(?:test|spec)\.[jt]sx?$"
+)
+CLAIM_RUN = re.compile(
+    r"(?:\btracker(?:/cli\.py)?\W*\s(?:claim|start)\b|\bclaim\s+\S*\.basicly/ledger)(?!\s+(?:--help|-h)\b)"
+)
+SHELL_TOOLS = ("Bash", "PowerShell", "REPL")
+CLAIM_NOTE = (
+    "basicly: the commit hook refuses a code commit without a claimed record. If this task ends in "
+    "a commit and its record is not claimed yet, claim it now: {command}. Use the record that the "
+    "task names; when that is not clear, ask and do not guess."
 )
 NUDGES = {
     "test-discipline": (
@@ -107,6 +120,31 @@ def on_prompt(payload: dict, root: Path | None = None) -> Outcome | None:
     return context("UserPromptSubmit", [] if told else [NUDGES["root-cause"]])
 
 
+def rounds(held: dict) -> int:
+    found = held.get("rounds")
+    return found if type(found) is int else 0
+
+
+def homes(project: Path) -> tuple[Path, ...]:
+    main = project.parent.name.removesuffix(LANES)
+    if main and main != project.parent.name:
+        return project.parent, project.parent.with_name(main)
+    return project, project.parent / f"{project.name}{LANES}"
+
+
+def is_task_file(edited: str, root: Path | None) -> bool:
+    project = (root or HOOKS_DIR.parents[2]).resolve()
+    plain = Path(os.path.normpath(project / edited))
+    real = plain.resolve()
+    if "/.basicly/ledger/" in plain.as_posix():
+        return False
+    if any(path.is_relative_to(home) for path in (plain, real) for home in homes(project)):
+        return True
+    if real.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+        return False
+    return not any(folder in real.as_posix() for folder in AGENT_FOLDERS)
+
+
 def due(held: dict, edited: str) -> str | None:
     loaded = named(held, "skills")
     if TEST_PATH.search(edited.replace("\\", "/")):
@@ -118,15 +156,71 @@ def due(held: dict, edited: str) -> str | None:
     return None if wanted in loaded | named(held, "nudged") else wanted
 
 
+def shell_inputs(line: str) -> list[str]:
+    try:
+        content = json.loads(line)["message"]["content"]
+        return [
+            json.dumps(block["input"], ensure_ascii=False)
+            for block in content
+            if block["type"] == "tool_use" and block["name"] in SHELL_TOOLS
+        ]
+    except ValueError, LookupError, TypeError:
+        return []
+
+
+def ran_claim(transcript: object) -> bool:
+    if not isinstance(transcript, str):
+        return False
+    try:
+        with Path(transcript).open(encoding="utf-8", errors="replace") as lines:
+            return any(
+                CLAIM_RUN.search(text)
+                for line in lines
+                if '"tool_use"' in line and CLAIM_RUN.search(line)
+                for text in shell_inputs(line)
+            )
+    except OSError:
+        return False
+
+
+def claim_note(payload: dict, root: Path | None) -> str | None:
+    project = root or HOOKS_DIR.parents[2]
+    vault = (project / ".basicly-tracker.toml").is_file()
+    if not (vault or (project / ".basicly/ledger").is_dir()):
+        return None
+    if ran_claim(payload.get("transcript_path")):
+        return None
+    try:
+        typed = kit("locate").typed_in(KIT_DIR / "cli.py", project)
+    except FAILURES:
+        return None
+    command = f"{typed} claim .basicly/ledger RECORD"
+    if (project / ".basicly/ledger/redirect").is_file():
+        shown = f"`{command}`, then commit the ledger in the checkout that its redirect file names"
+    else:
+        shown = f"`{command}`" if vault else f"`{command} && git add .basicly/ledger`"
+    return CLAIM_NOTE.format(command=shown)
+
+
 def before_write(payload: dict, root: Path | None = None) -> Outcome | None:
     path = state_file(payload, root)
     tool_input = payload.get("tool_input")
     if path is None or not isinstance(tool_input, dict):
         return None
     edited = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    wanted = due(load(path), str(edited))
-    save(path, {"edited": True, "nudged": [wanted]} if wanted else {"edited": True})
-    return context("PreToolUse", [NUDGES[wanted]] if wanted else [])
+    held = load(path)
+    wanted = due(held, str(edited))
+    delta: dict = {"nudged": [wanted]} if wanted else {}
+    lines = [NUDGES[wanted]] if wanted else []
+    if is_task_file(str(edited), root):
+        if not held.get("edited") and (note := claim_note(payload, root)):
+            lines.append(note)
+        delta["edited"] = True
+        if held.get("reviewed"):
+            delta["edited_after"] = {str(rounds(held)): True}
+    if delta:
+        save(path, delta)
+    return context("PreToolUse", lines)
 
 
 def after_tool(payload: dict, root: Path | None = None) -> Outcome | None:
@@ -138,7 +232,8 @@ def after_tool(payload: dict, root: Path | None = None) -> Outcome | None:
     if tool == "Skill" and isinstance(tool_input.get("skill"), str):
         save(path, {"skills": [tool_input["skill"]]})
     elif tool == "Agent":
-        save(path, {"agents": [str(tool_input.get("subagent_type") or "general-purpose")]})
+        agent = str(tool_input.get("subagent_type") or "general-purpose")
+        save(path, {"agents": [agent], "reviewed": agent.endswith("reviewer")})
     return None
 
 

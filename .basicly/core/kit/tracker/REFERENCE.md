@@ -113,6 +113,28 @@ python3 .basicly/kit/tracker/cli.py update .basicly/ledger acme-a1b2 --status in
 python3 .basicly/kit/tracker/cli.py sync --urgent --vault path/to/vault.git
 ```
 
+### start
+
+Make one task and claim it. It first prints what it will do, and it sets a missing id prefix
+and a missing pseudonym. It writes nothing when the task is not ready, or when the repository
+holds another tracker to import. The reply names the `finish` command.
+
+```sh
+python3 .basicly/kit/tracker/cli.py start .basicly/ledger --type task --title "Reject an empty name" --why "An empty name makes a broken row." --check "When the name is empty, save shall raise ValueError."
+```
+
+### finish
+
+Run the check yourself first, and use `finish` only when it passes. `finish` takes what the check
+printed as `--result` and its command after `--`. It records the review and the evidence, closes
+the task and stages the ledger. It never starts the command. It writes nothing when the result is
+empty, when you do not hold the task, or when the task has more than one criterion. The reply
+names the commit subject.
+
+```sh
+python3 .basicly/kit/tracker/cli.py finish .basicly/ledger acme-a1b2 --result "Ran 1 test: OK" -- python3 -m unittest test_save
+```
+
 ### create
 
 Mint a record id and append its first events. `owed` in the output names what the record

@@ -63,6 +63,18 @@ instructions: |
   Inspect `isError`, `exit_code` and the tracker report after every call.
   Reconnect after changing `.basicly-tracker.toml`. Never replace the frozen ledger guard with a directory.
 
+  ## One task that you deliver now
+
+  Two commands do all tracker steps. No help call is needed.
+
+  ```sh
+  python3 .basicly/core/kit/tracker/cli.py start .basicly/ledger --type task --title "Reject an empty name" \
+    --why "An empty name makes a broken row." --check "When the name is empty, save shall raise ValueError."
+  python3 .basicly/core/kit/tracker/cli.py finish .basicly/ledger RECORD-ID --result "Ran 1 test: OK" -- python3 -m unittest test_save
+  ```
+
+  `start` files the task, sets a missing id prefix and a missing pseudonym, and claims the task. Run the check first. `finish` takes what it printed as `--result` and the command after `--`. It records the evidence, closes the task, stages the ledger and prints the commit subject. Stage your files and commit once. For a task with more than one criterion, use the steps below.
+
   ## Steps
 
   ```sh
