@@ -1117,9 +1117,9 @@ def _run_uv_update(runner: FakeRunner) -> None:
 def test_every_uv_installer_call_leaves_the_shell_files_alone() -> None:
     source = Path(prerequisites_module.__file__).read_text(encoding="utf-8")
 
-    assert source.count("astral.sh/uv/install.sh") == 1
+    assert "astral.sh/uv/install.sh" not in source
     assert source.count("UV_INSTALL_SCRIPT") >= 3
-    assert "| UV_NO_MODIFY_PATH=1 sh" in source
+    assert "UV_NO_MODIFY_PATH=1 sh <" in prerequisites_module.UV_INSTALL_SCRIPT
 
 
 def test_uv_update_skips_a_current_uv() -> None:
@@ -1132,7 +1132,7 @@ def test_uv_update_skips_a_current_uv() -> None:
 
     _run_uv_update(runner)
 
-    assert not any("astral.sh/uv/install.sh" in c[-1] for c in runner.commands)
+    assert not any("uv-installer.sh" in c[-1] for c in runner.commands)
     assert ("success", "uv 0.12.21 is up to date") in runner.reporter.messages
 
 
@@ -1146,7 +1146,7 @@ def test_uv_update_runs_the_installer_for_an_older_uv() -> None:
 
     _run_uv_update(runner)
 
-    installs = [c[-1] for c in runner.commands if "astral.sh/uv/install.sh" in c[-1]]
+    installs = [c[-1] for c in runner.commands if "uv-installer.sh" in c[-1]]
     assert installs
     assert all("UV_NO_MODIFY_PATH=1 sh" in script for script in installs)
 
@@ -1169,7 +1169,7 @@ def test_uv_from_the_release_batch_runs_the_installer_only_when_needed(
     with mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=False):
         prerequisites_module._finish_uv(cast(Runner, runner), platform, result, update=update)
 
-    ran = [c for c in runner.commands if "astral.sh/uv/install.sh" in c[-1]]
+    ran = [c for c in runner.commands if "uv-installer.sh" in c[-1]]
     assert bool(ran) is installs
     assert all(c[:4] == ["wsl", "-d", "Ubuntu", "--exec"] for c in ran)
     assert len(runner.commands) == len(ran)
@@ -1187,7 +1187,7 @@ def test_uv_falls_back_to_its_own_check_when_the_batch_gives_no_answer() -> None
     with mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=False):
         prerequisites_module._finish_uv(cast(Runner, runner), platform, None, update=True)
 
-    assert not any("astral.sh/uv/install.sh" in c[-1] for c in runner.commands)
+    assert not any("uv-installer.sh" in c[-1] for c in runner.commands)
     assert ("success", "uv 0.12.21 is up to date") in runner.reporter.messages
 
 
@@ -1786,6 +1786,17 @@ def test_a_dry_run_on_a_windows_host_reports_no_release_failure() -> None:
         ensure_starship(runner, platform, update=True)
 
     assert runner.failures == []
+
+
+def test_a_linux_host_installs_starship_from_the_checked_release() -> None:
+    runner = FakeRunner()
+
+    with mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=False):
+        ensure_starship(
+            cast(Runner, runner), make_platform(OperatingSystem.LINUX, PackageManager.APT)
+        )
+
+    assert [command[4:7] for command in runner.commands] == [["starship/starship", "starship", "0"]]
 
 
 def test_a_failed_wsl_starship_check_raises_its_reason() -> None:

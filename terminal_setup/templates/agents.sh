@@ -487,6 +487,7 @@ print_leftovers() {
 
 needs() { ((FORCE)) || [[ "$(get ST "$1")" != ok ]]; }
 
+__CHECKED_DOWNLOAD__
 install_claude() { __CLAUDE_INSTALL__; }
 install_codex() { __CODEX_INSTALL__; }
 install_copilot() { __COPILOT_INSTALL__; }

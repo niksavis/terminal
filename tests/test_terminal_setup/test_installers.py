@@ -1,0 +1,266 @@
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import textwrap
+from pathlib import Path
+
+import pytest
+
+from terminal_setup import agents, installers, release_install
+from terminal_setup.prerequisites import STARSHIP_RELEASE, UV_INSTALL_SCRIPT
+
+ROOT = Path(__file__).resolve().parents[2]
+TAG = "v9.9.9"
+CLAUDE_BASE = "https://downloads.claude.ai/claude-code-releases"
+CLAUDE_PLATFORMS = ("linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64")
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="runs POSIX shell scripts")
+
+_FAKE_CURL = """#!/bin/sh
+out=""
+prev=""
+for arg in "$@"; do
+  case "$prev" in -*o) out=$arg ;; esac
+  prev=$arg
+done
+url=$prev
+echo "$url" >>"$FAKE_WEB/requests"
+case "$url" in
+  */releases/latest) printf '%stag/v9.9.9' "${url%latest}"; exit 0 ;;
+esac
+file="$FAKE_WEB/$(printf '%s' "$url" | tr '/:' '__')"
+[ -f "$file" ] || exit 22
+if [ -n "$out" ]; then cat "$file" >"$out"; else cat "$file"; fi
+"""
+_TOOLS = [
+    "awk",
+    "basename",
+    "cat",
+    "chmod",
+    "gzip",
+    "mkdir",
+    "mktemp",
+    "rm",
+    "sed",
+    "sh",
+    "sha256sum",
+    "shasum",
+    "tar",
+    "tr",
+    "uname",
+]
+_PROGRAM = b'#!/bin/sh\necho "$(basename "$0") $*" >>"$RAN"\n'
+_INSTALLER = b'echo "installer $CODEX_NON_INTERACTIVE$UV_NO_MODIFY_PATH" >>"$RAN"\n'
+
+
+def _archive() -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        member = tarfile.TarInfo("copilot")
+        member.size = len(_PROGRAM)
+        member.mode = 0o755
+        archive.addfile(member, io.BytesIO(_PROGRAM))
+    return buffer.getvalue()
+
+
+def _release_page(names: tuple[str, ...], digest: str | None, repo: str) -> bytes:
+    others = [("aaa-first", "sha256:" + "0" * 64), ("zzz-last", "sha256:" + "1" * 64)]
+    assets = [others[0], *((name, digest) for name in names), others[1]]
+    return json.dumps(
+        {
+            "name": TAG,
+            "assets": [
+                {
+                    "name": name,
+                    "digest": value,
+                    "browser_download_url": f"https://github.com/{repo}/releases/download/{TAG}/{name}",
+                }
+                for name, value in assets
+            ],
+        },
+        indent=2,
+    ).encode()
+
+
+def _public_page(names: tuple[str, ...], digest: str, repo: str) -> bytes:
+    return "\n".join(
+        f'<a href="/{repo}/releases/download/{TAG}/{name}" rel="nofollow">\n'
+        f"<span>{name}</span></a>\n<span>{value}</span>"
+        for name, value in (("aaa-first", "sha256:" + "0" * 64), *((n, digest) for n in names))
+    ).encode()
+
+
+COPILOT_FILES = tuple(f"copilot-{platform}.tar.gz" for platform in CLAUDE_PLATFORMS)
+RELEASES = {
+    "codex": ("openai/codex", ("install.sh",), _INSTALLER),
+    "copilot": ("github/copilot-cli", COPILOT_FILES, _archive()),
+    "uv": ("astral-sh/uv", ("uv-installer.sh",), _INSTALLER),
+    "install.sh": ("astral-sh/uv", ("uv-installer.sh",), _INSTALLER),
+}
+RUNS = {
+    "claude": ["claude install"],
+    "codex": ["installer 1"],
+    "copilot": ["copilot installed"],
+    "uv": ["installer 1"],
+    "install.sh": ["installer ", "uvx"],
+}
+
+
+def _script(name: str) -> str:
+    if name == "install.sh":
+        return (ROOT / "install.sh").read_text(encoding="utf-8")
+    if name == "uv":
+        return UV_INSTALL_SCRIPT
+    return agents.shell_install_script(name, unattended=True)
+
+
+def _payload(name: str) -> bytes:
+    return _PROGRAM if name == "claude" else RELEASES[name][2]
+
+
+def _pages(name: str, digest: str | None) -> dict[str, bytes]:
+    if name == "claude":
+        checksum = {} if digest is None else {"checksum": digest.removeprefix("sha256:")}
+        platforms = {
+            platform + libc: {"binary": "claude", **checksum, "size": 1}
+            for platform in CLAUDE_PLATFORMS
+            for libc in ("", "-musl")
+        }
+        manifest = json.dumps({"version": "9.9.9", "platforms": platforms}, indent=2)
+        return {
+            f"{CLAUDE_BASE}/latest": b"9.9.9",
+            f"{CLAUDE_BASE}/9.9.9/manifest.json": manifest.encode(),
+            **{f"{CLAUDE_BASE}/9.9.9/{platform}/claude": _PROGRAM for platform in platforms},
+        }
+    repo, names, payload = RELEASES[name]
+    return {
+        f"https://api.github.com/repos/{repo}/releases/tags/{TAG}": _release_page(
+            names, digest, repo
+        ),
+        **{f"https://github.com/{repo}/releases/download/{TAG}/{file}": payload for file in names},
+    }
+
+
+def _run(
+    tmp_path: Path, name: str, pages: dict[str, bytes]
+) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
+    web, stubs, home = tmp_path / "web", tmp_path / "stubs", tmp_path / "home"
+    for folder in (web, stubs, home):
+        folder.mkdir()
+    for url, content in pages.items():
+        (web / re.sub("[/:]", "_", url)).write_bytes(content)
+    for stub, text in (("curl", _FAKE_CURL), ("uvx", '#!/bin/sh\necho uvx >>"$RAN"\n')):
+        (stubs / stub).write_text(text, encoding="utf-8")
+        (stubs / stub).chmod(0o755)
+    for tool in _TOOLS:
+        if (found := shutil.which(tool)) is not None:
+            (stubs / tool).symlink_to(found)
+    ran = tmp_path / "ran"
+    result = subprocess.run(
+        ["sh", "-c", _script(name)],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={
+            "HOME": str(home),
+            "PATH": str(stubs),
+            "FAKE_WEB": str(web),
+            "RAN": str(ran),
+        },
+    )
+    calls = ran.read_text(encoding="utf-8").splitlines() if ran.exists() else []
+    if (home / ".local" / "bin" / "copilot").exists():
+        calls.append("copilot installed")
+    assert list((home / ".cache").glob("*")) == [], "the scratch folder stays"
+    return result, calls, (web / "requests").read_text(encoding="utf-8")
+
+
+def _digest(payload: bytes) -> str:
+    return "sha256:" + hashlib.sha256(payload).hexdigest()
+
+
+@pytest.mark.parametrize("name", sorted(RUNS))
+def test_an_installer_runs_when_the_published_checksum_matches(tmp_path: Path, name: str) -> None:
+    result, calls, _requests = _run(tmp_path, name, _pages(name, _digest(_payload(name))))
+
+    assert result.returncode == 0, result.stderr
+    assert calls == RUNS[name]
+
+
+@pytest.mark.parametrize("name", sorted(RUNS))
+@pytest.mark.parametrize(
+    ("digest", "reason"),
+    [
+        ("sha256:" + "a" * 64, "the sha256 does not match the published one"),
+        (None, "the vendor publishes no sha256"),
+    ],
+)
+def test_an_installer_without_a_valid_checksum_never_runs(
+    tmp_path: Path, name: str, digest: str | None, reason: str
+) -> None:
+    result, calls, requests = _run(tmp_path, name, _pages(name, digest))
+
+    assert result.returncode != 0
+    assert reason in result.stderr
+    assert calls == []
+    assert not re.search(r"claude\.ai/install|gh\.io|chatgpt\.com|astral\.sh/uv", requests)
+
+
+@pytest.mark.parametrize("digest", ["sha256:" + "a" * 64, ""])
+def test_starship_without_a_valid_checksum_is_not_installed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, digest: str
+) -> None:
+    repo, binary, patterns = STARSHIP_RELEASE
+    file = "starship-x86_64-unknown-linux-musl.tar.gz"
+    url = f"https://github.com/{repo}/releases/download/{TAG}/{file}"
+    release = {"assets": [{"name": file, "browser_download_url": url, "digest": digest}]}
+    monkeypatch.setattr(release_install, "_tag_of", lambda _repo: TAG)
+    monkeypatch.setattr(release_install, "release_of", lambda _repo, _tag: release)
+    monkeypatch.setattr(release_install, "fetch", lambda _url: _archive())
+    monkeypatch.setattr(release_install.platform, "machine", lambda: "x86_64")
+
+    with pytest.raises(release_install.InstallError, match=r"refusing it|checksum mismatch"):
+        release_install.run(repo, binary, True, list(patterns), tmp_path / "bin", tmp_path / "s")
+
+    assert not (tmp_path / "bin").exists()
+
+
+@pytest.mark.parametrize(
+    ("digest", "runs"), [(_digest(_INSTALLER), True), ("sha256:" + "a" * 64, False)]
+)
+def test_the_public_release_page_gives_the_checksum_when_the_api_refuses(
+    tmp_path: Path, digest: str, *, runs: bool
+) -> None:
+    repo, names, payload = RELEASES["codex"]
+    pages = {
+        f"https://github.com/{repo}/releases/expanded_assets/{TAG}": _public_page(
+            names, digest, repo
+        ),
+        f"https://github.com/{repo}/releases/download/{TAG}/install.sh": payload,
+    }
+
+    result, calls, _requests = _run(tmp_path, "codex", pages)
+
+    assert (result.returncode == 0) is runs, result.stderr
+    assert calls == (RUNS["codex"] if runs else [])
+
+
+def test_the_bootstrap_carries_the_same_check_as_setup() -> None:
+    text = (ROOT / "install.sh").read_text(encoding="utf-8")
+
+    assert installers.CHECKED_DOWNLOAD in text
+    assert textwrap.indent(installers.uv_install(), "  ") in text
+
+
+def test_no_linux_installer_pipes_a_download_into_a_shell() -> None:
+    texts = [_script(name) for name in RUNS] + [agents.render_agents_command("agents")]
+
+    for text in texts:
+        assert not re.search(r"curl[^\n]*\|\s*(?:\S+=\S+\s+)*(?:ba)?sh\b", text)

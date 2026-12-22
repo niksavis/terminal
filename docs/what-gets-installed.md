@@ -224,12 +224,12 @@ Run from Windows, setup writes the key in the WSL home and in `%USERPROFILE%\.cl
 
 ## Where each tool comes from
 
-`~/.local/bin` means the user's own folder. It needs no administrator rights. In this table, "release" means the latest GitHub release, checked against its sha256 digest. "Vendor installer" means the installer script that the tool's vendor publishes.
+`~/.local/bin` means the user's own folder. It needs no administrator rights. In this table, "release" means the latest GitHub release, checked against its sha256 digest. "Vendor installer" means the installer that the tool's vendor publishes. In WSL, on Linux and on macOS, setup checks its sha256 before it runs, see [Checked downloads](#checked-downloads).
 
 | Tool | WSL distro | Windows host | Linux host (default) | macOS host |
 | --- | --- | --- | --- | --- |
 | WezTerm | ✗ from Windows. Inside WSL, when it is missing: the nightly AppImage into `~/.local/bin`. With `--system-install`: the WezTerm apt repository | release zip into `%LOCALAPPDATA%\Programs\WezTerm`, with a WezTerm entry in the Start menu. Skipped when `wezterm` is on PATH, in `C:\Program Files\WezTerm`, or installed by winget | apt (the WezTerm apt repository), pacman or dnf. With `--no-sudo`, or when the apt repository fails: the nightly AppImage into `~/.local/bin` | Homebrew cask |
-| starship | release into `~/.local/bin` (from Windows), vendor installer into `~/.local/bin` (inside WSL) | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | vendor installer into `~/.local/bin` | Homebrew |
+| starship | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `~/.local/bin` | Homebrew |
 | zsh, tmux, tree | apt, as root | ✗ | package manager | Homebrew |
 | git, curl, wget | must be present | ✗ | must be present | must be present |
 | podman, bubblewrap, socat, libatomic1, xz-utils, podman-docker | apt, as root | ✗ | ✗ | ✗ |
@@ -242,8 +242,8 @@ Run from Windows, setup writes the key in the WSL home and in `%USERPROFILE%\.cl
 | Node.js 26 | nodejs.org archive into `~/.local` | nodejs.org zip into `%LOCALAPPDATA%\Programs\nodejs` | nodejs.org archive into `~/.local` | nodejs.org archive into `~/.local` |
 | img-zoom | `uv tool install` | `uv tool install` | `uv tool install` | `uv tool install` |
 | Claude Code | vendor installer into `~/.local/bin` | vendor installer into `%USERPROFILE%\.local\bin` | vendor installer into `~/.local/bin` | vendor installer into `~/.local/bin` |
-| Codex | vendor installer (`chatgpt.com/codex/install.sh`) into `~/.local/bin` | vendor installer (`chatgpt.com/codex/install.ps1`) into `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` | vendor installer into `~/.local/bin` | vendor installer into `~/.local/bin` |
-| Copilot CLI | vendor installer (`gh.io/copilot-install`) into `~/.local/bin` | `npm install -g @github/copilot` into the Node.js folder, `%LOCALAPPDATA%\Programs\nodejs` when setup installed Node.js | vendor installer into `~/.local/bin` | vendor installer into `~/.local/bin` |
+| Codex | vendor installer (`install.sh` of the GitHub release) into `~/.local/bin` | vendor installer (`chatgpt.com/codex/install.ps1`) into `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` | vendor installer into `~/.local/bin` | vendor installer into `~/.local/bin` |
+| Copilot CLI | release into `~/.local/bin` | `npm install -g @github/copilot` into the Node.js folder, `%LOCALAPPDATA%\Programs\nodejs` when setup installed Node.js | release into `~/.local/bin` | release into `~/.local/bin` |
 | VS Code Remote - WSL extension | | when `code` is on PATH | ✗ | ✗ |
 | herdr, only with `--herdr` | release into `~/.local/bin` | ✗ | release into `~/.local/bin` | Homebrew |
 
@@ -252,6 +252,23 @@ On WSL and on Debian or Ubuntu, setup links `fd` to `fdfind` and `bat` to `batca
 On Linux outside WSL, `--no-sudo` makes setup run no sudo command. It skips the package-manager tools and prints the command that installs zsh, tmux, git, curl, wget, gpg and xz. It puts lazygit into `~/.local/bin`, installs WezTerm as the nightly AppImage into `~/.local/bin`, and skips the default shell change.
 
 To see where each tool and agent is, run setup with `--only report`. It prints the path of each one.
+
+### Checked downloads
+
+In WSL, on Linux and on macOS, setup, `install.sh` and the `agents` command check the sha256 of these files before they run them:
+
+| Tool | Checked file | Published checksum |
+| --- | --- | --- |
+| uv | `uv-installer.sh` of the GitHub release | GitHub release digest |
+| Codex | `install.sh` of the GitHub release | GitHub release digest |
+| Copilot CLI, starship | the release archive | GitHub release digest |
+| Claude Code | the program file | `manifest.json` of that version on `downloads.claude.ai` |
+
+When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead.
+
+The checksum comes from the host that also serves the file, or from the GitHub page of the same release. So the check finds a damaged or mixed download. It does not protect you when an attacker controls the vendor's host or release. Setup does not check the GPG signature that Anthropic publishes for `manifest.json`.
+
+On Windows, setup still runs the installers of uv, Claude Code and Codex without this check.
 
 ## Tools that are already on Windows
 
@@ -314,7 +331,7 @@ When a config file differs from the template, setup keeps the old file as `<file
 - Agent-first CLI tools: `lazygit`, `git-lfs`, `direnv`, `just`, `fzf`, `fd`/`fd-find`, `bat`, `ripgrep`, `jq`, `yq`, `shellcheck`, `tree`, `xh`, `ast-grep`, `sd`, `git-delta`, `typos`, `gitleaks`, `hyperfine`, `duckdb`, `gh`, `uv`
 - Agent image tool: `img-zoom`, installed with `uv tool install`. It crops a pixel box from an image file and magnifies it so an agent can read fine detail. Run from Windows, setup installs it both in WSL and natively on Windows (its folder goes on the user PATH); run inside WSL or on Linux/macOS, it installs it there. uv installs it from a copy setup keeps in `~/.local/share/terminal-setup/img_zoom_tool` (Windows: `%LOCALAPPDATA%\terminal-setup\img_zoom_tool`), so `uv tool upgrade` keeps working after `uv cache clean`. After an install, setup writes a stamp file `.terminal-setup-stamp` in that copy. The stamp holds a digest of the img-zoom source. A rerun skips the install while the stamp matches, the stamp is less than 30 days old and `img-zoom` exists. So setup refreshes img-zoom and its dependencies (Pillow, OpenCV) when the img-zoom source changes and at least every 30 days. `img-zoom --python` prints its Python, which has Pillow and OpenCV for measuring scripts (Pillow only on Windows on ARM, where OpenCV publishes no build)
 - Runtimes: Python 3.14 from `uv python install 3.14 --default`, which puts `python` and `python3` in `~/.local/bin`; every run upgrades a uv-managed 3.14 to the latest patch. `node` (latest v26): user-local in `~/.local` on WSL, Linux and macOS, and on Windows from the official zip into `%LOCALAPPDATA%\Programs\nodejs`, checked against `SHASUMS256.txt` and added to the user PATH. npm installs global packages into that folder, so they stay when Node.js is updated. Setup warns when an older Node.js elsewhere may come first on PATH
-- Coding agents (only with `--agents`): each agent comes from the method that its vendor puts first. Claude Code from its native installer (`claude.ai/install.sh`, `claude.ai/install.ps1`). OpenAI Codex from its installer (`chatgpt.com/codex/install.sh`, `install.ps1`); with `--unattended`, setup sets `CODEX_NON_INTERACTIVE=1`, so the installer asks nothing and keeps an existing npm copy. GitHub Copilot CLI from its installer `gh.io/copilot-install` in WSL, Linux and macOS, and with `npm install -g @github/copilot` on Windows, because that installer only calls winget on Windows. Run from Windows, setup installs them in WSL and natively on Windows. An agent that is already on PATH is skipped. In WSL, a Windows copy under `/mnt` does not count. Setup installs only the agents that you name, and every run runs `<agent> update` for each agent that is installed
+- Coding agents (only with `--agents`): each agent comes from the method that its vendor puts first. Claude Code from its native program, which installs itself (on Windows `claude.ai/install.ps1`). OpenAI Codex from the `install.sh` of its GitHub release (on Windows `chatgpt.com/codex/install.ps1`); with `--unattended`, setup sets `CODEX_NON_INTERACTIVE=1`, so the installer asks nothing and keeps an existing npm copy. GitHub Copilot CLI from its GitHub release in WSL, Linux and macOS, and with `npm install -g @github/copilot` on Windows. Run from Windows, setup installs them in WSL and natively on Windows. An agent that is already on PATH is skipped. In WSL, a Windows copy under `/mnt` does not count. Setup installs only the agents that you name, and every run runs `<agent> update` for each agent that is installed
 - Config files: `wezterm.lua`, `.tmux.conf`, `.zshrc`, `starship.toml`, micro `settings.json`, `~/.claude/statusline.sh` (Claude Code status line) and `~/.claude/skills/img-zoom/SKILL.md` (tells Claude Code that `img-zoom` exists), both only when the `~/.claude` folder exists and `--skip-claude` is not set. The skill goes to each side where `img-zoom` is installed: the WSL home and, when setup runs from Windows, `%USERPROFILE%\.claude`
 - Claude Code skills from [basicly](https://github.com/niksavis/basicly): `~/.claude/skills/cli-tools`, with one reference file for each of 22 tools in `cli-tools/references/`. The setup package carries these files. They are the files that `basicly skills-user cli-tools` writes at the basicly version this repository pins, and a CI check fails when they differ. Setup copies them and downloads nothing for this step, so the skill installs also when GitHub is unreachable. Run from Windows, setup writes it in the WSL home and in `%USERPROFILE%\.claude`. A rerun removes the separate `tool-<name>` skills that older versions of setup wrote, and leaves every skill that you wrote yourself alone. A `cli-tools` skill without the basicly marker line is yours, and setup keeps it. Setup records the pinned basicly wheel in `~/.local/share/terminal-setup/cli-tools-skill` (on Windows `%LOCALAPPDATA%\terminal-setup\cli-tools-skill`), and a rerun skips the copy while that record equals the pinned version and the skill file exists. It is skipped when `~/.claude` is missing, and `--skip-claude` skips it
 

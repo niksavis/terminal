@@ -146,15 +146,15 @@ A corporate firewall or proxy must allow these hosts. The list comes from the se
 | Host | Used for |
 | --- | --- |
 | `github.com`, `api.github.com`, and the GitHub release download host `release-assets.githubusercontent.com` | `install.ps1` and `install.sh`, the setup archive, each tool release, the release digests |
-| `astral.sh` | The uv installer. uv also downloads Python from GitHub |
+| `astral.sh` | The uv installer on Windows. WSL, Linux and macOS take it from the GitHub release. uv also downloads Python from GitHub |
 | `pypi.org`, `files.pythonhosted.org` | The setup package dependencies and the img-zoom dependencies (Pillow, OpenCV) |
 | `nodejs.org` | Node.js archives and their checksums |
-| `starship.rs` | The starship installer on Linux, and inside WSL |
 | The Ubuntu `apt` mirrors | The WSL system packages |
 | `apt.fury.io` | The WezTerm `apt` repository on Linux outside WSL |
-| `claude.ai`, `downloads.claude.ai` | The Claude Code installer and its download, only with `--agents` |
-| `chatgpt.com`, `releases.openai.com` | The Codex installer and its download, only with `--agents` |
-| `gh.io` | The Copilot CLI installer in WSL, Linux and macOS, only with `--agents` |
+| `claude.ai` | The Claude Code installer on Windows, only with `--agents` |
+| `downloads.claude.ai` | The Claude Code program and its checksums, only with `--agents` |
+| `chatgpt.com` | The Codex installer on Windows, only with `--agents` |
+| `releases.openai.com` | The Codex download, only with `--agents` |
 | `registry.npmjs.org` | Copilot CLI on Windows, only with `--agents` |
 | The VS Code Marketplace | The Remote - WSL extension |
 
