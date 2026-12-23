@@ -28,13 +28,21 @@ DG_APPROVAL = re.compile(
 DG_APPROVAL_AGE = timedelta(minutes=60)
 DG_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 DG_FORCE = frozenset(RULES["force_push"]["flags"])
-DG_ADVICE = (
-    "this discards uncommitted work and is an ask-first item; undo your own edit by "
-    "editing the file back, or ask the Orchestrator. After an approval, name it as a prefix "
+DG_AFTER = (
+    " After an approval, name it as a prefix "
     "of the same command: BASICLY_APPROVAL=<record>@<entry stamp, UTC, under 60 minutes "
     "old> git ...; the use is logged to .basicly/usage/approvals.jsonl. The owner can run "
     "it himself with ! <command>. Reading forms pass: git restore --staged, git stash "
     "list, git stash show, git clean -n."
+)
+DG_ADVICE = (
+    "this discards uncommitted work and is an ask-first item; undo your own edit by "
+    "editing the file back, or ask the Orchestrator." + DG_AFTER
+)
+DG_STASH_ADVICE = (
+    "all worktrees of a repository share one list of stashes, so a pop or an apply can take the "
+    "entry of another session, and a drop or a clear deletes entries. This is an ask-first item. "
+    "To keep unfinished work, commit it on your own branch, or ask the Orchestrator." + DG_AFTER
 )
 DG_FORCE_ADVICE = (
     "a force-push rewrites a pushed branch and stays with the owner; no approval prefix "
@@ -125,7 +133,9 @@ def dg_approval_of(tokens: list[str], now: datetime) -> str | None:
     return None
 
 
-def dg_discarding(command: str, now: datetime | None = None) -> list[tuple[str, str | None]]:
+def dg_discarding(
+    command: str, now: datetime | None = None
+) -> list[tuple[str, str | None, list[str]]]:
     found = []
     moment = now or datetime.now(UTC)
     for segment in split_pipeline_segments(strip_heredocs(command)):
@@ -134,8 +144,9 @@ def dg_discarding(command: str, now: datetime | None = None) -> list[tuple[str, 
         while tokens and DG_ASSIGNMENT.match(tokens[0]):
             assigned.append(tokens[0])
             tokens = tokens[1:]
-        if tokens and Path(tokens[0]).name == "git" and dg_discards(dg_git_words(tokens)):
-            found.append((segment.strip(), dg_approval_of(assigned, moment)))
+        words = dg_git_words(tokens) if tokens and Path(tokens[0]).name == "git" else []
+        if dg_discards(words):
+            found.append((segment.strip(), dg_approval_of(assigned, moment), words))
     return found
 
 
@@ -176,12 +187,14 @@ def discard_guard(payload: dict) -> Outcome | None:
         return nested
     forced = dg_force_pushing(command)
     found = dg_discarding(command)
-    refused = [segment for segment, approval in found if approval is None]
+    refused = [(segment, words) for segment, approval, words in found if approval is None]
     if forced or refused:
-        shown, advice = (forced[0], DG_FORCE_ADVICE) if forced else (refused[0], DG_ADVICE)
+        shown, words = refused[0] if refused else ("", [])
+        advice = DG_STASH_ADVICE if words[:1] == ["stash"] else DG_ADVICE
+        shown, advice = (forced[0], DG_FORCE_ADVICE) if forced else (shown, advice)
         return refuse(f"discard-guard: refusing {shown!r}: {advice}")
     cwd = str(payload.get("cwd") or ".")
-    for segment, approval in found:
+    for segment, approval, _words in found:
         if approval is not None and not dg_log(cwd, approval, segment):
             return refuse("discard-guard: cannot log the approval; no .basicly folder")
     return None

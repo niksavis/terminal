@@ -33,8 +33,9 @@ slots:
   constraints:
     - text: |
         - **One Overseer, under one orchestrator.** the STEER-IT seat hook refuses
-          every tool call of a session that does not hold the seat. Run
-          `steer-it overseer check` when it refuses you, and stop.
+          every tool call of a session that does not hold the seat. When it
+          refuses you, end the session. Do not run `steer-it overseer check`
+          yourself: only the person or the orchestrator runs it.
         - **Write only in your own lane worktree**, made with
           `basicly worktree create`, and in the workspace files
           `.basicly-local/overseer/memory.md` and `state.json`.

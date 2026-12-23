@@ -300,7 +300,7 @@ def _fold_script(root: Path, args: argparse.Namespace) -> str:
     return found
 
 
-def _frozen_install(ledger: Path) -> bool:
+def frozen_install(ledger: Path) -> bool:
     freeze = _load("ledger_freeze.py", "basicly_tracker_kit_ledger_freeze")
     try:
         frozen = freeze.check(ledger) is not None
@@ -382,7 +382,7 @@ def main(argv: Any = None) -> int:
     ledger = Path(args.ledger) if args.ledger else _HERE.parent.parent / "ledger"
     if not ledger.is_absolute():
         ledger = root / ledger
-    _frozen_install(ledger)
+    frozen_install(ledger)
     within = ensure_ledger(root, ledger, dry_run=args.dry_run, stream=sys.stdout)
     if args.pin:
         pin_ledger(

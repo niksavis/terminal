@@ -20,6 +20,7 @@ from guard_commands import (
     rg_replace_guard,
 )
 from guard_git import discard_guard, discard_guard_could_fire
+from guard_github import DELETE_CHECK
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
 from guard_scripts import script_check
@@ -86,6 +87,7 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check(
         "local-test-guard", ("Bash", "PowerShell"), local_test_guard, local_test_guard_could_fire
     ),
+    Check(*DELETE_CHECK),
     Check("windows-program-guard", ("Bash",), windows_guard, windows_could_fire),
     Check("step-nudge", ("Edit", "Write", "MultiEdit", "NotebookEdit"), before_write),
 )

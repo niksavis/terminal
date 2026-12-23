@@ -274,7 +274,7 @@ hooks:
     manager: copilot
     dispatch: guard
   - id: local-test-guard
-    description: "Refuse a local test set: pytest with no file, a folder, an unchanged file that no held record plans and that names no changed module, or more than 5 files that only name one, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2, basicly-4gtwwsw.38909)."
+    description: "Refuse a local test set, a repeated run and artificial load: a whole suite of pytest, unittest, cargo, go, node, vitest or npm, a test file of pytest that is not changed, planned or of a changed module, more than 5 test files of another runner when one is not changed, a test in a loop, a third run of the same tests, a repeat flag, more than 4 workers, stress, a loop that does nothing, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2, basicly-4gtwwsw.38909, basicly-wqju0f6)."
     script: guard.py
     stage: pretooluse
     manager: claude
@@ -289,6 +289,26 @@ hooks:
     dispatch: guard
   - id: local-test-guard-copilot
     description: "Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la)."
+    script: guard.py
+    stage: pretooluse
+    manager: copilot
+    dispatch: guard
+  - id: github-delete-guard
+    description: "Refuse a delete of a repository, a release, a tag or a branch through gh api, in each spelling of the method (basicly-t7gbmh7)."
+    script: guard.py
+    stage: pretooluse
+    manager: claude
+    matcher: Bash|PowerShell
+    dispatch: guard
+  - id: github-delete-guard-codex
+    description: "Refuse the same delete through gh api in a Codex session (basicly-t7gbmh7)."
+    script: guard.py
+    stage: pretooluse
+    manager: codex
+    matcher: Bash
+    dispatch: guard
+  - id: github-delete-guard-copilot
+    description: "Refuse the same delete through gh api in a Copilot session (basicly-t7gbmh7)."
     script: guard.py
     stage: pretooluse
     manager: copilot

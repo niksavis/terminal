@@ -23,6 +23,13 @@ PK_ADVICE = (
     "  pkill -f '[m]argin'      # a bracket class does not match its own text\n"
     "  kill <pid>               # take the PID from pgrep -a '[m]argin' or a pid file"
 )
+PG_ADVICE = (
+    "the pattern is also in the command line of the shell that runs this command, so "
+    "pgrep can list that shell too. It then ends with exit 0 when nothing else matches, and "
+    "a loop that waits for no match never ends. Use one of:\n"
+    "  pgrep -af '[m]argin'     # a bracket class does not match its own text\n"
+    "  kill -0 <pid>            # exit 0 while your process with this PID runs"
+)
 
 
 def pk_matches_full_line(options: list[str]) -> bool:
@@ -73,7 +80,8 @@ def pkill_self_match(payload: dict) -> Outcome | None:
     if not found:
         return None
     subject = ", ".join(f"`{item}`" for item in found)
-    return refuse(f"pkill-self-match: refusing {subject}: {PK_ADVICE}")
+    advice = PK_ADVICE if any(item.startswith("pkill") for item in found) else PG_ADVICE
+    return refuse(f"pkill-self-match: refusing {subject}: {advice}")
 
 
 LH_PREFIXES = frozenset({"sudo", "exec", "command", "nohup", "npx", "env"})

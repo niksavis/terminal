@@ -75,7 +75,7 @@ def launch(stage: str, arguments: list[str], root: Path, runner: Runner) -> int:
         if not adds_commits(root, env["BASICLY_PUSH_REFS"]):
             print(PUSH_SKIPPED, file=sys.stderr)
             return 0
-    foreign = run_foreign_hook(root, arguments, raw)
+    foreign = run_foreign_hook(root, stage, arguments, raw)
     if foreign:
         return foreign
     with tempfile.TemporaryDirectory(prefix="basicly-hook-") as directory:

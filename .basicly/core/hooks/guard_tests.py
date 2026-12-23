@@ -7,9 +7,12 @@ import shlex
 import subprocess  # nosec B404
 import sys
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 
+from guard_plain import lifted
 from guard_related import Present, Related, judged, module_test
+from guard_runs import ADVICE, WORTH, Facts, added_refusal
 from guard_shell import (
     Outcome,
     deny_json,
@@ -22,11 +25,6 @@ from guard_shell import (
     tool_arguments,
 )
 
-LT_ALLOWED = (
-    "run the one test file you changed, for example uv run pytest tests/test_x.py -q, "
-    "or the staged checks: uv run basicly verify --mode staged --affected; "
-    "CI runs the full suite on the pull request"
-)
 LT_PYTEST_VALUE_FLAGS = frozenset({
     "-k",
     "-m",
@@ -291,9 +289,33 @@ def remembered(compute: Changed) -> Changed:
     return once
 
 
+def lt_facts() -> Facts:
+    return Facts(
+        cache(lt_changed_files),
+        cache(lt_planned_files),
+        lambda folder, name: bool(lt_git(folder, "ls-files", "--error-unmatch", "--", name)),
+    )
+
+
+def lt_lifted(command: str, cwd: Path, facts: Facts) -> bool:
+    def asked(arguments: list[str], grown: frozenset[str]) -> str | None:
+        return lt_pytest(
+            arguments,
+            lambda: grown,
+            lambda: facts.planned(cwd),
+            lambda path: module_test(cwd, path, facts.changed(cwd) or frozenset()),
+            lambda path: (cwd / path).is_file(),
+        )
+
+    try:
+        return lifted(command, cwd, lambda: facts.changed(cwd), lt_paths, asked)
+    except OSError, ValueError:
+        return False
+
+
 def local_test_guard_could_fire(payload: dict) -> bool:
     text = flat(lt_command(payload) or "")
-    return (
+    return bool(WORTH.search(text)) or (
         "pytest" in text
         or "py.test" in text
         or (("npm" in text or "yarn" in text) and "test" in text)
@@ -307,16 +329,20 @@ def local_test_guard(payload: dict) -> Outcome | None:
         return None
     if nested := nesting_refusal(command):
         return nested
-    cwd = lt_directory(command, Path(str(payload.get("cwd") or ".")))
-    changed = remembered(lambda: lt_changed_files(cwd))
+    start = Path(str(payload.get("cwd") or "."))
+    cwd, facts, advice = lt_directory(command, start), lt_facts(), ADVICE
+    changed = remembered(lambda: facts.changed(cwd))
     found = lt_refusal(
         command,
         changed,
-        lambda: lt_planned_files(cwd),
+        lambda: facts.planned(cwd),
         lambda path: module_test(cwd, path, changed() or frozenset()),
         lambda path: (cwd / path).is_file(),
     )
+    tool = str(payload.get("tool_name") or payload.get("toolName") or "").lower()
+    if not found or (tool == "bash" and lt_lifted(command, cwd, facts)):
+        found, advice = added_refusal(command, tool == "powershell", start, facts)
     if not found:
         return None
-    reason = f"local-test-guard: refusing {found}. Local runs stay small: {LT_ALLOWED}"
+    reason = f"local-test-guard: refusing {found}. {advice}"
     return refuse(reason, deny_json(payload, reason))

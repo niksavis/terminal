@@ -28,6 +28,7 @@ events = _load("events.py", "basicly_tracker_kit_events")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
+vault_first_push = _load("vault_first_push.py", "basicly_tracker_kit_vault_first_push")
 
 FETCH_EVERY = 20.0
 HOOK_DEADLINE = 3.0
@@ -76,8 +77,9 @@ def due_share(clone: Any, state: Path, clock: Clock, *, now: bool = False) -> di
     plan = vault_share.Plan(
         clock, urgent=not now, deadline_s=HOOK_DEADLINE, lock_wait=WRITE_LOCK_WAIT
     )
+    way = vault_share if now else vault_first_push
     try:
-        return vault_share.share(clone, state, plan=plan)
+        return way.share(clone, state, plan=plan)
     except _KEPT as exc:
         return {"skipped": str(exc), "queued": len(_queued(clone))}
 

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import hashlib
 import importlib.util
 import json
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -248,6 +249,11 @@ def held(clone: Any) -> bool:
     return (clone.folder / vault_clone.COVERS_NAME).is_file()
 
 
+def settled_head(clone: Any) -> str:
+    covers = clone.folder / vault_clone.COVERS_NAME
+    return covers.read_text(encoding="utf-8").strip() if covers.is_file() else ""
+
+
 def fetched_age(clone: Any, clock: Callable[[], float]) -> float | None:
     stamp = clone.folder / vault_clone.FETCHED_NAME
     try:
@@ -278,10 +284,44 @@ def sync(clone: Any, *, clock: Callable[[], float], runner: Runner = git_runner.
 
 
 def _key(clone: Any, template: Mapping[str, object]) -> str:
-    covers = clone.folder / vault_clone.COVERS_NAME
-    head = covers.read_text(encoding="utf-8").strip() if covers.is_file() else ""
+    head = settled_head(clone)
     shape = json.dumps(template, sort_keys=True)
     return f"{VIEW_FORMAT} {ready_store.code_key()} {head} {shape}\n" if head else ""
+
+
+@contextlib.contextmanager
+def named_errors(clone: Any) -> Iterator[None]:
+    try:
+        yield
+    except ids.IdError as exc:
+        raise ViewError(f"the tracker prefix cannot name a record here: {exc}") from None
+    except (vault_clone.CloneError, git_runner.GitRunnerError, events.LedgerError) as exc:
+        raise ViewError(f"the tracker could not read the vault {clone.url}: {exc}") from None
+
+
+def template_of(
+    clone: Any,
+    want: Want,
+    *,
+    clock: Callable[[], float],
+    runner: Runner = git_runner.run,
+    wait: bool = True,
+) -> dict[str, object]:
+
+    with named_errors(clone):
+        ids.validate_prefix(want.prefix)
+        if _stale(clone, clock) and (wait or not held(clone)):
+            _fetch(clone, clock, runner)
+        return _template(want, clone)
+
+
+def ready_clone(clone: Any, runner: Runner = git_runner.run) -> None:
+
+    timeout = git_runner.DEFAULT_TIMEOUT
+    with named_errors(clone):
+        refuse_shallow(clone, runner, timeout)
+        if not settled_head(clone):
+            vault_clone.settle(clone, runner=runner, timeout=timeout)
 
 
 def present(
@@ -293,25 +333,14 @@ def present(
     wait: bool = True,
 ) -> Path:
 
-    timeout = git_runner.DEFAULT_TIMEOUT
-    try:
-        ids.validate_prefix(want.prefix)
-        if _stale(clone, clock) and (wait or not held(clone)):
-            _fetch(clone, clock, runner)
-        template = _template(want, clone)
-        key = _key(clone, template)
-        marker = view_folder(clone, want) / KEY_NAME
-        if key and marker.is_file() and marker.read_text(encoding="utf-8") == key:
-            return marker.parent
-        refuse_shallow(clone, runner, timeout)
-        if not key:
-            vault_clone.settle(clone, runner=runner, timeout=timeout)
-            key = _key(clone, template)
-        return build(clone, want, key, template)
-    except ids.IdError as exc:
-        raise ViewError(f"the tracker prefix cannot name a record here: {exc}") from None
-    except (vault_clone.CloneError, git_runner.GitRunnerError, events.LedgerError) as exc:
-        raise ViewError(f"the tracker could not read the vault {clone.url}: {exc}") from None
+    template = template_of(clone, want, clock=clock, runner=runner, wait=wait)
+    key = _key(clone, template)
+    marker = view_folder(clone, want) / KEY_NAME
+    if key and marker.is_file() and marker.read_text(encoding="utf-8") == key:
+        return marker.parent
+    ready_clone(clone, runner)
+    with named_errors(clone):
+        return build(clone, want, key or _key(clone, template), template)
 
 
 def show(directory: Path, clone: Any, records: Sequence[str]) -> list[dict[str, object]]:

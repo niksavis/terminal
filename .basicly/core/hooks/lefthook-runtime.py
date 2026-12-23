@@ -150,16 +150,10 @@ def dispatch() -> int:
     return code
 
 
-def run_foreign_hook(root: Path, arguments: list[str], raw: bytes | None) -> int:
-    foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
-    if not foreign:
+def run_foreign_hook(root: Path, stage: str, arguments: list[str], raw: bytes | None) -> int:
+    if not os.environ.get("BASICLY_FOREIGN_HOOK"):
         return 0
-    command = [foreign, *arguments]
-    if os.name == "nt":
-        command = ["sh", "-c", 'exec "$@"', "basicly-foreign-hook", *command]
-    return subprocess.run(  # nosec B603 B607
-        command, cwd=root, input=raw, check=False
-    ).returncode
+    return runtime_module("git_checks_launch").run_foreign_hook(root, stage, arguments, raw)
 
 
 def adds_commits(root: Path, refs: str) -> bool:
@@ -358,7 +352,7 @@ def _launch(manager: str, stage: str, arguments: list[str]) -> int:
             )
             return 0
     if not agent:
-        foreign_code = run_foreign_hook(root, arguments, raw)
+        foreign_code = run_foreign_hook(root, stage, arguments, raw)
         if foreign_code:
             return foreign_code
     with tempfile.TemporaryDirectory(prefix="basicly-hook-") as directory:

@@ -88,7 +88,7 @@ def report(clone: Any, *, runner: Runner = git_runner.run) -> dict[str, object]:
 
 def _parse(text: str) -> list[dict]:
     found = []
-    for line in text.splitlines():
+    for line in events.ledger_files.lines(text):
         try:
             value = json.loads(line)
         except ValueError:

@@ -25,6 +25,7 @@ def _load(file_name: str, module_name: str) -> Any:
 
 
 git_runner = _load("git_runner.py", "basicly_tracker_kit_git_runner")
+ledger_files = _load("ledger_files.py", "basicly_tracker_kit_ledger_files")
 
 GENESIS_FILES = frozenset({"vault.toml", "FORMAT.md", "reader.py", "README.md"})
 FORMAT_FILES = frozenset({"FORMAT.md", "reader.py", "README.md"})
@@ -127,7 +128,7 @@ def _lines(text: str, rule: str) -> list[dict]:
     if text and not text.endswith("\n"):
         raise ShapeError(f"{rule}: a line was left without its newline")
     parsed = []
-    for line in text.splitlines():
+    for line in ledger_files.lines(text):
         try:
             value = json.loads(line)
         except ValueError:

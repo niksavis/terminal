@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TIMEOUT = 30.0
+SOFT_STOP_WAIT = 1.0
 STOP_WAIT = 5.0
 END_OF_OPTIONS = "--end-of-options"
 
@@ -26,7 +27,9 @@ _SCP_URL = re.compile(rf"{_USER}@{_HOST}:(?!-){_PATH}")
 _FILE_URL = re.compile(r"file:///[^\x00-\x1f\x7f]+")
 _UNSAFE = re.compile(r"[\x00-\x20\x7f]")
 
+ONTO_VARIABLE = "BASICLY_VAULT_PUSH_ONTO"
 _REPOSITORY_VARIABLES = (
+    ONTO_VARIABLE,
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",
@@ -138,7 +141,11 @@ def _stop(process: subprocess.Popen[str]) -> None:
     if sys.platform == "win32":
         process.kill()
     else:
-        with contextlib.suppress(ProcessLookupError):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGTERM)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.communicate(timeout=SOFT_STOP_WAIT)
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
     try:
         process.communicate(timeout=STOP_WAIT)

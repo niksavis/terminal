@@ -40,6 +40,10 @@ QUEUE_NAME = "queue.jsonl"
 WRITER_NAME = "writer.id"
 SHARED_BY = "the next Stop or SessionEnd hook"
 _MAX_RECORD = 200
+KEEP_BYTES = "surrogateescape"
+APPEND_WAIT_S = 0.05
+START_MAX = 80
+_NAMED: set[str] = set()
 
 
 def share_command(url: str) -> str:
@@ -89,48 +93,76 @@ def comment(record: str, body: str) -> dict[str, object]:
     return {"kind": "comment", "record": record, "payload": {"text": body}}
 
 
-def _cut_torn(queue: Path) -> dict[str, object] | None:
+def end_last_line(queue: Path) -> None:
 
     if not queue.exists():
-        return None
-    with queue.open("rb") as stream:
-        stream.seek(0, os.SEEK_END)
-        if stream.tell() == 0:
-            return None
+        return
+    with queue.open("r+b") as stream:
+        if stream.seek(0, os.SEEK_END) == 0:
+            return
         stream.seek(-1, os.SEEK_END)
         if stream.read(1) == b"\n":
-            return None
-    data = queue.read_bytes()
-    keep = data.rfind(b"\n") + 1
-    lost = data[keep:].decode("utf-8", errors="replace")
-    with queue.open("r+b") as stream:
-        stream.truncate(keep)
+            return
+        stream.seek(0, os.SEEK_END)
+        stream.write(b"\n")
         stream.flush()
         os.fsync(stream.fileno())
-    return {"bytes": len(data) - keep, "start": redact.text(lost[:80])}
 
 
 def _append(queue: Path, lines: Sequence[Mapping[str, object]]) -> None:
-    text = "".join(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines)
+    encoded = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in lines)
+    text = "".join(events.ledger_files.one_line(line) + "\n" for line in encoded)
     with queue.open("ab") as stream:
         stream.write(text.encode("utf-8"))
         stream.flush()
         os.fsync(stream.fileno())
 
 
-def pending(queue: Path) -> list[dict[str, object]]:
+def _event(line: str) -> dict[str, object] | None:
+    try:
+        line.encode("utf-8")
+        value = json.loads(line)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
 
-    if not queue.exists():
-        return []
-    found = []
-    for line in queue.read_text(encoding="utf-8").splitlines():
-        try:
-            value = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(value, dict):
-            found.append(value)
+
+def _text(queue: Path) -> str:
+    return queue.read_bytes().decode("utf-8", KEEP_BYTES) if queue.exists() else ""
+
+
+def _settled(queue: Path) -> str:
+    text = _text(queue)
+    while (last := text.rpartition("\n")[2]) and _event(last) is None:
+        time.sleep(APPEND_WAIT_S)
+        before, text = text, _text(queue)
+        if text == before:
+            break
+    return text
+
+
+def _name_damage(queue: Path, lines: Sequence[str]) -> None:
+    if not lines or sys.stderr is None:
+        return
+    first = redact.text(lines[0].encode("utf-8", "replace").decode("utf-8"))[:START_MAX]
+    said = (
+        f"tracker: damaged lines in the vault queue, kept and not shared: {len(lines)}, "
+        f"the first begins with {first!a}; write its text again, then remove the line "
+        f"from {queue}"
+    )
+    if said not in _NAMED:
+        _NAMED.add(said)
+        print(said, file=sys.stderr)
+
+
+def rows(queue: Path) -> list[tuple[str, dict[str, object] | None]]:
+    found = [(line, _event(line)) for line in _settled(queue).split("\n")]
+    _name_damage(queue, [line for line, event in found if event is None and line.strip()])
     return found
+
+
+def pending(queue: Path) -> list[dict[str, object]]:
+    return [event for _line, event in rows(queue) if event is not None]
 
 
 def requeue(clone: Any, lines: Sequence[Mapping[str, object]]) -> int:
@@ -138,7 +170,7 @@ def requeue(clone: Any, lines: Sequence[Mapping[str, object]]) -> int:
     vault_clone.private(clone.folder)
     queue = clone.folder / QUEUE_NAME
     with events.LedgerLock(clone.folder):
-        _cut_torn(queue)
+        end_last_line(queue)
         held = {str(line.get("id")) for line in pending(queue)}
         fresh = [line for line in lines if str(line.get("id")) not in held]
         _append(queue, fresh)
@@ -249,7 +281,7 @@ def write(
     asked = time.monotonic()
     with events.LedgerLock(clone.folder):
         waited = time.monotonic() - asked
-        torn = _cut_torn(queue)
+        end_last_line(queue)
         _append(queue, lines)
     waiting = pending(queue)
     times = [at for line in waiting if isinstance(at := line.get("at"), (int, float))]
@@ -261,6 +293,5 @@ def write(
         "share": "immediate"
         if origin.immediate
         else f"{SHARED_BY}, or `{share_command(clone.url)}`",
-        "torn": torn,
         "lock_wait_s": round(waited, 3),
     }
