@@ -327,7 +327,8 @@ def harness_queue_text(root: Path) -> str:
     if not folder.is_dir():
         raise OSError(f"the vault clone folder {folder.name} is missing")
     queue = folder / vault_queue.QUEUE_NAME
-    return queue.read_text(encoding="utf-8") if queue.exists() else ""
+    vault_queue.rows(queue)
+    return queue.read_text(encoding="utf-8", errors="replace") if queue.exists() else ""
 
 
 _SERVED = threading.local()

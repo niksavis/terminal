@@ -40,6 +40,11 @@ def names_module(stem: str, name: str, text: str) -> bool:
     return found is not None
 
 
+def own_test(path: str, changed: frozenset[str]) -> bool:
+    stem = Path(path).stem
+    return stem.startswith(TEST_PREFIX) and stem[len(TEST_PREFIX) :] in module_stems(changed)
+
+
 def module_test(cwd: Path, path: str, changed: frozenset[str]) -> bool:
     name = Path(path).stem
     stems = module_stems(changed)

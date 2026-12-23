@@ -176,6 +176,8 @@ def run(raw: str, environ: dict[str, str], clock: store.Clock = store.utc_now) -
     event = json.loads(raw[:INPUT_MAX])
     if not isinstance(event, dict):
         return
+    if event.get("hook_event_name") == "SessionStart" and event.get("agent_id"):
+        return
     with contextlib.suppress(Exception):
         write_state(event, environ, clock)
     with contextlib.suppress(Exception):

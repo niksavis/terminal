@@ -20,6 +20,7 @@ instructions: |
   1. Measure each read-only fact yourself: git state, tracker state, a file, a version. Ask a project session or the principal only for a fact you cannot read.
   2. Name the command that measured each fact in the message that uses it.
   3. Before you state how a tool, a hook or a workflow behaves, read its source and cite its file:line, for example the `on:` block of a workflow for its triggers. Call a merge a fast-forward only after `git merge-base --is-ancestor` shows it.
+  4. Ask the principal to approve a diff, a file text or a change list only after an agent that did not write it finds no fault in it. For a rename, first search all files for the old name.
 
   ## Before you propose a design
 

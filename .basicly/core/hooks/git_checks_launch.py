@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
 import subprocess  # nosec B404
@@ -12,6 +13,7 @@ from typing import Any
 HOOKS = Path(__file__).resolve().parent
 CORE_KEYS = ("core.worktree", "core.bare")
 SNAPSHOT_STAGES = ("pre-commit", "pre-push")
+RUNNING = "BASICLY_RUNNING_HOOKS"
 type Published = tuple[ModuleType, Any]
 
 
@@ -91,16 +93,28 @@ def adds_commits(root: Path, refs: str) -> bool:
     return False
 
 
-def run_foreign_hook(root: Path, arguments: list[str], raw: bytes | None) -> int:
+def run_foreign_hook(root: Path, stage: str, arguments: list[str], raw: bytes | None) -> int:
     foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
     if not foreign:
         return 0
+    folder = subprocess.run(  # nosec B603 B607
+        ["git", "rev-parse", "--absolute-git-dir"], cwd=root, capture_output=True, check=False
+    ).stdout
+    checkout = hashlib.sha256(os.fsencode(root.resolve()) + b"\0" + folder).hexdigest()
+    here = f"checks-{stage}-{checkout}"
+    running = os.environ.get(RUNNING, "")
+    if here in running.split():
+        return 0
+    env = os.environ | {"BASICLY_FOREIGN_HOOK": "", RUNNING: f"{running} {here}"}
+    env.pop("PRE_COMMIT_RUNNING_LEGACY", None)
     command = [foreign, *arguments]
     if os.name == "nt":
         command = ["sh", "-c", 'exec "$@"', "basicly-foreign-hook", *command]
     sys.stdout.flush()
     sys.stderr.flush()
-    return subprocess.run(command, cwd=root, input=raw, check=False).returncode  # nosec B603
+    return subprocess.run(  # nosec B603
+        command, cwd=root, input=raw, env=env, check=False
+    ).returncode
 
 
 def _module(path: Path, name: str, *, register: bool) -> ModuleType | None:

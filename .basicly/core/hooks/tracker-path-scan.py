@@ -222,7 +222,7 @@ def findings(path: str, content: str, prefix: str = "") -> list[tuple[str, int, 
     identity = identity_pattern()
     holder = configured_holder() if identity is not None else ""
     hits: list[tuple[str, int, str]] = []
-    for lineno, line in enumerate(content.splitlines(), start=1):
+    for lineno, line in enumerate(content.split("\n"), start=1):
         if not line.strip():
             continue
         try:

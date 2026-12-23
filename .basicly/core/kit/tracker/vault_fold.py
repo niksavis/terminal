@@ -11,6 +11,7 @@ CONFIG = "config"
 KNOWN_KINDS = frozenset({CLAIM, TAKE, UNASSIGN, STATUS, CONFIG, "comment", "segment", "ended"})
 DEFAULT_STATUSES = frozenset({"open", "in_progress", "blocked", "closed"})
 HOLDER_NAME = "name"
+TIME_END = 32_503_680_000
 
 
 @dataclass
@@ -51,9 +52,11 @@ def holder_name_of(event: Mapping[str, object]) -> str:
     return _name(event)
 
 
-def _at(event: Mapping[str, object]) -> float | None:
+def time_of(event: Mapping[str, object]) -> float | None:
     at = event.get("at")
-    return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        return None
+    return float(at) if 0 <= at < TIME_END else None
 
 
 def _void(state: Record, event: Mapping[str, object], why: str) -> None:
@@ -67,7 +70,7 @@ def _claim(state: Record, event: Mapping[str, object]) -> None:
         return
     state.holder = wanted
     state.name = _name(event)
-    state.since = _at(event)
+    state.since = time_of(event)
     state.status = "in_progress"
 
 
@@ -79,7 +82,7 @@ def _unassign(state: Record, event: Mapping[str, object]) -> None:
     target = payload.get("to") if isinstance(payload, Mapping) else None
     state.holder = tuple(target) if isinstance(target, (list, tuple)) and len(target) == 2 else None
     state.name = ""
-    state.since = _at(event) if state.holder is not None else None
+    state.since = time_of(event) if state.holder is not None else None
 
 
 def _status(fold: Fold, state: Record, event: Mapping[str, object]) -> None:
@@ -115,7 +118,7 @@ def fold(events: Iterable[Mapping[str, object]]) -> Fold:
         elif kind == TAKE:
             state.holder = _holder(event)
             state.name = _name(event)
-            state.since = _at(event)
+            state.since = time_of(event)
         elif kind == UNASSIGN:
             _unassign(state, event)
         elif kind == STATUS:

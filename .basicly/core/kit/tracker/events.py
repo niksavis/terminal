@@ -384,7 +384,8 @@ def to_json(event: Event) -> str:
         "payload": dict(event.payload),
         "totals": event.totals.as_dict(),
     })
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    encoded = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return ledger_files.one_line(encoded)
 
 
 def from_json(line: str) -> Event:
@@ -872,6 +873,9 @@ def file_stamp(path: Path) -> Stamp | None:
 
 
 def _decoded(data: bytes) -> str:
+    if not data.endswith(b"\n"):
+        begin, kept, _torn = ledger_files.last_line(data)
+        data = data[:begin] + kept
     return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
@@ -929,7 +933,7 @@ def read_log(path: Path | str) -> tuple[list[Event], list[Quarantine]]:
 
 def _parse_log(file_path: Path, text: str) -> tuple[list[Event], list[Quarantine]]:
     complete = text.endswith("\n")
-    lines = text.splitlines()
+    lines = ledger_files.lines(text)
     events: list[Event] = []
     quarantined: list[Quarantine] = []
     for number, line in enumerate(lines, start=1):
@@ -1146,17 +1150,39 @@ def prepare_payload(
     return prepared
 
 
+def _stops_inside_a_line(path: Path) -> bool:
+    if not path.exists():
+        return False
+    with path.open("rb") as stream:
+        if not stream.seek(0, os.SEEK_END):
+            return False
+        stream.seek(-1, os.SEEK_END)
+        return stream.read(1) != b"\n"
+
+
+def end_last_line(path: Path) -> None:
+    if not _stops_inside_a_line(path):
+        return
+    begin, kept, torn = ledger_files.last_line(path.read_bytes())
+    with path.open("r+b") as stream:
+        stream.seek(begin)
+        stream.write(kept)
+        stream.truncate()
+    if not torn:
+        return
+    print(
+        f"tracker: dropped the last line of {path.name}, because an interrupted write left it "
+        f"incomplete ({len(torn)} bytes that begin with {torn[:80].decode('utf-8', 'replace')!a}). "
+        "Every complete event before it is kept. Run the interrupted command again if its "
+        "change is missing.",
+        file=sys.stderr,
+    )
+
+
 def append_lines(path: Path, lines: Sequence[str]) -> None:
 
-    needs_newline = False
-    if path.exists():
-        with path.open("rb") as stream:
-            if stream.seek(0, os.SEEK_END):
-                stream.seek(-1, os.SEEK_END)
-                needs_newline = stream.read(1) != b"\n"
+    end_last_line(path)
     with path.open("a", encoding="utf-8", newline="\n") as stream:
-        if needs_newline:
-            stream.write("\n")
         for line in lines:
             stream.write(line + "\n")
 
@@ -1280,7 +1306,7 @@ def _find_line(ledger: Path, event_id: str) -> tuple[Path, str, int, Event]:
     found = None
     for path in ledger_paths(ledger):
         text = path.read_text(encoding="utf-8")
-        for index, line in enumerate(text.splitlines()):
+        for index, line in enumerate(ledger_files.lines(text)):
             try:
                 raw = json.loads(line)
             except ValueError:
@@ -1382,7 +1408,7 @@ def withdraw(  # noqa: PLR0913 - `append`'s injected seams, plus which event and
             raise InvalidEventError(
                 "the redactor changed the withdrawal target; nothing was rewritten"
             )
-        lines = text.splitlines()
+        lines = ledger_files.lines(text)
         lines[index] = to_json(replace(target, id=minted, payload=payload))
         _publish_text(path, "\n".join(lines) + ("\n" if text.endswith("\n") else ""))
         recorded = append(

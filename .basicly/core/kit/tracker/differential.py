@@ -198,6 +198,6 @@ def read_ledger(directory: Path | str) -> list[Any]:
         raise QuarantinedLineError(
             f"the ledger holds {len(quarantined)} line(s) that are not events ({named}), so its "
             f"records cannot be read whole; run {_fsck_command(Path(directory))} to see each "
-            "line, then restore the file from git or remove the merge-conflict lines"
+            "line and its repair, or restore the file from git"
         )
     return found

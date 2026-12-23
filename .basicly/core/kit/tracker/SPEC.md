@@ -137,7 +137,7 @@ changed on both sides. That breaks requirement 1 in §4.3.
   and reports the unavailable cache on stderr. It never serves a stale snapshot instead.
   Explicit refresh and rebuild commands still require write access; other I/O errors fail.
 - The first line of the snapshot is a header. It carries the id of the last folded event,
-  the event count, the log line count and the snapshot format version, which is 2.
+  the event count, the log line count and the snapshot format version, which is 4.
 - A snapshot is stale when its line count, last event or format version differs from the
   log. So a crash between an append and a rename cannot serve old state.
 - A reader refuses a snapshot whose format version is newer than its own, and folds the log
@@ -366,14 +366,17 @@ kit's command line sets it from the environment: `agent:<name>` from `BR_AGENT_N
 
 ### 4.4 Concurrency and resilience
 
-One lock serializes the writers of a ledger. Events are appended as plain lines. A snapshot
+One lock serializes the writers of a ledger. Events are appended as plain lines. Only the line
+feed ends a line. The writer escapes the characters 0085, 2028 and 2029 hex, because an older
+reader ends a line there too. A snapshot
 is published by a write to a temporary file and an atomic rename. Contention is reported as
 **retryable**, so a caller waits and tries again instead of failing a gate.
 
-- **Torn line.** Before an append, the writer checks that the last byte is a newline, and
-  writes one if not. Otherwise the next append joins a partial line and corrupts a good
-  event. The fold skips one unparseable last line with no final newline, silently. `fsck`
-  quarantines any other unparseable line by line number, and nothing edits it.
+- **Torn line.** Before an append, the writer checks that the last byte is a newline. If it is
+  not, the writer keeps each complete event at the start of the last line on a line of its own. It cuts
+  off the rest and says so once on stderr. `compact` does the same for each shard. Until then the fold skips the
+  fragment, silently. `fsck` quarantines any other unparseable line by line number and names
+  the step that repairs it. No command edits such a line.
 - **The lock is the guarantee, not `O_APPEND`.** POSIX makes each `write()` call atomic on a
   regular file, but a buffered writer can split one long line into several calls, and
   `O_APPEND` is not atomic on NFS. The size cap of §4.2 limits the exposure; it does not
@@ -709,7 +712,7 @@ of the design:
 
 | Failure | Recovery |
 | --- | --- |
-| Torn write (crash mid-append) | The fold skips the partial last line; the events before it are intact |
+| Torn write (crash mid-append) | The fold skips the partial last line, and the next write to that file drops it; the events before it are intact |
 | Unparseable interior line | Quarantined by line number and reported; never edited |
 | Corrupt derived snapshot or index | Delete and rebuild from the log; never repaired in place |
 | Bad merge (both sides appended) | Both event sets survive; the fold is order-independent for distinct events |

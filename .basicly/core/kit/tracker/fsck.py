@@ -183,6 +183,10 @@ def _malformed(collected: Sequence[Any]) -> list[tuple[int, Any, str]]:
     return refused
 
 
+def _again(directory: Path) -> str:
+    return f"`fsck {directory.as_posix()}`"
+
+
 def _unparseable_findings(quarantined: Iterable[Any]) -> list[Finding]:
     return [
         Finding(
@@ -191,7 +195,11 @@ def _unparseable_findings(quarantined: Iterable[Any]) -> list[Finding]:
             subject=f"{bad.path.name}:{bad.line_number}",
             detail=(
                 f"the line is not an event and was written whole, so it is interior garbage "
-                f"wherever it sits: {bad.reason}"
+                f"wherever it sits: {bad.reason}. An interrupted write or a merge can leave such "
+                f"a line. To repair the ledger, delete line {bad.line_number} of "
+                f"{bad.path.as_posix()} when it holds no complete event, and run "
+                f"{_again(bad.path.parent)} again after each deletion, because the numbers of "
+                f"the later lines change"
             ),
         )
         for bad in quarantined

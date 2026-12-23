@@ -28,6 +28,7 @@ def _load(name: str) -> Any:
 
 git_runner = _load("git_runner")
 MAIN = "refs/heads/main"
+MOVED = "The vault head is not the one this clone read. Fetch the vault before retrying."
 MAX_INPUT = 1 << 20
 _EVENT_ID = re.compile(r"(?:[0-9a-f]{32}|[0-9a-f]{64})")
 _SEGMENT = re.compile(r"log/[0-9a-f]{32}/[0-9]+\.jsonl")
@@ -183,8 +184,11 @@ def _commits(repository: Path, update: Update) -> list[str]:
 
 def check(repository: Path, text: str) -> dict[str, int]:
     proposed = updates(text)
+    onto = git_runner.environment_value(git_runner.ONTO_VARIABLE)
     count = 0
     for update in proposed:
+        if onto and update.old != onto:
+            raise PushRefusedError(MOVED)
         for commit in _commits(repository, update):
             shapes = _load("vault_shapes")
             verdict = shapes.classify(repository, commit)

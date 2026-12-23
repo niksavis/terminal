@@ -79,9 +79,8 @@ class Prepared:
 
 
 def _text(lines: Sequence[Mapping[str, object]]) -> bytes:
-    return "".join(
-        json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines
-    ).encode("utf-8")
+    encoded = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in lines)
+    return "".join(events.ledger_files.one_line(line) + "\n" for line in encoded).encode("utf-8")
 
 
 def ledger_events(ledger: Path | str) -> list:

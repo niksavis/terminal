@@ -40,7 +40,7 @@ CHECKPOINT_GLOB = CHECKPOINT_PREFIX + "*" + _LOG_SUFFIX
 
 DERIVED_PATTERNS = (SNAPSHOT_NAME, CHECKPOINT_GLOB)
 
-SNAPSHOT_VERSION = 3
+SNAPSHOT_VERSION = 4
 
 PERIOD_PATTERN = re.compile(r"^[0-9]{4,}[a-z0-9]*$")
 
@@ -217,7 +217,7 @@ def read_snapshot(path: Path | str) -> Snapshot | None:
 
 
 def _parse_snapshot(file_path: Path, text: str) -> Snapshot:
-    lines = [line for line in text.splitlines() if line.strip()]
+    lines = [line for line in events.ledger_files.lines(text) if line.strip()]
     if not lines:
         raise SnapshotError(f"{file_path.name} has no header line")
     header = Header.from_dict(_object_from_line(lines[0], file_path, 1))
@@ -591,6 +591,28 @@ def _publish_compacted(path: Path, body: bytes) -> None:
         raise
 
 
+def _carried_lines(
+    ledger: Path, shards: Sequence[Path], known: dict[str, bytes]
+) -> tuple[list[str], int]:
+    carried: list[str] = []
+    duplicates = 0
+    for path in shards:
+        events.end_last_line(path)
+        for line in path.read_bytes().splitlines(keepends=True):
+            if not line.strip():
+                continue
+            ident = _stored_id(line)
+            if ident is not None and ident in known:
+                if known[ident] != line:
+                    raise _differing(ledger, ident, (known[ident], line))
+                duplicates += 1
+                continue
+            if ident is not None:
+                known[ident] = line
+            carried.append(line.removesuffix(b"\n").decode("utf-8"))
+    return carried, duplicates
+
+
 def compact(
     directory: Path | str,
     *,
@@ -616,20 +638,8 @@ def compact(
         ]
         trunk = events.append_target(ledger, writer="")
         known, rewritten, duplicates = _stored_lines(ledger)
-        carried: list[str] = []
-        for path in shards:
-            for line in path.read_bytes().splitlines(keepends=True):
-                if not line.strip():
-                    continue
-                ident = _stored_id(line)
-                if ident is not None and ident in known:
-                    if known[ident] != line:
-                        raise _differing(ledger, ident, (known[ident], line))
-                    duplicates += 1
-                    continue
-                if ident is not None:
-                    known[ident] = line
-                carried.append(line.removesuffix(b"\n").decode("utf-8"))
+        carried, repeated = _carried_lines(ledger, shards, known)
+        duplicates += repeated
         for path, body in rewritten.items():
             _publish_compacted(path, body)
         if carried:
@@ -744,7 +754,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _dumps(obj: Mapping[str, object]) -> str:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    encoded = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return events.ledger_files.one_line(encoded)
 
 
 def _object_from_line(line: str, path: Path, number: int) -> Mapping[str, object]:

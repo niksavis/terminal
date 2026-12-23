@@ -94,7 +94,7 @@ def _ids_from_jsonl(path: Path, key: str) -> set[str]:
 
 def _ids_from_text(text: str, key: str) -> set[str]:
     known_ids: set[str] = set()
-    for raw_line in text.splitlines():
+    for raw_line in text.split("\n"):
         line = raw_line.strip()
         if not line:
             continue

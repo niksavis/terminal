@@ -372,5 +372,258 @@
       "cwd": "."
     },
     "expect": "block"
+  },
+  {
+    "name": "an option of python before the module",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "python -X utf8 -m pytest"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "unittest with no name",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "python -m unittest"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "unittest discover with no file",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "python -m unittest discover -s tests"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "cargo test with no name",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cargo test"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "go test over every package",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "go test ./..."
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "node test with no file",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node --test"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "vitest with no file",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npx vitest run"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a test in a for loop",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "for i in 1 2 3; do uv run pytest tests/test_guard_absent_a.py -q; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a test in a while loop",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "while true; do uv run pytest tests/test_guard_absent_a.py -q; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a test through xargs",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "seq 5 | xargs -I{} uv run pytest tests/test_guard_absent_a.py -q"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a loop over a hidden list",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "for t in $(ls tests); do uv run pytest $t; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a repeat flag",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest tests/test_guard_absent_a.py -q --count 5"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a load program",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "stress-ng --cpu 8"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a loop that does nothing",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "while :; do :; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "yes into the null device",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "yes > /dev/null"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a python program that repeats a test",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "python - <<'EOF'\nimport subprocess\nfor n in range(5):\n    subprocess.run([\"pytest\", \"tests/test_guard_absent_a.py\"])\nEOF"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "a script written and started",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat > run.sh <<'EOF'\nfor i in 1 2; do uv run pytest tests/test_guard_absent_a.py -q; done\nEOF\nbash run.sh"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "help of a runner",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "uv run pytest --help"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a loop with no test",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "for f in *.txt; do wc -l $f; done"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a loop that waits",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "while [ ! -f done.txt ]; do sleep 2; done"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "cargo test with a name",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cargo test parses_one"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "go test of one package",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "go test ./pkg/one"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a note about a loop",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo 'for i in 1 2; do pytest; done'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
   }
 ]

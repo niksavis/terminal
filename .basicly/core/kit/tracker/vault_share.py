@@ -58,6 +58,10 @@ class DeadlineError(ShareError):
     pass
 
 
+class DroppedError(ShareError):
+    pass
+
+
 @dataclass(frozen=True)
 class Plan:
     wall: Callable[[], float]
@@ -72,7 +76,8 @@ class Plan:
 
 
 def _text(lines: Sequence[Mapping[str, object]]) -> str:
-    return "".join(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines)
+    encoded = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in lines)
+    return "".join(events.ledger_files.one_line(line) + "\n" for line in encoded)
 
 
 def prune(clone: Any) -> list[dict[str, object]]:
@@ -80,11 +85,17 @@ def prune(clone: Any) -> list[dict[str, object]]:
     queue = clone.folder / vault_queue.QUEUE_NAME
     valid = vault_clone.valid_ids(clone)
     with events.LedgerLock(clone.folder):
-        lines = vault_queue.pending(queue)
-        keep = [line for line in lines if str(line.get("id")) not in valid]
-        if len(keep) != len(lines):
-            vault_clone.durable(queue, _text(keep))
-    return keep
+        vault_queue.end_last_line(queue)
+        rows = vault_queue.rows(queue)
+        keep = [
+            (line, event)
+            for line, event in rows
+            if event is None or str(event.get("id")) not in valid
+        ]
+        if len(keep) != len(rows):
+            left = "\n".join(line for line, _event in keep)
+            vault_clone.durable(queue, left, errors=vault_queue.KEEP_BYTES)
+    return [event for _line, event in keep if event is not None]
 
 
 def _segment(git: Runner, head: str, writer: str, *, incoming: int = 0) -> tuple:
@@ -272,6 +283,13 @@ def _retry_head(clone: Any, plan: Plan, runner: Runner, budget: float, previous:
     return {}
 
 
+def dropped(clone: Any) -> DroppedError:
+    return DroppedError(
+        "the vault head dropped commits this clone had seen; "
+        f"run fsck --repair --vault {clone.url}, then sync again"
+    )
+
+
 def _share_head(clone: Any, plan: Plan, runner: Runner, budget: float, *, fresh: bool) -> dict:
     if fresh:
         settled = vault_clone.settle(clone, runner=runner, timeout=budget, lock_wait=budget)
@@ -373,10 +391,7 @@ def _share(
             head = str(fetched["head"])
             fetch_waits += float(fetched.get("fetch_lock_wait_s") or 0.0)
             if fetched.get("retracted") or vault_clone.unrepaired(clone, runner, budget):
-                raise ShareError(
-                    "the vault head dropped commits this clone had seen; "
-                    f"run fsck --repair --vault {clone.url}, then sync again"
-                )
+                raise dropped(clone)
             stop = vault_clone.ended(clone)
             if stop is not None:
                 return _stopped(head, stop, clone)

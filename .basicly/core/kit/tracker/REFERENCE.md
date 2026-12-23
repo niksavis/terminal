@@ -183,7 +183,9 @@ note event as the ordinary form, beside its clone. Every
 string in the event is redacted first: credential shapes and absolute paths become
 `<redacted:rule>` markers. The command prints the queued count, the age of the oldest queued
 event and what shares the queue next. Where `CI` or `BASICLY_TRACKER_EPHEMERAL` is set, it asks
-for an immediate share. A queue line torn by a crash is cut back and reported.
+for an immediate share. No write and no sync deletes a queue line that it cannot read, for
+example a line that a crash cut. The line stays in the queue, and each command that reads the
+queue names it on standard error.
 The same text on one record is one note by content identity across sessions; a merged
 native write reports `queued: 0` and `merged: true` with no additional note.
 
@@ -393,7 +395,9 @@ queued, and `left`, each queued id. When an event stays queued, because the vaul
 reached or another share holds the lock, `next` names the command that shares it:
 `sync --vault URL`. A
 person's write shares at once when the slot is due; otherwise a later `fetch` or write shares
-it. `status --vault` makes no network call: it prints the fetch age, the last shared event and
+it. That share pushes onto the head this clone knows, with no fetch before it, and waits at most
+3 s. When another clone wrote first, the vault refuses the push. The write then fetches, keeps its
+events queued for the next write and prints no warning. Any other failed push prints one. `status --vault` makes no network call: it prints the fetch age, the last shared event and
 its age per writer, the queued count and the oldest queued age, and any unrepaired retraction.
 
 ```sh
@@ -603,6 +607,11 @@ Fold the whole log and report anything broken. Exit 0 clean, 1 stale derivative,
 ```sh
 python3 .basicly/kit/tracker/cli.py fsck .basicly/ledger
 ```
+
+A write that stops inside a line does not break the ledger. The next write to that file drops
+the incomplete line, keeps every complete event before it and says so on stderr. An older version left
+such a line in the middle of the file. `fsck` then exits 2 and names the file and the line.
+Delete that line when it holds no complete event, and run the command above again after each deletion.
 
 With `--vault`, `fsck` reports the vault clone instead: the head, `refs/basicly/seen`, every
 retracted ref and whether it is repaired, every quarantined commit with its rule, and the queue

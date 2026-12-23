@@ -46,7 +46,7 @@ instructions: |
   ## Code Mode scripts
 
   - **Read a file with the Read tool before `edit()` or `write()` on it.** `file().text()`, `cat` and `sed` do not count as a read.
-  - **Never `pkill -f` or `pgrep -f` a plain pattern.** The pattern is also in your own shell's command line, so it kills that shell (Exit code 144). Write `'[m]argin'` or kill by PID. A hook refuses the plain form.
+  - **Never `pkill -f` or `pgrep -f` a plain pattern.** The pattern is also in your own shell's command line. So `pkill` kills that shell (Exit code 144), and `pgrep` can list it as a match. Write `'[m]argin'` or use the PID. A hook refuses the plain form.
   - **Make a new scratch folder; do not clear an old one in a script.** The classifier refuses the clear.
   - **Wait with Poll or `gh run watch`, never a sleep loop in a REPL script.** A script stops at 600 s.
 
