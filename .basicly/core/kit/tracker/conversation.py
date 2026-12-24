@@ -31,19 +31,16 @@ def fault(found: Sequence[Any], record: str, references: object) -> str:
         return "it needs a list of at least one same-card comment seq"
     if len(set(map(repr, references))) != len(references):
         return "it lists a comment seq twice"
+    own = events.canonical_order([event for event in found if event.record == record])
     return next(
-        (reason for one in references if (reason := _reference_fault(found, record, one))), ""
+        (reason for one in references if (reason := _reference_fault(own, record, one))), ""
     )
 
 
-def _reference_fault(found: Sequence[Any], record: str, reference: object) -> str:
+def _reference_fault(own: Sequence[Any], record: str, reference: object) -> str:
     if not isinstance(reference, int) or isinstance(reference, bool) or reference <= 0:
         return f"{reference!r} is not a comment seq"
-    matching = [
-        event
-        for event in events.canonical_order(found)
-        if event.record == record and event.seq == reference
-    ]
+    matching = [event for event in own if event.seq == reference]
     if len(matching) != 1:
         return f"comment {reference} " + (
             "has forked copies" if matching else f"is not on {record}"

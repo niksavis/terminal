@@ -1,0 +1,1 @@
+- **For contributors: the repository uses basicly v0.81.2** (term-klnur6).

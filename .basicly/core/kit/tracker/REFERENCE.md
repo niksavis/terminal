@@ -397,7 +397,12 @@ reached or another share holds the lock, `next` names the command that shares it
 person's write shares at once when the slot is due; otherwise a later `fetch` or write shares
 it. That share pushes onto the head this clone knows, with no fetch before it, and waits at most
 3 s. When another clone wrote first, the vault refuses the push. The write then fetches, keeps its
-events queued for the next write and prints no warning. Any other failed push prints one. `status --vault` makes no network call: it prints the fetch age, the last shared event and
+events queued for the next write and prints no warning, unless an entry of an earlier push is missing
+there. When the time ends before git answers,
+the push can still arrive. The write then gives the `note` `the last push to the vault is not
+confirmed yet`. After the next fetch, `ready`, `sync`, `hook` and each write warn with
+`not shared since HH:MM UTC` and the number of entries when the vault does not hold them. Any other
+failed push prints a warning at once. `status --vault` makes no network call: it prints the fetch age, the last shared event and
 its age per writer, the queued count and the oldest queued age, and any unrepaired retraction.
 
 ```sh
@@ -539,6 +544,36 @@ project's template and the shared dependency graph. Own unshared records and cha
 are included with `sharing: pending`; `vault_head` still names the published baseline.
 The existing `--status`, `--query` and `--limit` filters also apply. A repository without
 vault configuration refuses `--all-projects` and names `.basicly-tracker.toml`.
+
+### search
+
+Find records by their words. It reads titles, fields, comments and artifacts of open and
+closed records, in every project of the vault unless you name one.
+
+```sh
+python3 .basicly/kit/tracker/cli.py search .basicly/ledger launcher replaced
+python3 .basicly/kit/tracker/cli.py search .basicly/ledger '"the launcher was replaced"'
+python3 .basicly/kit/tracker/cli.py search .basicly/ledger launcher --project acme
+```
+
+- A record matches when it holds every word, in any order. A phrase in double quotes stays whole.
+- Capitals, line breaks and extra spaces do not matter. A word also matches inside a longer word.
+- When no record matches, the search drops plural endings and punctuation and tries once more.
+  `instead` then names the words that it used. `try` names a shorter form when hits are few.
+- The answer has at most ten `hits`, the best first. Each hit has `id`, `title`, `state`,
+  `date`, the `line` with the words, its `time`, and `in`, the field or comment that holds it.
+  `more` counts the rest. A match in a current title or field stands before one in a comment.
+- `searched` names the projects and the number of records that were read. `nothing` says that
+  no record matched, with exit 0. A log that cannot be read is an error with exit 1.
+- Changes of this machine that are not shared yet are found and carry `sharing: pending`.
+- The search does not fetch. `age` says when the view is old; `sync` refreshes it.
+- Long encoded data in an artifact is not searched.
+- A Codex or Copilot session searches its own project only. This keeps projects apart by
+  habit. It is not access control, because the session can read the same files.
+
+The time grows with the log of the vault. On one Linux machine a log of 58 MB took 0.26 s for two
+ordinary words and 0.50 to 0.60 s for a very common word. A log of 580 MB took 1.8 s and 4.1 to
+4.8 s.
 
 ## Shape
 

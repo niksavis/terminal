@@ -67,6 +67,7 @@ output works against the API. `GET /api/v1` also names the `holder`, the name th
 | `GET /api/v1/blocked`, `/stats`, `/fields`, `/refine` | same name | |
 | `GET /api/v1/scaffold?type=T` | `scaffold` | |
 | `GET /api/v1/records?status=S&limit=N` | `list` | |
+| `GET /api/v1/search?query=WORDS` | `search --own-project` | |
 | `GET /api/v1/records/<id>` | `show` | |
 | `GET /api/v1/records/<id>/dor` | `dor`, 200 with `ready` true or false | |
 | `POST /api/v1/records` | `create`, or `child` with `parent` | `title`, `description`, `acceptance`, `requirements`, `fields`, `parent`, `prefix` |

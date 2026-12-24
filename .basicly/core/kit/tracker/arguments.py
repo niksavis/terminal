@@ -17,21 +17,22 @@ SESSION_HELP = (
 )
 
 
-_REPOSITORY = "basicly_tracker_kit_repository_arguments"
-
-
-def _repository_arguments() -> Any:
-    cached = sys.modules.get(_REPOSITORY)
+def _kit(name: str) -> Any:
+    module_name = f"basicly_tracker_kit_{name}"
+    cached = sys.modules.get(module_name)
     if cached is not None:
         return cached
-    path = Path(__file__).with_name("repository_arguments.py")
-    spec = importlib.util.spec_from_file_location(_REPOSITORY, path)
+    path = Path(__file__).with_name(f"{name}.py")
+    spec = importlib.util.spec_from_file_location(module_name, path)
     if spec is None or spec.loader is None:
-        raise ImportError("the tracker kit's repository_arguments.py is missing")
+        raise ImportError(f"the tracker kit's {name}.py is missing")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[_REPOSITORY] = module
+    sys.modules[module_name] = module
     spec.loader.exec_module(module)
     return module
+
+
+search = _kit("search")
 
 
 class _JoinLines(argparse.Action):
@@ -188,7 +189,7 @@ def parser(extend: Callable[[Any], None] | None = None) -> argparse.ArgumentPars
     gate.add_argument("directory", help=DIRECTORY_HELP)
     gate.add_argument("record", help="the record id")
 
-    _repository_arguments().add_parsers(sub)
+    _kit("repository_arguments").add_parsers(sub)
 
     shape = sub.add_parser("scaffold", help="print what a record of one type must carry")
     shape.add_argument("directory", help=DIRECTORY_HELP)
@@ -215,6 +216,7 @@ def _add_query_parsers(sub: Any) -> None:
             view.add_argument("--limit", type=int, default=None, help="at most this many")
             view.add_argument("--mine", action="store_true", help="only records you hold")
             all_projects_argument(view)
+    search.add_arguments(sub.add_parser(search.VERB, help=search.HELP))
     flow = sub.add_parser(
         "flow", help="per day: items delivered, median lead time, and the oldest waiting item"
     )

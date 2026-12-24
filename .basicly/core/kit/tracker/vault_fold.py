@@ -31,7 +31,10 @@ class Fold:
     statuses: frozenset = DEFAULT_STATUSES
 
     def record(self, name: str) -> Record:
-        return self.records.setdefault(name, Record(name))
+        held = self.records.get(name)
+        if held is None:
+            held = self.records[name] = Record(name)
+        return held
 
 
 class UpgradeNeededError(ValueError):

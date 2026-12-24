@@ -72,11 +72,15 @@ def place(start: Path) -> Place | None:
     url = clones.vault_source(config.vault)[0]
     state = Path(clones.state_root(os.environ, Path.home(), windows=os.name == "nt"))
     folder = state / "vaults" / hashlib.sha256(url.encode("utf-8")).hexdigest()[:24]
-    return Place(config.path.parent, folder, folder / f"pending-{config.prefix}")
+    return Place(config.path.parent, folder, kit("vault_lists").answered(folder, config.prefix))
 
 
 def stored(view: Path) -> tuple[dict | None, bool]:
     store = kit("ready_store")
+    own = store.base(view / VIEW_KEY)
+    mine = store.answers(view / store.STORE_NAME, own).get(own, {}).get(ASKED) if own else None
+    if isinstance(mine, dict):
+        return mine, True
     try:
         held = json.loads((view / store.STORE_NAME).read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -85,7 +89,7 @@ def stored(view: Path) -> tuple[dict | None, bool]:
     answer = entries.get(ASKED) if isinstance(entries, dict) else None
     if not isinstance(answer, dict):
         return None, False
-    return answer, held.get("base") == store.base(view / VIEW_KEY)
+    return answer, False
 
 
 def ready_lines(answer: dict, fresh: bool) -> list[str]:
@@ -130,6 +134,15 @@ def refresh_failure(clone: Path | None) -> str | None:
     if not isinstance(held, dict) or held.get("ok") is not False:
         return None
     return f"tracker refresh failed at {held.get('at', '')}: {held.get('reason', '')}; {BOOTSTRAP}"
+
+
+def share_lines(clone: Path | None, clock: Callable[[], float]) -> list[str]:
+    if clone is None:
+        return []
+    clones = kit("vault_clone")
+    held = clones.Clone("", clone, False)
+    said = clones.vault_trouble.line(held, clones, kit("vault_queue"), clock)
+    return [f"tracker: {said.partition('; ')[0]}"[:REASON_CAP]] if said else []
 
 
 def has_status(clone: Path | None) -> bool:
@@ -241,8 +254,14 @@ def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -
         start_refresh(found, spawn, clock)
     failure = refresh_failure(found.clone)
     if answer is None:
-        return [failure or (NOT_STORED if has_status(found.clone) else f"tracker: {BOOTSTRAP}")]
-    return [*ready_lines(answer, fresh), *take_lines(answer, found.root), failure or POINTER]
+        first = failure or (NOT_STORED if has_status(found.clone) else f"tracker: {BOOTSTRAP}")
+        return [first, *share_lines(found.clone, clock)]
+    return [
+        *ready_lines(answer, fresh),
+        *take_lines(answer, found.root),
+        *share_lines(found.clone, clock),
+        failure or POINTER,
+    ]
 
 
 def read_failure(error: BaseException) -> str:

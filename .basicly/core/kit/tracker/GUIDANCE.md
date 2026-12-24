@@ -173,6 +173,10 @@ python3 .basicly/kit/tracker/cli.py close .basicly/ledger <id> --reason "<what s
 
 ## Read only what you need
 
+Use `search <ledger> <words>` first when you remember what was said, but not where. It
+reads every project of the vault, open and closed, and prints at most ten hits with the
+line that holds the words. Through MCP the tool is `tracker_search`.
+
 Use `list <ledger> --summary --query "<words>"` to search all current fields and
 comment history without downloading that prose for every match. A match holds every word
 or a longer word that starts with it, in any order. `--status` and

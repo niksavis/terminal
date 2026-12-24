@@ -411,6 +411,7 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
                 joined = False
         covered = _covered_head(clone, runner, timeout) if joined else ""
         joined = bool(covered)
+        began = clock()
         failed = (
             None
             if joined
@@ -425,8 +426,8 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
         if joined:
             seen = {"seen": head, "moved": False}
         elif fetched:
-            stamp.write_text(f"{clock()}\n", encoding="utf-8")
             seen = _advance(clone, head, runner, timeout)
+            stamp.write_text(f"{began}\n", encoding="utf-8")
             durable(generation, git_runner.new_writer_id() + "\n")
         else:
             seen = {"seen": ref(clone, SEEN_REF, runner, timeout), "moved": False}

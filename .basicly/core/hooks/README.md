@@ -120,8 +120,10 @@ The guard has a limit: a program that starts the `.exe` by itself, such as a Pyt
 ## Installation
 
 `basicly hooks-build` projects and activates the hooks. `basicly hooks-check`
-checks the shared configuration, scripts, binary and native projections. Existing
-Git hooks are chained and restored on uninstall. Consumer Lefthook jobs and
+checks the shared configuration, scripts, binary and native projections, and fails
+when a git hook is not the basicly launcher. Existing
+Git hooks are chained and restored on uninstall. A git hook that calls Lefthook and
+that basicly did not write stops the build until `--back-up` or `--keep` names it. Consumer Lefthook jobs and
 comments remain in the root configuration. Foreign pre-commit configurations
 require migration to Lefthook before basicly removes the old managed wiring.
 

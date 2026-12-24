@@ -17,9 +17,9 @@ KEEP = 400
 
 def _git(root: Path, *args: str) -> str | None:
     done = subprocess.run(  # nosec B603 B607
-        ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", check=False
+        ["git", *args], cwd=root, capture_output=True, check=False
     )
-    return done.stdout if done.returncode == 0 else None
+    return os.fsdecode(done.stdout) if done.returncode == 0 else None
 
 
 def _unset(sha: str) -> bool:
@@ -42,6 +42,30 @@ def pushed_range(root: Path, refs: str) -> str | None:
     return hashlib.sha256("\n".join(sorted(spans)).encode()).hexdigest()
 
 
+def hooks_owner(root: Path) -> Path:
+    named = os.environ.get("BASICLY_CHECKOUT")
+    if not named or not Path(named).is_dir():
+        return root
+    held = _git(root, "rev-parse", "--absolute-git-dir")
+    same = held and held == _git(Path(named), "rev-parse", "--absolute-git-dir")
+    return Path(named) if same else root
+
+
+def git_hooks_digest(root: Path) -> str | None:
+    found = _git(root, "rev-parse", "--git-path", "hooks")
+    if not found or not found.strip():
+        return None
+    digest = hashlib.sha256()
+    try:
+        for path in sorted((hooks_owner(root) / found.strip()).glob("*")):
+            if path.is_file() and path.suffix != ".sample":
+                digest.update(os.fsencode(path.name) + b"\0")
+                digest.update(hashlib.sha256(path.read_bytes()).digest())
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
 def key(root: Path, interpreter: str | None, pushed: str | None = None) -> str | None:
     if os.environ.get("CI") or not os.environ.get("BASICLY_SNAPSHOT_TREE") or not interpreter:
         return None
@@ -50,11 +74,12 @@ def key(root: Path, interpreter: str | None, pushed: str | None = None) -> str |
         return None
     listed = _git(root, "ls-files", "--others", "--exclude-standard")
     tree = _git(root, "write-tree")
+    hooks = git_hooks_digest(root)
     linked = set(os.environ.get("BASICLY_SNAPSHOT_LINKS", "").splitlines())
-    if listed is None or set(listed.splitlines()) - linked or not tree:
+    if listed is None or set(listed.splitlines()) - linked or not tree or not hooks:
         return None
     scope = f"+{span}" if span else ""
-    return f"{tree.strip()}{scope}:{interpreter}"
+    return f"{tree.strip()}{scope}:{interpreter}:{hooks}"
 
 
 @cache

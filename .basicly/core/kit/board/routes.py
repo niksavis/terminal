@@ -138,6 +138,11 @@ def read_argv(ledger: Path, path: str, query: dict) -> list:
         limit = _query(query, "limit", "--limit") if parts[0] == "ready" else []
         kind = _query(query, "type", "--type") if parts[0] == "scaffold" else []
         return [parts[0], *limit, *kind, "--", where]
+    if parts == ["search"]:
+        words = query.get("query", [])
+        if len(words) != 1 or not words[0].strip():
+            raise refuse("search needs query=WORDS once")
+        return ["search", "--own-project", "--", where, words[0]]
     if parts == ["records"]:
         filters = _query(query, "status", "--status") + _query(query, "limit", "--limit")
         if "query" in query:

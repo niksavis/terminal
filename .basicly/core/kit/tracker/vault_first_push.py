@@ -130,7 +130,8 @@ def _push_known(clone: Any, state: Path, plan: Any, runner: Runner, known: tuple
     if not batch:
         return vault_share._pending_share(clone, head, 0, waited, 0.0)
     try:
-        vault_share._push(clone, commit, _onto(head, runner), left(), plan.wall)
+        limit = left(), vault_clone.vault_trouble.sent(plan, batch)
+        vault_share._push(clone, commit, _onto(head, runner), limit, plan.wall)
     except git_runner.GitRunnerError as exc:
         if "signature" in str(getattr(exc, "stderr", "")).lower():
             raise vault_share.ShareError(vault_share.SIGNED_ONLY) from None

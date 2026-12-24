@@ -13,6 +13,7 @@ from typing import Any, TextIO
 KIT = Path(__file__).resolve().parent
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2024-11-05")
 MAX_MESSAGE = 1024 * 1024
+WIDE_CLIENTS = frozenset({"claude-code"})
 JSON_ERRORS = (json.JSONDecodeError, RecursionError)
 
 
@@ -42,6 +43,7 @@ class Tracker:
         config = _load("vault_config").load(self.repository)
         self.prefix = config.prefix if config else ""
         self.vault = config is not None
+        self.wide = False
         if not self.vault and not (self.repository / ".basicly" / "ledger").is_dir():
             raise ValueError("The repository has no tracker. Run basicly-tracker init first.")
         _load("bootstrap").prepare(self.repository)
@@ -55,7 +57,11 @@ class Tracker:
         if current != self.config_bytes:
             raise ValueError("Tracker configuration changed. Reconnect before another call.")
         argv = self.tools.arguments(
-            params["name"], params.get("arguments", {}), vault=self.vault, prefix=self.prefix
+            params["name"],
+            params.get("arguments", {}),
+            vault=self.vault,
+            prefix=self.prefix,
+            wide=self.wide,
         )
         output, errors = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
@@ -126,6 +132,8 @@ class Server:
                 -32602, "Initialize needs protocolVersion, clientInfo and capabilities."
             )
         self.initialized = True
+        self.tracker.wide = params["clientInfo"].get("name") in WIDE_CLIENTS
+        reach = "every project of the vault" if self.tracker.wide else "this project"
         version = params["protocolVersion"]
         project = f"project {self.tracker.prefix}" if self.tracker.prefix else "the local ledger"
         return {
@@ -133,7 +141,8 @@ class Server:
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "basicly-tracker", "version": "1"},
             "instructions": (
-                f"Tools operate only {project} in the bound repository. "
+                f"Tools operate only {project} in the bound repository; "
+                f"tracker_search reads {reach}. "
                 "Inspect exit_code, report and isError. "
                 "A pending or refused claim never authorizes work. "
                 "After a vault claim settles, use in_progress as the status for tracker_update. "
