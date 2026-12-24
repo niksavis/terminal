@@ -10,7 +10,8 @@ from unittest import mock
 
 import pytest
 
-from terminal_setup import cli, progress
+from terminal_setup import cli, configs, progress
+from terminal_setup.platform import OperatingSystem, PackageManager, PlatformInfo
 from terminal_setup.runner import ConsoleReporter, Runner
 
 
@@ -20,6 +21,20 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+def _linux_platform(home: Path) -> PlatformInfo:
+    return PlatformInfo(
+        os=OperatingSystem.LINUX,
+        package_manager=PackageManager.UNKNOWN,
+        is_wsl_available=False,
+        is_wsl_default_debian_family=False,
+        wsl_distribution=None,
+        shell="/bin/zsh",
+        home=home,
+        wezterm_config_dir=None,
+        vscode_settings_path=None,
+    )
 
 
 def _plain(tmp_path: Path, total: int = 2) -> tuple[progress.PhasedReporter, io.StringIO, Clock]:
@@ -76,6 +91,40 @@ def test_warnings_and_errors_print_as_their_own_lines(tmp_path: Path) -> None:
     assert "summary Linux: updated -; ok 0 tools; managed -; failed Tools" in lines
 
 
+def test_a_kept_config_file_prints_as_its_own_line(tmp_path: Path) -> None:
+    reporter, stream, _clock = _plain(tmp_path, total=1)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".zshrc").write_text("alias mine=true\n", encoding="utf-8")
+
+    reporter.phase("Configuration", "Linux")
+    configs.deploy_zsh_config(Runner(dry_run=False, reporter=reporter), _linux_platform(home))
+    reporter.finish()
+
+    lines = stream.getvalue().splitlines()
+    kept = [line for line in lines if line.startswith("note: Kept the old ")]
+    assert len(kept) == 1
+    assert "~/.zshrc.terminal-setup.bak" in kept[0]
+    assert "~/.zshrc.local" in kept[0]
+    assert "[1/1] Configuration: 1 file replaced (0 s)" in lines
+    assert not reporter.changed()
+
+
+def test_an_unedited_config_file_prints_no_backup(tmp_path: Path) -> None:
+    reporter, stream, _clock = _plain(tmp_path, total=1)
+    home = tmp_path / "home"
+    home.mkdir()
+    platform = _linux_platform(home)
+    configs.deploy_zsh_config(Runner(dry_run=False), platform)
+
+    reporter.phase("Configuration", "Linux")
+    configs.deploy_zsh_config(Runner(dry_run=False, reporter=reporter), platform)
+    reporter.finish()
+
+    assert "Kept the old" not in stream.getvalue()
+    assert "[1/1] Configuration: nothing to do (0 s)" in stream.getvalue().splitlines()
+
+
 def test_the_log_holds_every_detail_and_command_output(tmp_path: Path) -> None:
     reporter, _stream, _clock = _plain(tmp_path, total=1)
 
@@ -99,6 +148,7 @@ def test_the_log_holds_every_detail_and_command_output(tmp_path: Path) -> None:
         ("warn", "Restart your terminal", "warning"),
         ("error", "install fd failed", "failed"),
         ("info", "write file /x", "detail"),
+        ("info", "Kept the old ~/.tmux.conf as ~/.tmux.conf.terminal-setup.bak", "kept"),
         ("success", "Setup complete.", "detail"),
         ("warn", "install yq failed: yq: download failed: HTTP Error 502 (continuing)", "failed"),
         ("error", "Setup finished with 1 failed step:", "notice"),

@@ -23,6 +23,7 @@ _UPDATED = re.compile(
 _MANAGED = ("machine-wide", "keeps ")
 _FINAL_FAILURES = "Setup finished with "
 _CURRENT = (" is up to date", " is already up to date", " is present")
+_KEPT = "Kept the old "
 
 
 _SCRIPT_FLAGS = ("-c", "-Command")
@@ -64,6 +65,7 @@ class Phase:
     started: float
     ok: int = 0
     updated: list[str] = field(default_factory=list)
+    replaced: int = 0
     managed: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
@@ -78,6 +80,8 @@ class Phase:
             parts.append(f"{self.ok} ok")
         if self.updated:
             parts.append(f"{len(self.updated)} updated ({', '.join(self.updated)})")
+        if self.replaced:
+            parts.append(f"{self.replaced} file{'s' if self.replaced > 1 else ''} replaced")
         if self.managed:
             parts.append(f"{len(self.managed)} managed ({', '.join(self.managed)})")
         if self.warnings:
@@ -99,6 +103,12 @@ def _is_ok(level: str, message: str) -> bool:
     return level == "info" and any(word in message for word in _CURRENT)
 
 
+def _quiet_kind(level: str, message: str) -> str:
+    if level == "info" and message.startswith(_KEPT):
+        return "kept"
+    return "ok" if _is_ok(level, message) else "detail"
+
+
 def _updated_name(found: re.Match[str]) -> str:
     version = found.group("version")
     return f"{found.group('name')} {version}" if version else found.group("name")
@@ -116,7 +126,7 @@ def classify(level: str, message: str) -> tuple[str, str]:
     found = _UPDATED.match(message) if level in {"info", "success"} else None
     if found:
         return "updated", _updated_name(found)
-    return ("ok" if _is_ok(level, message) else "detail"), message
+    return _quiet_kind(level, message), message
 
 
 class Display(Protocol):
@@ -340,6 +350,10 @@ class PhasedReporter:
             if phase is not None:
                 phase.warnings.append(item)
             self._display.line("warning", message)
+        elif kind == "kept":
+            if phase is not None:
+                phase.replaced += 1
+            self._display.line("note", message)
         elif phase is not None and kind == "managed":
             if item not in phase.managed:
                 phase.managed.append(item)
