@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
@@ -13,6 +14,7 @@ import pytest
 
 from terminal_setup import progress
 from terminal_setup.cli import build_parser, main, run_setup
+from terminal_setup.configs import template_path
 from terminal_setup.platform import (
     OperatingSystem,
     PackageManager,
@@ -411,6 +413,124 @@ def test_run_setup_ends_with_the_command_that_starts_wezterm_on_windows() -> Non
     assert result == 0
     steps = [call.args[0] for call in runner.reporter.step.call_args_list]
     assert any(step.endswith(f"& '{location}'") for step in steps)
+
+
+def _linux_platform(home: Path) -> PlatformInfo:
+    return PlatformInfo(
+        os=OperatingSystem.LINUX,
+        package_manager=PackageManager.UNKNOWN,
+        is_wsl_available=False,
+        is_wsl_default_debian_family=False,
+        wsl_distribution=None,
+        shell="/bin/zsh",
+        home=home,
+        wezterm_config_dir=None,
+        vscode_settings_path=None,
+    )
+
+
+def _last_steps(platform_info: PlatformInfo, deploy: Callable[..., object], *, in_wsl: bool) -> str:
+    runner = mock.Mock(failures=[], dry_run=False)
+    with (
+        mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=in_wsl),
+        mock.patch("terminal_setup.cli.is_running_in_wsl", return_value=in_wsl),
+        mock.patch("terminal_setup.cli.prerequisites.wezterm_location", return_value=None),
+        mock.patch("terminal_setup.cli.prerequisites.ensure_wsl_tools"),
+        mock.patch("terminal_setup.cli.prerequisites.attempt"),
+        mock.patch("terminal_setup.cli.prerequisites.herdr_installed", return_value=False),
+        mock.patch(
+            "terminal_setup.cli.prerequisites.ensure_wsl_herdr_and_starship", return_value=False
+        ),
+        mock.patch("terminal_setup.cli._start_windows_tools"),
+        mock.patch("terminal_setup.cli.agents.ensure_agents"),
+        mock.patch("terminal_setup.cli.agents.installed_agents", return_value=()),
+        mock.patch("terminal_setup.cli.verify_tools_run"),
+        mock.patch("terminal_setup.cli.configs.deploy_all", side_effect=deploy),
+    ):
+        result = run_setup(
+            platform_info,
+            runner,
+            skip_vscode=True,
+            skip_starship=True,
+            skip_claude=True,
+            no_nerd_font=False,
+            config_only=False,
+            system_install=False,
+            no_sudo=False,
+            uninstall_system_versions=False,
+            keep_system_versions=False,
+            windows_terminal_cwd=None,
+            wsl_terminal_cwd=None,
+        )
+    assert result == 0
+    return "\n".join(call.args[0] for call in runner.reporter.step.call_args_list)
+
+
+@pytest.mark.parametrize(
+    ("before", "named"),
+    [
+        (None, True),
+        ("alias mine=true\n", True),
+        ('export PATH="/opt/mine:$PATH"\n', True),
+        ("template", False),
+        ("template with an own line", False),
+    ],
+)
+def test_the_end_in_wsl_names_the_path_only_when_setup_changed_it(
+    before: str | None, named: bool, tmp_path: Path
+) -> None:
+    template = template_path("zshrc").read_text(encoding="utf-8")
+    zshrc = tmp_path / ".zshrc"
+    content = {"template": template, "template with an own line": template + "alias mine=true\n"}
+    if before is not None:
+        zshrc.write_text(content.get(before, before), encoding="utf-8")
+    platform_info = _linux_platform(tmp_path)
+
+    steps = _last_steps(
+        platform_info,
+        lambda *_args, **_kwargs: zshrc.write_text(template, encoding="utf-8"),
+        in_wsl=True,
+    )
+
+    assert ("updated PATH" in steps) is named
+    assert ("Open a new shell" in steps) is named
+    assert ("WSL needs no restart" in steps) is named
+    assert "Restart your WSL session" not in steps
+    assert "The Windows host was not changed." in steps
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "named"),
+    [
+        (["C:\\a"], ["C:\\a"], False),
+        (["C:\\a"], ["C:\\a", "C:\\b"], True),
+        (None, ["C:\\a"], True),
+        (None, None, True),
+    ],
+)
+@pytest.mark.parametrize("scope", ["_user_path_entries", "_machine_path_entries"])
+def test_the_end_on_windows_names_the_path_only_when_setup_changed_it(
+    scope: str, before: list[str] | None, after: list[str] | None, named: bool
+) -> None:
+    entries = {"_user_path_entries": ["C:\\u"], "_machine_path_entries": ["C:\\m"], scope: before}
+
+    def deploy(*_args: object, **_kwargs: object) -> None:
+        entries[scope] = after
+
+    with (
+        mock.patch(
+            "terminal_setup.prerequisites._user_path_entries",
+            side_effect=lambda: entries["_user_path_entries"],
+        ),
+        mock.patch(
+            "terminal_setup.prerequisites._machine_path_entries",
+            create=True,
+            side_effect=lambda: entries["_machine_path_entries"],
+        ),
+    ):
+        steps = _last_steps(_windows_platform(), deploy, in_wsl=False)
+
+    assert ("Restart your terminal for the updated PATH to take effect." in steps) is named
 
 
 @pytest.mark.parametrize("herdr", [False, True])

@@ -937,6 +937,7 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     host_side = _host_side(platform_info)
     windows_host = platform_info.os == platform.OperatingSystem.WINDOWS and not in_wsl
     herdr_present: bool | None = True if herdr else None
+    path_before = prerequisites.new_shell_path(platform_info)
     if not config_only:
         _phase(
             runner,
@@ -1131,10 +1132,16 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     if config_only:
         runner.reporter.step("Reload your shell or WezTerm to pick up the new configuration.")
     else:
-        if platform_info.os == platform.OperatingSystem.WINDOWS:
+        path_changed = (
+            path_before is None or prerequisites.new_shell_path(platform_info) != path_before
+        )
+        if path_changed and platform_info.os == platform.OperatingSystem.WINDOWS:
             runner.reporter.step("Restart your terminal for the updated PATH to take effect.")
         if in_wsl:
-            runner.reporter.step("Restart your WSL session for the updated PATH to take effect.")
+            if path_changed:
+                runner.reporter.step(
+                    "Open a new shell to use the updated PATH. WSL needs no restart."
+                )
             runner.reporter.step(
                 "The Windows host was not changed. To install the Windows tools, run in "
                 f"PowerShell: {platform.WINDOWS_BOOTSTRAP}"

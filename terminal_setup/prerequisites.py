@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import platform as host_platform
+import re
 import shlex
 import subprocess  # nosec B404
 import sys
@@ -2317,6 +2318,8 @@ def herdr_installed(runner: Runner, platform: PlatformInfo) -> bool:
     return runner.run(command, check=False, dry_run_safe=True).returncode == 0
 
 
+_MACHINE_ENVIRONMENT = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+_SHELL_PATH_LINE = re.compile(r"\s*(?:export\s+)?(?:PATH|path)\+?=")
 _USER_PATH_READ = (
     "$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true); "
     "$path = [string]$key.GetValue('Path', '', "
@@ -2378,12 +2381,35 @@ def remove_from_user_path(runner: Runner, entries: list[str], backup: Path) -> N
 def _user_path_entries() -> list[str] | None:
     if sys.platform != "win32":
         return None
+    return _registry_path_entries(winreg.HKEY_CURRENT_USER, "Environment")
+
+
+def _machine_path_entries() -> list[str] | None:
+    if sys.platform != "win32":
+        return None
+    return _registry_path_entries(winreg.HKEY_LOCAL_MACHINE, _MACHINE_ENVIRONMENT)
+
+
+def _registry_path_entries(root: int, name: str) -> list[str] | None:
+    if sys.platform != "win32":
+        return None
     try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+        with winreg.OpenKey(root, name) as key:
             value, _ = winreg.QueryValueEx(key, "Path")
     except OSError:
         return None
     return [part for part in str(value).split(";") if part]
+
+
+def new_shell_path(platform: PlatformInfo) -> list[str] | None:
+    if platform.os == OperatingSystem.WINDOWS:
+        machine, user = _machine_path_entries(), _user_path_entries()
+        return None if machine is None or user is None else [*machine, *user]
+    zshrc = platform.home / ".zshrc"
+    if not zshrc.is_file():
+        return []
+    lines = zshrc.read_text(encoding="utf-8", errors="replace").splitlines()
+    return [line.strip() for line in lines if _SHELL_PATH_LINE.match(line)]
 
 
 def _user_path_has(directory_str: str) -> bool:
