@@ -2,6 +2,29 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.32.0 - 2026-12-24
+
+Delta: v0.31.1..v0.32.0
+
+### Highlights
+
+- **Setup checks each installer before it runs it (WSL, Linux and macOS).** Setup, `install.sh` and the `agents` command piped the install scripts of uv, Claude Code, Codex, Copilot CLI and starship into a shell unread. They now download a file, compare its sha256 with the published one, and run it only when both are equal. A missing or wrong checksum stops that step, and setup names it as failed. The checksum comes from the vendor, so it does not protect against a vendor host that an attacker controls (term-oiz0i4).
+- **`terminal update` checks `install.sh` before it runs it (WSL, Linux and macOS).** The command compares the sha256 of the file with the one that GitHub publishes for the release. A missing or wrong checksum stops that step, and the summary names it as failed. The check starts with the first update after this release, because the update to this release still runs the old command (term-kcnug9).
+- **Copilot CLI goes into `~/.local/bin` for root too.** The old installer put it into a system folder for root (term-oiz0i4).
+- **The Claude Code download is larger on a host that has `zstd`.** It is 326 MB, not 131 MB, on x64 (term-oiz0i4).
+- **Not in this release:** Windows still runs its installers without this check. This release was not tested on macOS or Windows (term-zlrq9q).
+- **For contributors: the repository uses basicly v0.81.1** (term-m0udln).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for v0-32-0 (term-zlrq9q) (050ffc4)
+- docs(contributing): name the installed basicly release (term-m0udln) (f4b09a2)
+- chore(basicly): install the current basicly release (term-m0udln) (d2db3c0)
+- feat(setup): check the release installer in terminal update (term-kcnug9) (2a1b11c)
+- fix(setup): stop the agents command on ctrl-c again (term-oiz0i4) (401bb1a)
+- fix(setup): clean up a stopped download and keep the sudo guard (term-oiz0i4) (127b023)
+- feat(setup): check each linux installer before it runs (term-oiz0i4) (366dfe0)
+
 ## v0.31.1 - 2026-12-22
 
 Delta: v0.31.0..v0.31.1
