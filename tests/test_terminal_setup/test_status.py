@@ -251,6 +251,20 @@ _BOOTSTRAP = (
     'echo "bootstrap ref=$TERMINAL_SETUP_REF" >> "$TERMINAL_TEST_LOG"\nexit "$TERMINAL_TEST_BOOT"\n'
 )
 _BOOTSTRAP_DIGEST = "sha256:" + hashlib.sha256(_BOOTSTRAP.encode()).hexdigest()
+_WHEEL = "the setup wheel of the release"
+_WHEEL_SHA256 = hashlib.sha256(_WHEEL.encode()).hexdigest()
+_WHEEL_NAME = f"terminal-{agents.__version__}-py3-none-any.whl"
+
+
+def _wheel_values() -> dict[str, str]:
+    version = terminal_command.setup_ref().removeprefix("v")
+    return {
+        "TERMINAL_TEST_WHEEL": _WHEEL,
+        "TERMINAL_TEST_WHEEL_NAME": f"terminal-{version}-py3-none-any.whl",
+        "TERMINAL_TEST_WHEEL_DIGEST": f"sha256:{_WHEEL_SHA256}",
+    }
+
+
 _FAKE_CURL = r"""out=/dev/stdout
 for arg in "$@"; do
   case "$url" in -*o) out="$arg" ;; esac
@@ -262,7 +276,12 @@ case "$url" in
     base=https://github.com/niksavis/terminal/releases/tag
     printf 'HTTP/2 302\r\nlocation: %s/%s\r\n' "$base" "$TERMINAL_TEST_TAG" ;;
   https://api.github.com/repos/niksavis/terminal/releases/tags/v*)
-    printf '{"assets": [{"name": "install.sh", "digest": "%s"}]}\n' "$TERMINAL_TEST_DIGEST" ;;
+    printf '{"assets": [{"name": "install.sh", "digest": "%s"}, ' "$TERMINAL_TEST_DIGEST"
+    printf '{"name": "%s", "digest": "%s"}]}\n' \
+      "$TERMINAL_TEST_WHEEL_NAME" "$TERMINAL_TEST_WHEEL_DIGEST" ;;
+  */"$TERMINAL_TEST_WHEEL_NAME")
+    [ -n "$TERMINAL_TEST_WHEEL" ] || exit 22
+    printf '%s' "$TERMINAL_TEST_WHEEL" >"$out" ;;
   */install.sh) printf '%s' "$TERMINAL_TEST_PAYLOAD" >"$out" ;;
   *) exit 22 ;;
 esac"""
@@ -285,11 +304,22 @@ def _run_terminal(
         "TERMINAL_TEST_BOOT": "0",
         "TERMINAL_TEST_PAYLOAD": _BOOTSTRAP,
         "TERMINAL_TEST_DIGEST": _BOOTSTRAP_DIGEST,
+        **_wheel_values(),
         **extra,
     }
     return subprocess.run(
         ["bash", str(script), *arguments], check=False, capture_output=True, text=True, env=env
     )
+
+
+def _calls(tmp_path: Path, *programs: str) -> list[str]:
+    log = tmp_path / "calls.log"
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    return [line for line in lines if line.split(" ")[0] in programs]
+
+
+def _kept_wheel(tmp_path: Path) -> Path:
+    return tmp_path / "home" / ".local" / "share" / "terminal-setup" / "release" / _WHEEL_NAME
 
 
 @needs_bash
@@ -300,10 +330,121 @@ def test_terminal_status_runs_setup_status_then_agents_status(tmp_path: Path) ->
     result = _run_terminal(tmp_path, "status", "--wsl")
 
     assert result.returncode == 0, result.stdout + result.stderr
-    calls = (tmp_path / "calls.log").read_text(encoding="utf-8").splitlines()
-    assert calls[0] == f"uvx --from {terminal_command.setup_source()} terminal-setup --only status"
+    calls = _calls(tmp_path, "uvx", "agents")
+    assert calls[0] == f"uvx --from {_kept_wheel(tmp_path)} terminal-setup --only status"
     assert calls[1].startswith("agents status")
     assert result.stdout.index("tool-table") < result.stdout.index("agent-table")
+
+
+@needs_bash
+def test_terminal_status_downloads_the_checked_wheel_only_once(tmp_path: Path) -> None:
+    first = _run_terminal(tmp_path, "status", "--wsl")
+    downloads = _calls(tmp_path, "curl")
+    second = _run_terminal(tmp_path, "status", "--wsl")
+
+    assert (first.returncode, second.returncode) == (0, 0), first.stderr + second.stderr
+    assert any(call.endswith(f"/{_WHEEL_NAME}") for call in downloads)
+    assert _calls(tmp_path, "curl") == downloads
+    assert len(_calls(tmp_path, "uvx")) == 2
+    assert _kept_wheel(tmp_path).read_text(encoding="utf-8") == _WHEEL
+
+
+@needs_bash
+@pytest.mark.parametrize("command", ["status", "update"])
+@pytest.mark.parametrize(
+    ("wheel", "digest", "reason"),
+    [
+        (_WHEEL, "sha256:" + "a" * 64, "the sha256 does not match the published one"),
+        (_WHEEL, "null", "the vendor publishes no sha256 for it"),
+        ("", f"sha256:{_WHEEL_SHA256}", "it has no checked wheel"),
+    ],
+)
+def test_terminal_starts_no_setup_without_a_valid_release_wheel(
+    tmp_path: Path, command: str, wheel: str, digest: str, reason: str
+) -> None:
+    result = _run_terminal(
+        tmp_path,
+        command,
+        "--wsl",
+        TERMINAL_TEST_TAG=terminal_command.setup_ref(),
+        TERMINAL_TEST_WHEEL=wheel,
+        TERMINAL_TEST_WHEEL_DIGEST=digest,
+    )
+
+    assert result.returncode == 1
+    assert _calls(tmp_path, "uvx") == []
+    assert reason in result.stderr
+    assert "setup did not start" in result.stderr
+    assert not _kept_wheel(tmp_path).exists()
+
+
+@needs_bash
+@pytest.mark.parametrize("command", ["status", "update"])
+def test_terminal_starts_no_setup_from_a_kept_wheel_that_changed(
+    tmp_path: Path, command: str
+) -> None:
+    _run_terminal(tmp_path, "status", "--wsl")
+    _kept_wheel(tmp_path).write_text("another wheel", encoding="utf-8")
+    started = _calls(tmp_path, "uvx")
+
+    result = _run_terminal(
+        tmp_path, command, "--wsl", TERMINAL_TEST_TAG=terminal_command.setup_ref()
+    )
+
+    assert result.returncode == 1
+    assert _calls(tmp_path, "uvx") == started
+    assert "the sha256 does not match the published one" in result.stderr
+    assert f'rm "{_kept_wheel(tmp_path)}"' in result.stderr
+
+
+@needs_bash
+@pytest.mark.parametrize("lost", ["wheel", "checksum"])
+def test_terminal_status_downloads_again_when_a_kept_file_is_absent(
+    tmp_path: Path, lost: str
+) -> None:
+    _run_terminal(tmp_path, "status", "--wsl")
+    wheel = _kept_wheel(tmp_path)
+    (wheel if lost == "wheel" else Path(f"{wheel}.sha256")).unlink()
+    downloads = _calls(tmp_path, "curl")
+
+    result = _run_terminal(tmp_path, "status", "--wsl")
+
+    assert result.returncode == 0, result.stderr
+    assert len(_calls(tmp_path, "curl")) > len(downloads)
+    assert wheel.read_text(encoding="utf-8") == _WHEEL
+
+
+@needs_bash
+def test_terminal_status_keeps_only_the_wheel_of_the_installed_release(tmp_path: Path) -> None:
+    folder = _kept_wheel(tmp_path).parent
+    folder.mkdir(parents=True)
+    old = [folder / "terminal-0.1.0-py3-none-any.whl"]
+    old.append(Path(f"{old[0]}.sha256"))
+    for path in old:
+        path.write_text("old", encoding="utf-8")
+
+    result = _run_terminal(tmp_path, "status", "--wsl")
+
+    assert result.returncode == 0, result.stderr
+    assert sorted(path.name for path in folder.iterdir()) == [
+        _WHEEL_NAME,
+        f"{_WHEEL_NAME}.sha256",
+    ]
+
+
+@needs_bash
+def test_terminal_status_of_a_branch_says_that_setup_is_not_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TERMINAL_SETUP_REF", "main")
+
+    result = _run_terminal(tmp_path, "status", "--wsl")
+
+    assert result.returncode == 0, result.stderr
+    assert _calls(tmp_path, "uvx", "curl") == [
+        f"uvx --from {SETUP_ARCHIVES}main.zip terminal-setup --only status"
+    ]
+    assert "setup runs from the ref main without a check" in result.stderr
 
 
 @needs_bash
@@ -313,7 +454,7 @@ def test_terminal_status_without_agents_runs_only_setup(tmp_path: Path) -> None:
     result = _run_terminal(tmp_path, "status", "--wsl")
 
     assert result.returncode == 0
-    assert len((tmp_path / "calls.log").read_text(encoding="utf-8").splitlines()) == 1
+    assert len(_calls(tmp_path, "uvx", "agents")) == 1
 
 
 @needs_bash
@@ -583,8 +724,30 @@ def test_terminal_update_runs_the_bootstrap_only_for_an_outdated_tool(tmp_path: 
     assert result.returncode == 0, result.stdout + result.stderr
     ref = terminal_command.setup_ref()
     assert _bootstrap_calls(tmp_path) == [f"bootstrap ref={ref}"]
+    assert (
+        _calls(tmp_path, "uvx")
+        == [f"uvx --from {_kept_wheel(tmp_path)} terminal-setup --only status"] * 2
+    )
     assert "because of not up to date: fd" in result.stdout
     assert _summary(result) == "updated fd"
+
+
+@needs_bash
+def test_terminal_update_names_a_wheel_that_changed_while_setup_ran(tmp_path: Path) -> None:
+    payload = _BOOTSTRAP.replace("exit ", f'echo x >>"{_kept_wheel(tmp_path)}"\nexit ')
+
+    result = _update(
+        tmp_path,
+        TERMINAL_TEST_PLAN="checked WSL 28\noutdated WSL fd\n",
+        TERMINAL_TEST_PAYLOAD=payload,
+        TERMINAL_TEST_DIGEST="sha256:" + hashlib.sha256(payload.encode()).hexdigest(),
+    )
+
+    assert result.returncode == 1
+    assert len(_bootstrap_calls(tmp_path)) == 1
+    assert len(_calls(tmp_path, "uvx")) == 1
+    assert "the sha256 does not match the published one" in result.stderr
+    assert _summary(result) == "failed: check after setup"
 
 
 @needs_bash
@@ -716,6 +879,7 @@ def test_terminal_update_shows_a_line_before_each_slow_step(tmp_path: Path) -> N
         "TERMINAL_TEST_PLAN": "checked WSL 28\n",
         "TERMINAL_TEST_AGENTS": _ALL_OK_AGENTS,
         "TERMINAL_TEST_AGENTS_EXIT": "0",
+        **_wheel_values(),
     }
     process = subprocess.Popen(
         ["bash", str(script), "update", "--wsl"], stdout=subprocess.PIPE, text=True, env=env

@@ -51,11 +51,48 @@ fi
 
 export PATH="$HOME/.local/bin:$PATH"
 SETUP_SOURCE="__SETUP_SOURCE__"
+WHEEL_FOLDER="$HOME/.local/share/terminal-setup/release"
+WHEEL="terminal-${INSTALLED_REF#v}-py3-none-any.whl"
 FAILED=0
 IS_WSL=0
 if grep -qi microsoft /proc/version 2>/dev/null; then
   IS_WSL=1
 fi
+
+__CHECKED_DOWNLOAD__
+
+fetch_wheel() (
+  open_scratch && checked_release __REPO__ "$WHEEL" "$INSTALLED_REF" && mkdir -p "$WHEEL_FOLDER" || exit 1
+  rm -f "$WHEEL_FOLDER"/terminal-*.whl "$WHEEL_FOLDER"/terminal-*.whl.sha256
+  # shellcheck disable=SC2154
+  printf '%s  %s\n' "$digest" "$WHEEL" >"$scratch/$WHEEL.sha256" &&
+    mv -f "$scratch/$WHEEL" "$WHEEL_FOLDER/$WHEEL" &&
+    mv -f "$scratch/$WHEEL.sha256" "$WHEEL_FOLDER/$WHEEL.sha256"
+)
+
+kept_wheel_matches() {
+  local scratch="$WHEEL_FOLDER" digest=""
+  read -r digest _ <"$scratch/$WHEEL.sha256"
+  check_download "$WHEEL" "$digest" "$scratch/$WHEEL.sha256"
+}
+
+setup_status() {
+  if [[ ! "$INSTALLED_REF" =~ $TAG_PATTERN ]]; then
+    echo "terminal: setup runs from the ref $INSTALLED_REF without a check, because GitHub publishes no sha256 for it." >&2
+  else
+    if [[ ! -f "$WHEEL_FOLDER/$WHEEL" || ! -f "$WHEEL_FOLDER/$WHEEL.sha256" ]] && ! fetch_wheel; then
+      echo "terminal: setup did not start, because it has no checked wheel of $INSTALLED_REF." >&2
+      return 1
+    fi
+    if ! kept_wheel_matches; then
+      echo "terminal: setup did not start, because the kept wheel of $INSTALLED_REF changed. To download it again, run this command, then run terminal $CMD again:" >&2
+      echo "  rm \"$WHEEL_FOLDER/$WHEEL\"" >&2
+      return 1
+    fi
+    SETUP_SOURCE="$WHEEL_FOLDER/$WHEEL"
+  fi
+  env "$@" uvx --from "$SETUP_SOURCE" terminal-setup --only status
+}
 
 run_local() {
   if ! command -v uvx >/dev/null 2>&1; then
@@ -63,7 +100,7 @@ run_local() {
     FAILED=1
     return
   fi
-  uvx --from "$SETUP_SOURCE" terminal-setup --only status || FAILED=1
+  setup_status || FAILED=1
   if command -v agents >/dev/null 2>&1; then
     if ((IS_WSL)); then
       AGENTS_NESTED=1 AGENTS_NO_HEADING=1 agents status --wsl || FAILED=1
@@ -112,7 +149,6 @@ run_step() {
 
 # shellcheck disable=SC2329
 bootstrap_release() {
-  __CHECKED_DOWNLOAD__
   __TERMINAL_INSTALL__
 }
 
@@ -139,7 +175,7 @@ print_summary() {
 }
 
 update_local() {
-  local target="" plan outdated apt checked="" reasons="" updated="" report agents_count=0 agents_updated="" still="" setup_ran=0 after word
+  local target="" plan outdated apt checked="" reasons="" updated="" report agents_count=0 agents_updated="" still="" setup_ran=0 after word errors
   echo "$SIDE_NAME: checking the setup release, the tools and the agents..."
   if ! target="$(target_ref)"; then
     echo "!! the latest terminal release could not be read from $RELEASES/latest, so terminal does not update. To update with the installed release, run: terminal update --pinned"
@@ -150,7 +186,7 @@ update_local() {
   fi
   echo "setup: installed $INSTALLED_REF, target $target"
   plan="$(mktemp)"
-  if ! run_step "status check" env TERMINAL_STATUS_PLAN="$plan" TERMINAL_STATUS_CHANGES_ONLY=1 uvx --from "$SETUP_SOURCE" terminal-setup --only status; then
+  if ! run_step "status check" setup_status TERMINAL_STATUS_PLAN="$plan" TERMINAL_STATUS_CHANGES_ONLY=1; then
     rm -f "$plan"
     print_summary "$target" "" 0 "" 0 ""
     return
@@ -179,19 +215,25 @@ update_local() {
       setup_ran=1
       echo "checking what setup changed..."
       plan="$(mktemp)"
-      TERMINAL_STATUS_QUIET=1 TERMINAL_STATUS_PLAN="$plan" uvx --from "$SETUP_SOURCE" terminal-setup --only status >/dev/null 2>&1 || true
-      after=" $(plan_field outdated "$plan") "
-      rm -f "$plan"
       if [[ "$target" != "$INSTALLED_REF" ]]; then
         updated="setup $INSTALLED_REF -> $target"
       fi
-      for word in $outdated; do
-        if [[ "$after" == *" $word "* ]]; then
-          still="${still:+$still }$word"
-        else
-          updated="${updated:+$updated, }$word"
-        fi
-      done
+      if errors="$(setup_status TERMINAL_STATUS_QUIET=1 TERMINAL_STATUS_PLAN="$plan" 2>&1 >/dev/null)"; then
+        after=" $(plan_field outdated "$plan") "
+        for word in $outdated; do
+          if [[ "$after" == *" $word "* ]]; then
+            still="${still:+$still }$word"
+          else
+            updated="${updated:+$updated, }$word"
+          fi
+        done
+      else
+        printf '%s\n' "$errors" >&2
+        echo "!! check after setup: failed, so terminal cannot tell which tools setup updated"
+        FAILED=1
+        FAILED_STEPS="${FAILED_STEPS:+$FAILED_STEPS, }check after setup"
+      fi
+      rm -f "$plan"
     fi
   fi
   if [[ -n "$apt" ]]; then

@@ -51,6 +51,7 @@ def render_terminal_command(name: str) -> str:
         "__SETUP_SOURCE__": setup_source(),
         "__SETUP_REF__": setup_ref(),
         "__RELEASES__": RELEASES,
+        "__REPO__": REPO,
         "__CHECKED_DOWNLOAD__": installers.CHECKED_DOWNLOAD,
         "__TERMINAL_INSTALL__": installers.terminal_install(REPO),
     }

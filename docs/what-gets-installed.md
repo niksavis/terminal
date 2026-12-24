@@ -255,7 +255,7 @@ To see where each tool and agent is, run setup with `--only report`. It prints t
 
 ### Checked downloads
 
-In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `terminal update` commands check the sha256 of these files before they run them:
+In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents`, `terminal status` and `terminal update` commands check the sha256 of these files before they run them:
 
 | Tool | Checked file | Published checksum |
 | --- | --- | --- |
@@ -263,17 +263,21 @@ In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `termin
 | uv | `uv-installer.sh` of the GitHub release | GitHub release digest |
 | Codex | `install.sh` of the GitHub release | GitHub release digest |
 | this setup, when `terminal update` installs a release | `install.sh` of that release | GitHub release digest |
+| this setup, when `terminal status` or `terminal update` reads the tool versions | `terminal-X.Y.Z-py3-none-any.whl` of the installed release | GitHub release digest |
 | Copilot CLI, starship | the release archive | GitHub release digest |
 | Claude Code | the program file | `manifest.json` of that version on `downloads.claude.ai` |
 
 When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead. An update of Codex, the Codex daemon or Copilot CLI is checked in the same way, and the installed version stays when the check fails.
 
 `install.sh` stops before setup starts when the wheel of the release is missing or its sha256 does not match. A release up to v0.33.0 has no wheel. To install one, use the commands on its [release page](https://github.com/niksavis/terminal/releases), not a newer `install.sh` with `TERMINAL_SETUP_REF`.
+
+The first `terminal status` or `terminal update` after an install or an update downloads the wheel of the installed release. It keeps the wheel and its published sha256 in `~/.local/share/terminal-setup/release`, and deletes the wheel of an older release there. Each later run compares the kept wheel with that sha256 again and does not download it. When the wheel cannot be downloaded, or does not match, setup does not start. The command says so and ends with exit code 1.
+
 These parts of setup itself run without this check:
 
 - The first download of `install.sh`: `curl` gives it to the shell directly.
-- A run from a branch or a commit, for example with `TERMINAL_SETUP_REF=main`. GitHub publishes no sha256 for its source archive, and `install.sh` says that this source is not checked.
-- A run with `install.ps1` or with `uvx --from`, `terminal status`, and the status check that `terminal update` runs before and after the update. They start setup from the source archive.
+- A run from a branch or a commit, for example with `TERMINAL_SETUP_REF=main`, and `terminal status` and `terminal update` after such an install. GitHub publishes no sha256 for its source archive. `install.sh`, `terminal status` and the first check of `terminal update` say that this source is not checked.
+- A run with `install.ps1` or with `uvx --from`, and on Windows `terminal status` and `terminal update`. They start setup from the source archive.
 - The packages that uv takes from PyPI. PyYAML has only a lowest version. Rich has a fixed version without a checksum, and the packages that it needs (markdown-it-py, mdurl, Pygments) have no fixed version. For img-zoom, Pillow, opencv-python-headless, NumPy, the build tool hatchling and the packages that hatchling needs have no fixed version. A run from the source archive also takes the build tool setuptools from PyPI.
 
 These updates run without this check:
