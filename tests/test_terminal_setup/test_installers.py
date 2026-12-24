@@ -53,6 +53,7 @@ _TOOLS = [
     "gzip",
     "mkdir",
     "mktemp",
+    "mv",
     "rm",
     "sed",
     "sh",

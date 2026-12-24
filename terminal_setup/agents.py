@@ -38,7 +38,7 @@ NPM_PACKAGES = {
 }
 CLAUDE_INSTALL_PS1 = "irm https://claude.ai/install.ps1 | iex"
 CODEX_INSTALL_PS1 = "irm https://chatgpt.com/codex/install.ps1 | iex"
-CODEX_NON_INTERACTIVE = "CODEX_NON_INTERACTIVE=1 "
+CODEX_NON_INTERACTIVE = installers.CODEX_NON_INTERACTIVE
 CODEX_DAEMON_ONLY = "CODEX_INSTALL_DAEMON_ONLY=1 "
 LATEST_VERSION_URLS = {
     "claude": "https://downloads.claude.ai/claude-code-releases",
@@ -147,7 +147,8 @@ def version_query(agent: str) -> str:
 
 
 def shell_update_script(agent: str) -> str:
-    return f"{_LOCAL_PATH}{agent} update"
+    find = f"{_LOCAL_PATH}found=$(command -v {agent}) || exit 1\n"
+    return find + installers.standalone(installers.AGENT_UPDATES[agent])
 
 
 def _ensure_shell_agent(
@@ -341,6 +342,9 @@ def _agents_command_values() -> dict[str, str]:
         "__CLAUDE_INSTALL__": installers.AGENT_INSTALLS["claude"],
         "__CODEX_INSTALL__": installers.codex_install(CODEX_NON_INTERACTIVE),
         "__COPILOT_INSTALL__": installers.AGENT_INSTALLS["copilot"],
+        "__CLAUDE_UPDATE__": installers.AGENT_UPDATES["claude"],
+        "__CODEX_UPDATE__": installers.AGENT_UPDATES["codex"],
+        "__COPILOT_UPDATE__": installers.AGENT_UPDATES["copilot"],
         "__CODEX_DAEMON_INSTALL__": installers.codex_install(
             CODEX_DAEMON_ONLY + CODEX_NON_INTERACTIVE
         ),

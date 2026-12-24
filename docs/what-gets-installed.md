@@ -265,9 +265,17 @@ In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `termin
 | Copilot CLI, starship | the release archive | GitHub release digest |
 | Claude Code | the program file | `manifest.json` of that version on `downloads.claude.ai` |
 
-When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead.
+When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead. An update of Codex, the Codex daemon or Copilot CLI is checked in the same way, and the installed version stays when the check fails.
 
-The Claude Code program is not compressed, so this download is larger than the one of the vendor script on a host that has `zstd`. Copilot CLI always goes into `~/.local/bin`, also for root, and the environment variables `PREFIX` and `VERSION` of the vendor script have no effect.
+These updates run without this check:
+
+- The Codex daemon updates itself in the background. It loads the vendor script from `chatgpt.com` and runs it, and setup cannot check that script.
+- Copilot CLI and Claude Code can update themselves while you use them.
+- `agents update` and setup run `claude update`, which is the updater of Claude Code.
+- Setup runs the `update` command of a Codex or Copilot CLI copy that npm or Homebrew installed. The `agents` command does not change such a copy.
+- `agents update` and setup run the `update` command of a Codex that is not in the package folder of the vendor installer, and of a Copilot CLI that is a link or a script, for example from pnpm or Volta.
+
+The Claude Code program is not compressed, so this download is larger than the one of the vendor script on a host that has `zstd`. A first install of Copilot CLI always goes into `~/.local/bin`, also for root, and the environment variables `PREFIX` and `VERSION` of the vendor script have no effect.
 
 The checksum comes from the host that also serves the file, or from the GitHub page of the same release. So the check finds a damaged or mixed download. It does not protect you when an attacker controls the vendor's host or release. Setup does not check the GPG signature that Anthropic publishes for `manifest.json`.
 
