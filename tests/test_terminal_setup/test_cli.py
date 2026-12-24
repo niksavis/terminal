@@ -471,31 +471,30 @@ def _last_steps(platform_info: PlatformInfo, deploy: Callable[..., object], *, i
     [
         (None, True),
         ("alias mine=true\n", True),
-        ('export PATH="/opt/mine:$PATH"\n', True),
-        ("template", False),
-        ("template with an own line", False),
+        ("{template}alias mine=true\n", True),
+        ('{template}[ -d "$HOME" ] && export PATH="$HOME/go/bin:$PATH"\n', True),
+        ('{template}. "$HOME/.cargo/env"\n', True),
+        ("{template}", False),
     ],
 )
-def test_the_end_in_wsl_names_the_path_only_when_setup_changed_it(
+def test_the_end_in_wsl_names_a_new_shell_only_when_setup_wrote_a_new_zshrc(
     before: str | None, named: bool, tmp_path: Path
 ) -> None:
     template = template_path("zshrc").read_text(encoding="utf-8")
     zshrc = tmp_path / ".zshrc"
-    content = {"template": template, "template with an own line": template + "alias mine=true\n"}
     if before is not None:
-        zshrc.write_text(content.get(before, before), encoding="utf-8")
-    platform_info = _linux_platform(tmp_path)
+        zshrc.write_text(before.replace("{template}", template), encoding="utf-8")
 
     steps = _last_steps(
-        platform_info,
+        _linux_platform(tmp_path),
         lambda *_args, **_kwargs: zshrc.write_text(template, encoding="utf-8"),
         in_wsl=True,
     )
 
-    assert ("updated PATH" in steps) is named
-    assert ("Open a new shell" in steps) is named
+    assert ("Open a new shell to load the new ~/.zshrc" in steps) is named
     assert ("WSL needs no restart" in steps) is named
-    assert "Restart your WSL session" not in steps
+    assert ("PATH" in steps) is named
+    assert "Restart your" not in steps
     assert "The Windows host was not changed." in steps
 
 

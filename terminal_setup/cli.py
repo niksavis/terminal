@@ -898,6 +898,11 @@ def run_check(platform_info: platform.PlatformInfo, runner: Runner) -> int:
     return 0
 
 
+def _zshrc(home: Path) -> bytes | None:
+    zshrc = home / ".zshrc"
+    return zshrc.read_bytes() if zshrc.is_file() else None
+
+
 def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     platform_info: platform.PlatformInfo,
     runner: Runner,
@@ -937,7 +942,8 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     host_side = _host_side(platform_info)
     windows_host = platform_info.os == platform.OperatingSystem.WINDOWS and not in_wsl
     herdr_present: bool | None = True if herdr else None
-    path_before = prerequisites.new_shell_path(platform_info)
+    path_before = prerequisites.windows_path_entries()
+    zshrc_before = _zshrc(platform_info.home)
     if not config_only:
         _phase(
             runner,
@@ -1132,15 +1138,15 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     if config_only:
         runner.reporter.step("Reload your shell or WezTerm to pick up the new configuration.")
     else:
-        path_changed = (
-            path_before is None or prerequisites.new_shell_path(platform_info) != path_before
-        )
-        if path_changed and platform_info.os == platform.OperatingSystem.WINDOWS:
+        if platform_info.os == platform.OperatingSystem.WINDOWS and (
+            path_before is None or prerequisites.windows_path_entries() != path_before
+        ):
             runner.reporter.step("Restart your terminal for the updated PATH to take effect.")
         if in_wsl:
-            if path_changed:
+            if _zshrc(platform_info.home) != zshrc_before:
                 runner.reporter.step(
-                    "Open a new shell to use the updated PATH. WSL needs no restart."
+                    "Open a new shell to load the new ~/.zshrc, which also sets the PATH. "
+                    "WSL needs no restart."
                 )
             runner.reporter.step(
                 "The Windows host was not changed. To install the Windows tools, run in "
