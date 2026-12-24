@@ -2,6 +2,29 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.34.0 - 2026-12-24
+
+Delta: v0.33.0..v0.34.0
+
+### Highlights
+
+- **`install.sh` checks setup itself before it starts (WSL, Linux and macOS).** Each release now holds setup as a wheel with its sha256. `install.sh` of a release downloads this wheel, compares the sha256 and stops before setup starts when the wheel is missing or does not match. Before, it ran a source archive for which GitHub publishes no sha256. The first download of `install.sh`, a run from a branch and a run from Windows are still not checked. To install v0.33.0 or older, use the commands on the page of that release (term-ue2dk7).
+- **Updates of Codex and Copilot CLI use only a checked download (WSL, Linux and macOS).** `agents update` and setup now update a Codex or Copilot CLI from the vendor installer with the same sha256 check as a first install. `agents update` also updates the Codex daemon with this check; setup does not update the daemon. When the checksum does not match, the step fails by name and the installed version stays. Before, `codex update` and `codex app-server daemon update` ran a script that nobody checked. The Codex daemon still updates itself in the background without this check. A copy from npm, Homebrew or another source keeps its own updater (term-q7x7ab).
+- **Not in this release:** `terminal status`, the status checks of `terminal update` and `install.ps1` still start setup from the source archive without this check. This release was not tested on Windows. On macOS, the install test passed, but the updates of Codex and Copilot CLI were not tried (term-mh3ibc).
+- **For contributors: the repository uses basicly v0.81.3** (term-gw6cnd).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for v0-34-0 (term-nvfgdp) (2d1557f)
+- docs(readme): name setuptools and leave the unchecked list open (term-nvfgdp) (0e6b51f)
+- docs(readme): name the unchecked parts within the line limit (term-ue2dk7) (fb630b1)
+- fix(install): name each unchecked source and clean up after a closed terminal (term-ue2dk7) (dafac25)
+- feat(install): check the setup wheel of a release before setup starts (term-ue2dk7) (954c677)
+- chore(basicly): install the released basicly v0-81-3 (term-gw6cnd) (351a64f)
+- docs(changelog): name only agents update for the codex daemon (term-9x7kd5) (e2a33a4)
+- fix(agents): check updates behind linked folders and swap copilot in one step (term-q7x7ab) (29f01ba)
+- fix(agents): update codex and copilot only from a checked download (term-q7x7ab) (8392cbd)
+
 ## v0.33.0 - 2026-12-24
 
 Delta: v0.32.1..v0.33.0
