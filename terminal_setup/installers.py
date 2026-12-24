@@ -141,7 +141,11 @@ def _copilot_install(folder: str) -> str:
   bin={folder}
   open_scratch && checked_release github/copilot-cli "copilot-$platform.tar.gz" &&
     tar -xzf "$scratch/copilot-$platform.tar.gz" -C "$scratch" &&
-    chmod +x "$scratch/copilot" && mkdir -p "$bin" && mv -f "$scratch/copilot" "$bin/copilot"
+    chmod +x "$scratch/copilot" && mkdir -p "$bin" &&
+    mv -f "$scratch/copilot" "$bin/.copilot.new" && mv -f "$bin/.copilot.new" "$bin/copilot" &&
+    exit 0
+  rm -f "$bin/.copilot.new"
+  exit 1
 )"""
 
 
@@ -171,25 +175,19 @@ AGENT_INSTALLS = {
 }
 
 
-def _by_place(pattern: str, inside: str, elsewhere: str) -> str:
-    return (
-        'case "$(readlink -f "$found" 2>/dev/null || readlink "$found")" in\n'
-        f"  {pattern}) {inside} ;;\n  *) {elsewhere} ;;\nesac"
-    )
-
-
 _OWN_UPDATE = '"$found" update'
-AGENT_UPDATES = {
-    "claude": _OWN_UPDATE,
-    "codex": _by_place(
-        "*/packages/standalone/*", codex_install(CODEX_NON_INTERACTIVE), _OWN_UPDATE
-    ),
-    "copilot": _by_place(
-        "*/node_modules/* | */Cellar/* | */Caskroom/*",
-        _OWN_UPDATE,
-        _copilot_install('$(dirname "$found")'),
-    ),
-}
+_CODEX_UPDATE = f"""real=$(readlink -f "$found" 2>/dev/null || readlink "$found") || real=$found
+root=$(cd -P "${{CODEX_HOME:-$HOME/.codex}}/packages/standalone" 2>/dev/null && pwd -P) || root=/-
+case "$real" in
+  */packages/standalone/* | "$root"/*) {codex_install(CODEX_NON_INTERACTIVE)} ;;
+  *) {_OWN_UPDATE} ;;
+esac"""
+_COPILOT_UPDATE = f"""if [ -L "$found" ] || [ "$(head -c 2 "$found")" = '#!' ]; then
+  {_OWN_UPDATE}
+else
+  {_copilot_install('$(dirname "$found")')}
+fi"""
+AGENT_UPDATES = {"claude": _OWN_UPDATE, "codex": _CODEX_UPDATE, "copilot": _COPILOT_UPDATE}
 
 
 def standalone(install: str) -> str:

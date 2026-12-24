@@ -237,7 +237,7 @@ In WSL, the command also runs the Windows side, and on Windows it also runs the 
 
 A Codex daemon update stops running Codex work, so the command prints a warning first. In WSL, on Linux and on macOS, the command runs the checked Codex installer with `CODEX_INSTALL_DAEMON_ONLY=1` and then restarts the daemon if it runs. On Windows, it runs `codex app-server daemon update`, and the Codex installer when the daemon updater cannot start.
 
-In WSL, on Linux and on macOS, `agents update` and setup update Codex and Copilot CLI only from a download whose sha256 matches the published one. When it does not match, the step fails by name and the installed version stays. Some updates have no such check: see [Checked downloads](what-gets-installed.md#checked-downloads).
+In WSL, on Linux and on macOS, `agents update` and setup update a Codex or Copilot CLI from the vendor installer only from a download whose sha256 matches the published one. When it does not match, the step fails by name and the installed version stays. These updates have no such check: the background updates of the Codex daemon, Copilot CLI and Claude Code, the command `claude update`, and the own updater of a copy from another source. See [Checked downloads](what-gets-installed.md#checked-downloads).
 
 The command does not change an agent that npm or Homebrew installed. It prints the command to use instead, for example `npm install -g @anthropic-ai/claude-code@latest` or `brew upgrade claude-code`. Setup installs Copilot CLI on Windows with npm, so for that copy the command runs `npm install -g @github/copilot@latest` itself.
 

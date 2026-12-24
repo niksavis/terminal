@@ -619,7 +619,7 @@ update_claude() {
   __CLAUDE_UPDATE__
 }
 update_codex() {
-  local found="$1"
+  local found="$1" real root
   __CODEX_UPDATE__
 }
 update_copilot() {
