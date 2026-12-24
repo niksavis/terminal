@@ -100,6 +100,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 `guard.py` runs the Claude tool-call checks of the table above, except `headroom-guard`, in one
 standard-library process. The `guard_*.py` modules beside it hold the checks.
 The checks that `hooks.yaml` marks `dispatch: guard` run only in `guard.py`.
+Each check of a tool call reads at most 2,000,000 letters of a command, with the values of variables written out. A check that fails or needs more refuses a shell command, and the other checks still run. There is no limit of time: a command with a single word of 400,000 letters took 11 seconds, and Copilot lets a call run after 30 seconds. Write such a text to a file.
 Claude Code calls it on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep, and `lefthook-runtime.py` skips those checks.
 Codex calls `guard.py codex pre` on PreToolUse for `Bash` and `apply_patch`, and `guard.py codex start` at session start; `python3 guard.py --fixtures codex` replays the fixtures in the Codex shape.
 Copilot reads one generated file, `.github/hooks/basicly.json`. Its preToolUse calls `guard.py copilot pre`, which turns the Copilot payload into the shape the checks read and denies with one `permissionDecision` object; PowerShell calls run only the credential, local-test and GitHub delete checks. Its postToolUse and sessionStart still call `lefthook-runtime.py`. `python3 guard.py --fixtures copilot` replays the fixtures as Copilot payloads.

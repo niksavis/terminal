@@ -65,7 +65,9 @@ def add_scope(parser: Any) -> None:
         "--own-project", action="store_true", help="only the project of this repository"
     )
     scope.add_argument(
-        "--all-projects", action="store_true", help="every project of the vault (the default)"
+        "--all-projects",
+        action="store_true",
+        help="every project of the vault (the default; a Codex or Copilot session is refused)",
     )
 
 

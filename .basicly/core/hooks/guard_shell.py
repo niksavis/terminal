@@ -20,6 +20,34 @@ def refuse(message: str, out: str = "") -> Outcome:
     return Outcome(BLOCK_EXIT_CODE, out, message + "\n")
 
 
+def combine_output(outputs: list[str]) -> str:
+    nonempty = [out for out in outputs if out.strip()]
+    if len(nonempty) < 2:
+        return "".join(nonempty)
+    merged: dict = {}
+    for out in nonempty:
+        value = json.loads(out)
+        if not isinstance(value, dict):
+            raise ValueError("agent hook response must be a JSON object")
+        for key, item in value.items():
+            if key == "hookSpecificOutput":
+                target = merged.setdefault(key, {})
+                for name, data in item.items():
+                    if name == "additionalContext" and name in target:
+                        target[name] += "\n" + data
+                    elif name in target and target[name] != data:
+                        raise ValueError(f"conflicting agent hook response: {name}")
+                    else:
+                        target[name] = data
+            elif key == "additionalContext" and key in merged:
+                merged[key] += "\n" + item
+            elif key in merged and merged[key] != item:
+                raise ValueError(f"conflicting agent hook response: {key}")
+            else:
+                merged[key] = item
+    return json.dumps(merged) + "\n"
+
+
 def flat(command: str) -> str:
     return command.replace("'", "").replace('"', "").replace("\\", "")
 
