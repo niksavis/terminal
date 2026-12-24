@@ -39,15 +39,7 @@ curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install
 | `--only report` | show what is installed, with versions, then stop |
 | `--dry-run` | show each step and change nothing |
 
-All options are in the [User guide](docs/user-guide.md#cli-options). To update later, run `terminal update` (from v0.24.0 on); `terminal status` shows what is out of date, and `agents status` and `agents update` cover the coding agents ([details](docs/user-guide.md#the-agents-command)). In WSL, on Linux and on macOS, setup checks the sha256 of the agent installers, but the Codex daemon also updates itself in the background with a script that setup cannot check ([details](docs/what-gets-installed.md#checked-downloads)). To free disk space from old tool caches, see [the cache cleanup command](docs/user-guide.md#the-cache-cleanup-command).
-
-In WSL, on Linux and on macOS, `install.sh` of a release downloads setup as a wheel (a Python package file) and checks its sha256 before setup starts. These parts are not checked:
-
-- the first download of `install.sh` itself
-- a run from a branch or a commit, for example with `TERMINAL_SETUP_REF=main`
-- a run from Windows with `install.ps1`, and a run with `uvx --from`
-
-Setup also takes packages from PyPI that this repository does not pin: PyYAML, the packages that Rich needs, and for img-zoom Pillow, opencv-python-headless, NumPy, the build tool hatchling and the packages that hatchling needs. Rich has a fixed version, but no checksum ([details](docs/what-gets-installed.md#checked-downloads)).
+All options are in the [User guide](docs/user-guide.md#cli-options). To update later, run `terminal update` (from v0.24.0 on); `terminal status` shows what is out of date, and `agents status` and `agents update` cover the coding agents ([details](docs/user-guide.md#the-agents-command)). In WSL, on Linux and on macOS, `install.sh` of a release checks the sha256 of setup before setup starts, and setup checks the sha256 of the agent installers ([details](docs/what-gets-installed.md#checked-downloads)). These parts are not checked: the first download of `install.sh` itself, a run from a branch, a run from Windows, and the update that the Codex daemon does in the background. These PyPI packages have no fixed version: PyYAML, the packages that Rich needs, and for img-zoom Pillow, opencv-python-headless, NumPy, hatchling and the packages that hatchling needs. Rich has a fixed version, but no checksum. To free disk space from old tool caches, see [the cache cleanup command](docs/user-guide.md#the-cache-cleanup-command).
 
 ## What you get
 
