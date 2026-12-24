@@ -431,6 +431,17 @@ def test_a_name_that_is_not_an_old_version_folder_stays(tmp_path: Path) -> None:
 
 
 @needs_linux
+def test_a_copy_with_a_date_stays_and_an_old_pre_release_goes(tmp_path: Path) -> None:
+    copies = ["1.0.7-12345", "1.0.7-20261224", "1.0.8-20261224"]
+    home = _copilot(tmp_path, "1.0.7-37", "1.0.7-1234", "1.0.8", *copies, runs="1.0.8")
+
+    result = _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
+
+    assert result.returncode == 0, _text(result)
+    assert _names(home) == sorted([*copies, "1.0.8"])
+
+
+@needs_linux
 def test_the_cleanup_stops_when_another_copy_runs_now(tmp_path: Path) -> None:
     home = _copilot(tmp_path, "1.0.6", "1.0.7", "1.0.8", runs="1.0.8")
     command = home / ".local" / "bin" / "copilot"

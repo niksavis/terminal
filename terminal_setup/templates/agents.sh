@@ -239,7 +239,7 @@ print_table() {
 }
 
 VERSION_NAME='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z._-]+)?$'
-COPILOT_FOLDER='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$'
+COPILOT_FOLDER='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]{1,4})?$'
 physical() { (CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P); }
 
 install_base() {
