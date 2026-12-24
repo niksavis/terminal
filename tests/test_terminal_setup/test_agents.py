@@ -355,7 +355,7 @@ _FAKE_CURL = (
     f"""#!/bin/sh
 case "$*" in
   *api.github.com/repos/openai/codex/*)
-    printf '"name": "install.sh",\\n"digest": "sha256:{_FAKE_DIGEST}"\\n'
+    printf '{{"assets": [{{"name": "install.sh", "digest": "sha256:{_FAKE_DIGEST}"}}]}}\\n'
     exit 0 ;;
   *openai/codex/releases/latest) printf 'https://github.com/x/releases/tag/rust-v1'; exit 0 ;;
   *openai/codex/releases/download/*/install.sh)
