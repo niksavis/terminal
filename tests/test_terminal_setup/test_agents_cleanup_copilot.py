@@ -148,6 +148,7 @@ def test_status_names_the_leftovers_and_deletes_nothing(tmp_path: Path) -> None:
     line = next(line for line in result.stdout.splitlines() if line.startswith("leftovers"))
     assert line.startswith("leftovers: 1, ")
     assert "(copilot 1.0.7)" in line
+    assert line.endswith("To delete them, run: agents update")
     assert _names(home) == ["1.0.7", "1.0.8", "1.0.9"]
 
 
@@ -164,6 +165,7 @@ def _assert_nothing_goes_and_status_tells(
     assert "deleting" not in cleaned.stdout
     assert "(copilot 1.0.7)" in status.stdout
     assert "the version in use cannot be read" in status.stdout
+    assert "To delete them" not in status.stdout
     assert _files(home) == before
 
 
@@ -207,6 +209,19 @@ def test_nothing_goes_for_a_copy_from_npm(tmp_path: Path) -> None:
     command.symlink_to(package)
 
     _assert_nothing_goes_and_status_tells(tmp_path, home, {})
+
+
+@needs_linux
+def test_status_names_the_delete_command_for_the_other_agents(tmp_path: Path) -> None:
+    home = _copilot(tmp_path, "1.0.7", "1.0.8", runs="")
+    _claude(home, "2.0.9")
+
+    result = _run_agents(tmp_path, "status")
+
+    line = next(line for line in result.stdout.splitlines() if line.startswith("leftovers"))
+    assert "(claude 2.0.9, copilot 1.0.7)" in line
+    assert line.endswith("To delete them, run: agents update")
+    assert "Copilot CLI" in result.stdout.split(line)[1]
 
 
 @needs_linux
@@ -292,16 +307,17 @@ def test_a_copilot_with_another_cache_keeps_only_its_own_version(tmp_path: Path)
 
 
 @needs_linux
-@pytest.mark.parametrize("shown", ["argument", "folder"])
+@pytest.mark.parametrize("shown", ["argument", "folder", "nested folder"])
 def test_a_version_that_a_process_names_stays(tmp_path: Path, shown: str) -> None:
     home = _copilot(tmp_path, "1.0.6", "1.0.7", "1.0.8", runs="1.0.8")
     named = _versions(home) / "1.0.7"
     waiting = "import sys; print('ready', flush=True); sys.stdin.read()"
+    nested = named / "data" / "pkg" / _ARCH / "other"
+    nested.mkdir(parents=True)
     arguments = [str(named / "index.js")] if shown == "argument" else []
+    folder = {"argument": None, "folder": named, "nested folder": nested}[shown]
 
-    with _running(
-        sys.executable, "-c", waiting, *arguments, cwd=None if shown == "argument" else named
-    ):
+    with _running(sys.executable, "-c", waiting, *arguments, cwd=folder):
         result = _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
 
     assert "kept 1.0.7, because a running process uses it" in result.stdout
@@ -342,7 +358,7 @@ def test_a_version_that_starts_during_the_cleanup_stays(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("runs", "stay"),
     [
-        ("1.0.8", ["1.0.8"]),
+        ("1.0.8", ["1.0.8", "1.0.8-beta"]),
         ("1.0.8-2", ["1.0.8", "1.0.8-10", "1.0.8-2", "1.0.8-beta"]),
     ],
 )
@@ -396,7 +412,15 @@ def test_a_link_inside_an_old_version_keeps_its_target(tmp_path: Path) -> None:
 
 @needs_linux
 def test_a_name_that_is_not_an_old_version_folder_stays(tmp_path: Path) -> None:
-    names = [".extracting-1.0.7", ".replaced-1.0.7", "1.0.8-1", "1.0.9-0", "latest"]
+    names = [
+        ".extracting-1.0.7",
+        ".replaced-1.0.7",
+        "1.0.7-mine",
+        "1.0.7-1.backup",
+        "1.0.8-1",
+        "1.0.9-0",
+        "latest",
+    ]
     home = _copilot(tmp_path, "1.0.7", "1.0.8-0", *names, runs="1.0.8-0")
     (_versions(home) / "1.0.6").write_text("a file", encoding="utf-8")
 

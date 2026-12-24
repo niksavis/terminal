@@ -239,6 +239,7 @@ print_table() {
 }
 
 VERSION_NAME='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z._-]+)?$'
+COPILOT_FOLDER='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$'
 physical() { (CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P); }
 
 install_base() {
@@ -341,7 +342,7 @@ old_copilot_versions() {
   local -a folders=()
   for path in "$root"/*; do
     name="${path##*/}"
-    [[ "$name" =~ $VERSION_NAME && -d "$path" && ! -L "$path" ]] && folders+=("$name")
+    [[ "$name" =~ $COPILOT_FOLDER && -d "$path" && ! -L "$path" ]] && folders+=("$name")
   done
   ((${#folders[@]})) || return 0
   if [[ -n "$keep" ]]; then
@@ -433,6 +434,7 @@ copilot_paths_in_use() {
     fi
     folder="$(readlink "$process/cwd" 2>/dev/null)"
     case "$folder" in */pkg/linux-*/*)
+      printf '%s\n' "$folder"
       folder="${folder##*/pkg/linux-}"
       printf '%s\n' "$root/${folder#*/}"
       ;;
@@ -574,7 +576,7 @@ clean_all() {
 }
 
 print_leftovers() {
-  local agent root keep name names="" count=0 total=0 kb unclear=""
+  local agent root keep name names="" count=0 total=0 kb unclear="" advice=""
   [[ "$SIDE" != macOS ]] || return 0
   for agent in "${NAMES[@]}"; do
     root="$(owned_dir "$agent")" || continue
@@ -592,10 +594,13 @@ print_leftovers() {
       count=$((count + 1))
       total=$((total + ${kb:-0}))
       names="$names${names:+, }$agent $name"
+      if [[ -n "$keep" ]]; then
+        advice=" To delete them, run: agents update"
+      fi
     done <<<"$(old_versions "$agent" "$root" "$keep")"
   done
   if ((count)); then
-    echo "leftovers: $count, $(human "$total") ($names). To delete them, run: agents update"
+    echo "leftovers: $count, $(human "$total") ($names).$advice"
   fi
   if [[ -n "$unclear" ]]; then
     echo "$unclear"
