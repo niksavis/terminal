@@ -9,12 +9,14 @@ Delta: v0.32.0..v0.32.1
 ### Highlights
 
 - **This release brings everything in v0.32.0 to users.** The install test of v0.32.0 failed, so v0.32.0 was not published. The main change: on WSL, Linux and macOS, setup, `install.sh`, the `agents` command and `terminal update` compare the sha256 of an installer with the published one before they run it. The section v0.32.0 holds the details (term-ob6lo5).
-- **The checksum check reads an answer of GitHub that is one line long (WSL, Linux and macOS).** The check took the checksum of another file from such an answer and refused a correct installer. It is not proven that this stopped the install test of v0.32.0 (term-ob6lo5).
+- **The checksum check uses only the checksum of the named file (WSL, Linux and macOS).** GitHub sometimes sends its answer on one line. The check of v0.32.0 then took the checksum of another file and refused a correct installer. It is not proven that this stopped the install test of v0.32.0 (term-ob6lo5).
 - **A refused installer shows why.** The message now holds the published checksum, its address and the checksum of the downloaded file (term-ob6lo5).
 - **Not in this release:** Windows still runs its installers without this check. This release was not tested on macOS or Windows (term-ob6lo5).
 
 ### Commit delta (auto-generated)
 
+- fix(setup): take the checksum only from the entry of the named file (term-ob6lo5) (4630c6d)
+- docs(release): update changelog for v0-32-1 (term-ob6lo5) (2b38c1a)
 - chore(release): bump package version for v0-32-1 (term-ob6lo5) (515cad3)
 - fix(setup): read the installer checksum from a one-line api answer (term-ob6lo5) (0ded339)
 
