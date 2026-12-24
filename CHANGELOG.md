@@ -15,6 +15,8 @@ Delta: v0.32.0..v0.32.1
 
 ### Commit delta (auto-generated)
 
+- test(setup): send a complete release answer from the fake servers (term-ob6lo5) (620300c)
+- docs(release): describe the stricter checksum check (term-ob6lo5) (31986a5)
 - fix(setup): read only the checksum field of the named asset (term-ob6lo5) (f48d31d)
 - docs(release): name the checksum repair in the v0-32-1 notes (term-ob6lo5) (d285b00)
 - fix(setup): take the checksum only from the entry of the named file (term-ob6lo5) (4630c6d)
