@@ -7,6 +7,7 @@ CHECKED_DOWNLOAD = r"""open_scratch() {
     scratch=$(mktemp -d "$HOME/.cache/terminal-setup.XXXXXX") &&
     trap 'rm -rf "$scratch"' EXIT || return 1
   if [ -z "${BASH_VERSION:-}" ]; then
+    trap 'exit 129' HUP
     trap 'exit 130' INT
     trap 'exit 143' TERM
   fi

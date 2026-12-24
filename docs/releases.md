@@ -31,6 +31,7 @@ The scripts in the repository default to `main`, so a clone and the e2e test run
 - Requires section heading format: `## vX.Y.Z - YYYY-MM-DD`.
 - Appends the pinned install commands for that tag: PowerShell, `sh` and `uvx`.
 - Writes `install.ps1` and `install.sh` with the default ref set to the tag (`.scripts/pin_bootstrap.py`), and attaches both to the release. The pin script refuses a tag that is not `vX.Y.Z`, and a script that does not hold exactly one default ref, so the release does not publish without them.
+- Attaches the wheel `terminal-X.Y.Z-py3-none-any.whl` and `terminal-X.Y.Z-py3-none-any.whl.sha256`. The job `wheel` of the install test builds both, and the install test installs from that same wheel. The release does not publish when one of the two files is missing, has another version in its name, or does not match the other.
 - Waits for the Linux jobs only. The macOS and Windows jobs do not run for a tag (user decision, 2026-12-16).
 - Runs the Linux `quality-gates` suite against the tagged tree and will not publish unless it passes; neither gate workflow triggers on tags, so before this a tag inherited its green from `main` having been pushed first.
 - Runs `.scripts/check_release_consistency.py` and fails the release when the tag disagrees with `pyproject.toml`, `terminal_setup/__init__.py`, `uv.lock` or the changelog heading. The pre-flight step below is the same check run earlier; this one is what makes skipping it harmless, since a tag cut on an unbumped tree cannot publish.
@@ -50,6 +51,7 @@ No push, pull request, tag or schedule starts a macOS or Windows job. Start them
 
   | Job | Runner | What it checks |
   | --- | --- | --- |
+  | `wheel` | `ubuntu-latest` | builds the wheel of the commit and its `.sha256` file; `linux`, `linux-container` and `macos` install from it |
   | `linux` | `ubuntu-latest` | `install.sh --unattended --agents all --herdr`, then `install.sh --only report`, each exit with code 0 |
   | `macos` | `macos-latest` | the same, after `wget` is present |
   | `windows-wsl` | `windows-latest`, once with Ubuntu 24.04 and once with Debian 13 from `Vampire/setup-wsl`; the job installs the documented `git`, `curl` and `wget` in the distro when they are missing | `install.ps1 --unattended --agents all --herdr`, then `install.ps1 --only report`, each exit with code 0; the `cli-tools` skill on Windows equals the bundled projection, and the WSL copy equals the Windows copy |
@@ -62,7 +64,7 @@ No push, pull request, tag or schedule starts a macOS or Windows job. Start them
 - Triggers: `release.yml` runs it for each tag push (`v*`), next to `quality-gates`, and the weekly schedule and **Run workflow** on the Actions tab run it too. On demand, you can set the ref to install, the `--agents` value and the platforms.
 - Its Linux jobs block a release. The `release` job waits for `quality-gates` and for this test, and publishes only when both pass. So the test runs on the tagged tree, and no separate run on `main` is needed before the tag.
 - A failed test after a tag is fixed forward: fix the cause on `main` and cut the next patch tag. A pushed tag is never deleted or moved.
-- It installs the commit under test: the bootstrap scripts come from the checkout, and `TERMINAL_SETUP_REF` points the archive download at the same commit.
+- It installs the commit under test: the bootstrap scripts come from the checkout. `TERMINAL_SETUP_WHEEL` gives `install.sh` the built wheel, and `install.sh` checks it against the `.sha256` file next to it. On Windows, `TERMINAL_SETUP_REF` points the archive download at the same commit.
 - Most tools install their latest release, so a run can fail when a tool changes upstream, with no change in this repository.
 
 ## Maintainer steps
@@ -76,6 +78,6 @@ No push, pull request, tag or schedule starts a macOS or Windows job. Start them
 1. Check the release is internally consistent with `uv run python .scripts/check_release_consistency.py --tag vX.Y.Z`. It compares the tag against `pyproject.toml`, `terminal_setup/__init__.py`, `uv.lock` and the `CHANGELOG.md` heading, and names every disagreement at once. Run it here so a mismatch is fixed before a tag exists to retract.
 1. Create an annotated semantic version tag with the release date in the message using `git tag -a vX.Y.Z -m "vX.Y.Z (YYYY-MM-DD)"`.
 1. Push the tag with `git push origin vX.Y.Z`.
-1. Review the generated GitHub release page and verify notes were copied from `CHANGELOG.md`.
+1. Review the generated GitHub release page and verify notes were copied from `CHANGELOG.md`. Download the wheel and its `.sha256` file with `gh release download vX.Y.Z --pattern 'terminal-*'`, and run `sha256sum --check` on the `.sha256` file.
 
 > **Note:** The commit-msg hook only allows lowercase letters, digits, spaces, and hyphens in the commit description - no dots or commas. Write versions as `v0-2-1` (not `v0.2.1`) in commit subjects; tags themselves keep the normal `vX.Y.Z` form. The tracker-commit-msg hook refuses a subject that does not end with a record id the ledger holds.

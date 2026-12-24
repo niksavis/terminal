@@ -12,7 +12,7 @@ A rerun is safe. A missing tool installs, a tool at its latest release is skippe
 
 The `irm | iex` form reads its options from `TERMINAL_SETUP_ARGS` instead, for example `$env:TERMINAL_SETUP_ARGS = '--unattended'`. The script clears the variable after it reads it, so the next run starts without options.
 
-Each release carries its own copy of `install.ps1` and `install.sh`, and that copy installs that release. `releases/latest` always points to the newest release. To install one fixed release, use the commands on its [release page](https://github.com/niksavis/terminal/releases). `TERMINAL_SETUP_REF` overrides the release, for example `v0.19.1`.
+Each release carries its own copy of `install.ps1` and `install.sh`, and that copy installs that release. `releases/latest` always points to the newest release. To install one fixed release, use the commands on its [release page](https://github.com/niksavis/terminal/releases). `TERMINAL_SETUP_REF` overrides the release. `install.sh` then needs a release that has a wheel; a release up to v0.33.0 has none, so use the commands on its release page.
 
 ## Install, update and check
 
@@ -52,7 +52,7 @@ curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install
 
 Run from Windows, these commands set up the Windows host and the default WSL distro together.
 
-With uv already installed, you can also run one fixed release directly, with no bootstrap script. Take the tag from the [release page](https://github.com/niksavis/terminal/releases), for example `uvx --from https://github.com/niksavis/terminal/archive/v0.19.1.zip terminal-setup --only report`. After a run, setup prints its follow-up commands in this form, with the tag that it ran.
+With uv already installed, you can also run one fixed release directly, with no bootstrap script. Take the tag from the [release page](https://github.com/niksavis/terminal/releases), for example `uvx --from https://github.com/niksavis/terminal/archive/v0.19.1.zip terminal-setup --only report`. After such a run, setup prints its follow-up commands in this form, with the tag that it ran. After a run of `install.sh`, it prints the `install.sh` command of that release.
 
 ## Unattended install for scripts and agents
 

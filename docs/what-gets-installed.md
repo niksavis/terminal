@@ -112,7 +112,7 @@ Setup does not change VS Code settings on Linux or macOS.
 | The version that the distro or Homebrew publishes | zsh, tmux, tree, podman, bubblewrap, socat, libatomic1, xz-utils (WSL), and the CLI tools on Linux outside WSL |
 | Fixed in this repository | img-zoom 0.1.0, the basicly `cli-tools` skill of basicly v0.81.3, bundled in the setup package |
 
-A rerun installs a missing tool and skips a current tool. A tool that setup installed in your user profile and that is older than its latest release is updated. A copy that setup did not install is left as it is. To see what is installed, run `--only report`. For a fixed version, pin the setup itself with a release tag, for example `TERMINAL_SETUP_REF=v0.19.1`. A pinned setup still installs the latest release of each tool.
+A rerun installs a missing tool and skips a current tool. A tool that setup installed in your user profile and that is older than its latest release is updated. A copy that setup did not install is left as it is. To see what is installed, run `--only report`. For a fixed version, pin the setup itself with a release tag, for example with the commands on its [release page](https://github.com/niksavis/terminal/releases). A pinned setup still installs the latest release of each tool.
 
 ## Tool inventory
 
@@ -259,6 +259,7 @@ In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `termin
 
 | Tool | Checked file | Published checksum |
 | --- | --- | --- |
+| this setup, when `install.sh` installs a release | `terminal-X.Y.Z-py3-none-any.whl` of that release | GitHub release digest |
 | uv | `uv-installer.sh` of the GitHub release | GitHub release digest |
 | Codex | `install.sh` of the GitHub release | GitHub release digest |
 | this setup, when `terminal update` installs a release | `install.sh` of that release | GitHub release digest |
@@ -266,6 +267,14 @@ In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `termin
 | Claude Code | the program file | `manifest.json` of that version on `downloads.claude.ai` |
 
 When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead. An update of Codex, the Codex daemon or Copilot CLI is checked in the same way, and the installed version stays when the check fails.
+
+`install.sh` stops before setup starts when the wheel of the release is missing or its sha256 does not match. A release up to v0.33.0 has no wheel. To install one, use the commands on its [release page](https://github.com/niksavis/terminal/releases), not a newer `install.sh` with `TERMINAL_SETUP_REF`.
+These parts of setup itself run without this check:
+
+- The first download of `install.sh`: `curl` gives it to the shell directly.
+- A run from a branch or a commit, for example with `TERMINAL_SETUP_REF=main`. GitHub publishes no sha256 for its source archive, and `install.sh` says that this source is not checked.
+- A run with `install.ps1` or with `uvx --from`, `terminal status`, and the status check that `terminal update` runs before and after the update. They start setup from the source archive.
+- The packages that uv takes from PyPI. PyYAML has only a lowest version. Rich has a fixed version without a checksum, and the packages that it needs (markdown-it-py, mdurl, Pygments) have no fixed version. For img-zoom, Pillow, opencv-python-headless, NumPy, the build tool hatchling and the packages that hatchling needs have no fixed version. A run from the source archive also takes the build tool setuptools from PyPI.
 
 These updates run without this check:
 

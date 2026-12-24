@@ -13,6 +13,7 @@ open_scratch() {
     scratch=$(mktemp -d "$HOME/.cache/terminal-setup.XXXXXX") &&
     trap 'rm -rf "$scratch"' EXIT || return 1
   if [ -z "${BASH_VERSION:-}" ]; then
+    trap 'exit 129' HUP
     trap 'exit 130' INT
     trap 'exit 143' TERM
   fi
@@ -99,15 +100,46 @@ checked_release() {
   check_download "$2" "$digest" "$source"
 }
 
-if ! command -v uv >/dev/null 2>&1; then
-  if ! command -v curl >/dev/null 2>&1; then
-    echo "install.sh: curl is missing. Install it, then re-run: sudo apt-get install -y curl" >&2
-    exit 1
+release_wheel() {
+  if [ -n "${TERMINAL_SETUP_WHEEL:-}" ]; then
+    wheel=${TERMINAL_SETUP_WHEEL##*/}
+    source="$TERMINAL_SETUP_WHEEL.sha256"
+    digest=""
+    read -r digest _ <"$source" || :
+    cat "$TERMINAL_SETUP_WHEEL" >"$scratch/$wheel" && check_download "$wheel" "$digest" "$source"
+  else
+    wheel="terminal-${ref#v}-py3-none-any.whl"
+    checked_release niksavis/terminal "$wheel" "$ref"
   fi
+}
+
+if ! command -v curl >/dev/null 2>&1; then
+  echo "install.sh: curl is missing. Install it, then re-run: sudo apt-get install -y curl" >&2
+  exit 1
+fi
+if ! command -v uv >/dev/null 2>&1; then
   (
     open_scratch && checked_release astral-sh/uv uv-installer.sh &&
       sh <"$scratch/uv-installer.sh"
   )
 fi
 
-exec uvx --python 3.14 --refresh-package terminal --from "$source_url" terminal-setup "$@"
+checked=""
+case "$ref" in
+  v*[!0-9.]*) ;;
+  v[0-9]*.[0-9]*.[0-9]*) checked=1 ;;
+esac
+if [ -n "$checked${TERMINAL_SETUP_WHEEL:-}" ]; then
+  open_scratch || exit 1
+  if ! release_wheel; then
+    printf '%s\n' "install.sh: setup did not start, because it has no checked wheel of $ref." \
+      "To install a release without a wheel, use the commands on its release page:" \
+      "https://github.com/niksavis/terminal/releases" >&2
+    exit 1
+  fi
+  echo "install.sh: $wheel matches the sha256 from $source" >&2
+  uvx --python 3.14 --refresh-package terminal --from "$scratch/$wheel" terminal-setup "$@"
+else
+  echo "install.sh: setup runs from the ref $ref without a check: GitHub publishes no sha256 for it" >&2
+  exec uvx --python 3.14 --refresh-package terminal --from "$source_url" terminal-setup "$@"
+fi

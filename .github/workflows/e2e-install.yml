@@ -43,11 +43,40 @@ env:
   GITHUB_TOKEN: ${{ github.token }}
 
 jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TERMINAL_SETUP_REF }}
+      - uses: astral-sh/setup-uv@v5
+      - name: Build the wheel and write its sha256
+        shell: bash
+        run: |
+          uv build --wheel --python 3.14 --out-dir dist
+          cd dist
+          for wheel in terminal-*.whl; do sha256sum "${wheel}" > "${wheel}.sha256"; done
+          cat ./*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-wheel
+          path: dist/terminal-*
+          if-no-files-found: error
+
   linux:
+    needs: wheel
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel
+          path: release-wheel
+      - name: Let install.sh use the built wheel
+        shell: bash
+        run: echo "TERMINAL_SETUP_WHEEL=$(echo "${PWD}"/release-wheel/terminal-*.whl)" >> "${GITHUB_ENV}"
       - name: Install as a consumer
         shell: bash
         run: sh ./install.sh --unattended --agents "${AGENTS}" --herdr
@@ -78,6 +107,7 @@ jobs:
           if printf '%s\n' "${installed}" | grep -Evq '^v?[0-9]+(\.[0-9]+)+'; then echo "terminal status shows gitleaks without a version"; exit 1; fi
 
   linux-container:
+    needs: wheel
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -94,6 +124,13 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y curl git wget ca-certificates sudo
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel
+          path: release-wheel
+      - name: Let install.sh use the built wheel
+        shell: bash
+        run: echo "TERMINAL_SETUP_WHEEL=$(echo "${PWD}"/release-wheel/terminal-*.whl)" >> "${GITHUB_ENV}"
       - name: Install as a consumer
         shell: bash
         run: |
@@ -125,11 +162,19 @@ jobs:
           if grep -Eq ": install (uv|Node\.js|Python 3\.14)$" "${log}"; then echo "The second run installed uv, Node.js or Python again"; exit 1; fi
 
   macos:
+    needs: wheel
     if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["macos", "all"]'), inputs.platforms)
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel
+          path: release-wheel
+      - name: Let install.sh use the built wheel
+        shell: bash
+        run: echo "TERMINAL_SETUP_WHEEL=$(echo "${PWD}"/release-wheel/terminal-*.whl)" >> "${GITHUB_ENV}"
       - name: Install the documented prerequisites
         shell: bash
         run: command -v wget >/dev/null || brew install wget
