@@ -47,7 +47,7 @@ In WSL, on Linux and on macOS, `install.sh` of a release downloads setup as a wh
 - a run from a branch or a commit, for example with `TERMINAL_SETUP_REF=main`
 - a run from Windows with `install.ps1`, and a run with `uvx --from`
 
-Setup also needs packages from PyPI that this repository does not pin: PyYAML and the packages that Rich needs. Rich has a fixed version, but no checksum. img-zoom needs Pillow, opencv-python-headless and hatchling, and their versions are not fixed either ([details](docs/what-gets-installed.md#checked-downloads)).
+Setup also takes packages from PyPI that this repository does not pin: PyYAML, the packages that Rich needs, and for img-zoom Pillow, opencv-python-headless, NumPy, the build tool hatchling and the packages that hatchling needs. Rich has a fixed version, but no checksum ([details](docs/what-gets-installed.md#checked-downloads)).
 
 ## What you get
 

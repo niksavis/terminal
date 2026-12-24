@@ -268,14 +268,13 @@ In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `termin
 
 When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead. An update of Codex, the Codex daemon or Copilot CLI is checked in the same way, and the installed version stays when the check fails.
 
-`install.sh` stops before setup starts when the wheel of the release is missing or its sha256 does not match. A release up to v0.33.0 has no wheel. To install one, use the `install.sh` from its own [release page](https://github.com/niksavis/terminal/releases), not a newer `install.sh` with `TERMINAL_SETUP_REF`.
-
+`install.sh` stops before setup starts when the wheel of the release is missing or its sha256 does not match. A release up to v0.33.0 has no wheel. To install one, use the commands on its [release page](https://github.com/niksavis/terminal/releases), not a newer `install.sh` with `TERMINAL_SETUP_REF`.
 These parts of setup itself run without this check:
 
 - The first download of `install.sh`: `curl` gives it to the shell directly.
 - A run from a branch or a commit, for example with `TERMINAL_SETUP_REF=main`. GitHub publishes no sha256 for its source archive, and `install.sh` says that this source is not checked.
-- A run with `install.ps1` or with `uvx --from`, and `terminal status`. They start setup from the source archive.
-- The packages that uv takes from PyPI. PyYAML has only a lowest version. Rich has a fixed version without a checksum, and the packages that it needs (markdown-it-py, mdurl, Pygments) have no fixed version. For img-zoom, Pillow, opencv-python-headless, NumPy and the build tool hatchling have no fixed version. A run from the source archive also takes the build tool setuptools from PyPI.
+- A run with `install.ps1` or with `uvx --from`, `terminal status`, and the status check that `terminal update` runs before and after the update. They start setup from the source archive.
+- The packages that uv takes from PyPI. PyYAML has only a lowest version. Rich has a fixed version without a checksum, and the packages that it needs (markdown-it-py, mdurl, Pygments) have no fixed version. For img-zoom, Pillow, opencv-python-headless, NumPy, the build tool hatchling and the packages that hatchling needs have no fixed version. A run from the source archive also takes the build tool setuptools from PyPI.
 
 These updates run without this check:
 

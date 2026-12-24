@@ -481,7 +481,7 @@ def test_a_host_without_a_hash_tool_runs_no_installer(tmp_path: Path) -> None:
     assert calls == []
 
 
-@pytest.mark.parametrize("signal", ["INT", "TERM"])
+@pytest.mark.parametrize("signal", ["HUP", "INT", "TERM"])
 @pytest.mark.parametrize("name", ["claude", "codex"])
 def test_a_stopped_download_leaves_no_scratch_folder(
     tmp_path: Path, name: str, signal: str
@@ -624,7 +624,7 @@ def test_a_wheel_on_disk_starts_setup_only_with_its_checksum(
     assert ("uvx" in calls) is runs
 
 
-@pytest.mark.parametrize("ref", ["main", "harness/version-9", "0" * 40])
+@pytest.mark.parametrize("ref", ["main", "v9.9.9-fix", "harness/version-9", "0" * 40])
 def test_a_ref_that_is_no_release_says_that_it_is_not_checked(tmp_path: Path, ref: str) -> None:
     result, calls, _requests = _run(
         tmp_path,
