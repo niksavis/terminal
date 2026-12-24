@@ -246,27 +246,58 @@ install_base() {
     claude) echo "$HOME/.local/share/claude" ;;
     codex) echo "$CODEX_DIR/packages/standalone" ;;
     daemon) echo "$CODEX_DIR/packages/app-server-daemon" ;;
+    copilot) echo "${XDG_CACHE_HOME:-$HOME/.cache}/copilot/pkg" ;;
   esac
 }
 versions_dir() {
   local base
   base="$(install_base "$1")"
-  if [[ "$1" == claude ]]; then
-    echo "$base/versions"
-  else
-    echo "$base/releases"
-  fi
+  case "$1" in
+    claude) echo "$base/versions" ;;
+    copilot)
+      case "$(uname -m)" in
+        aarch64 | arm64) echo "$base/linux-arm64" ;;
+        *) echo "$base/linux-x64" ;;
+      esac
+      ;;
+    *) echo "$base/releases" ;;
+  esac
 }
 owned_dir() {
   local base
   base="$(install_base "$1")"
   [[ ! -L "$base" && ! -L "$(versions_dir "$1")" ]] || return 1
-  [[ "$1" == claude || ! -L "$CODEX_DIR/packages" ]] || return 1
+  case "$1" in
+    codex | daemon) [[ ! -L "$CODEX_DIR/packages" ]] || return 1 ;;
+    copilot) [[ "$base" == /* && ! -L "${base%/*}" ]] || return 1 ;;
+  esac
   physical "$(versions_dir "$1")"
+}
+
+copilot_answer() {
+  local found
+  found="$(locate copilot)" || return 1
+  "$found" "$@" --version 2>/dev/null </dev/null 9>&- |
+    grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z._-]*[0-9A-Za-z])?' | head -1
+}
+copilot_built_in() { copilot_answer --no-auto-update; }
+copilot_version() {
+  local root="$1" runs built_in
+  [[ -z "${COPILOT_CLI_DIST_DIR:-}${COPILOT_PKG_CACHE_HOME:-}${COPILOT_CACHE_HOME:-}" ]] || return 1
+  [[ "$(origin copilot)" == native ]] || return 1
+  runs="$(copilot_answer)"
+  built_in="$(copilot_built_in)"
+  [[ "$runs" =~ $VERSION_NAME && "$built_in" =~ $VERSION_NAME ]] || return 1
+  [[ -r "$root/$runs/index.js" && ! -L "$root/$runs" ]] || return 1
+  printf '%s\n' "$runs"
 }
 
 selected_version() {
   local agent="$1" root="$2" link target
+  if [[ "$agent" == copilot ]]; then
+    copilot_version "$root"
+    return
+  fi
   link="$(install_base "$agent")/current"
   if [[ "$agent" == claude ]]; then
     link="$HOME/.local/bin/claude"
@@ -293,8 +324,38 @@ answers() {
   return 1
 }
 
+older() { [[ "${1%%-*}" != "${2%%-*}" ]] && at_least "$2" "$1"; }
+old_copilot_versions() {
+  local root="$1" keep="$2" path name built_in=""
+  local -a folders=()
+  for path in "$root"/*; do
+    name="${path##*/}"
+    [[ "$name" =~ $VERSION_NAME && -d "$path" && ! -L "$path" ]] && folders+=("$name")
+  done
+  ((${#folders[@]})) || return 0
+  if [[ -n "$keep" ]]; then
+    built_in="$(copilot_built_in)"
+    [[ -n "$built_in" ]] || return 0
+  else
+    for name in "${folders[@]}"; do
+      if [[ -z "$keep" ]] || older "$keep" "$name"; then
+        keep="$name"
+      fi
+    done
+  fi
+  for name in "${folders[@]}"; do
+    if [[ "$name" != "$built_in" ]] && older "$name" "$keep"; then
+      printf '%s\n' "$name"
+    fi
+  done
+}
+
 old_versions() {
   local agent="$1" root="$2" keep="$3" path name target
+  if [[ "$agent" == copilot ]]; then
+    old_copilot_versions "$root" "$keep"
+    return
+  fi
   target="${keep#"$(semver <<<"$keep")"}"
   for path in "$root"/*; do
     name="${path##*/}"
@@ -348,6 +409,28 @@ paths_in_use() {
   done
 }
 
+copilot_paths_in_use() {
+  local root="$1" process program loaded
+  for process in /proc/[0-9]*; do
+    if ! program="$(readlink "$process/exe" 2>/dev/null)"; then
+      case "$(tr '\0' ' ' 2>/dev/null <"$process/cmdline")" in *copilot*) return 1 ;; esac
+      continue
+    fi
+    loaded="$(grep -F -- "$root/" "$process/maps" 2>/dev/null | sed 's/^[^/]*//')"
+    if [[ -n "$loaded" ]]; then
+      printf '%s\n' "$loaded"
+      continue
+    fi
+    case "$program" in
+      */copilot | */"copilot (deleted)") [[ ! -d "$process" ]] || return 1 ;;
+    esac
+  done
+}
+used_paths() {
+  paths_in_use || return 1
+  [[ "$1" != copilot ]] || copilot_paths_in_use "$2"
+}
+
 version_in_use() {
   local agent="$1" root="$2" name="$3" used="$4" line lock pid
   while IFS= read -r line; do
@@ -389,7 +472,7 @@ delete_old() (
   keep="$(selected_version "$agent" "$root")" || keep=""
   old="$(old_versions "$agent" "$root" "$keep")"
   [[ -n "$old" ]] || exit 0
-  if [[ "$agent" != claude ]] && ! lock_install "$(install_base "$agent")"; then
+  if [[ "$agent" == codex || "$agent" == daemon ]] && ! lock_install "$(install_base "$agent")"; then
     echo "$title: an installer holds the lock, so agents keeps the old versions: $(join_lines "$old")"
     exit 0
   fi
@@ -397,11 +480,11 @@ delete_old() (
     echo "!! $title: the version in use cannot be read, so agents deletes no old version in $root"
     exit 0
   fi
-  if ! answers "$root/$keep"; then
+  if [[ "$agent" != copilot ]] && ! answers "$root/$keep"; then
     echo "!! $title: $keep does not answer --version, so agents deletes no old version"
     exit 0
   fi
-  if ! used="$(paths_in_use)"; then
+  if ! used="$(used_paths "$agent" "$root")"; then
     echo "!! $title: the running processes cannot be read, so agents deletes no old version"
     exit 0
   fi
@@ -456,7 +539,7 @@ report_second_copy() {
 clean_all() {
   local agent title
   [[ "$SIDE" != macOS ]] || return 0
-  for agent in claude codex daemon; do
+  for agent in "${NAMES[@]}"; do
     title="$(label "$agent") ($SIDE)"
     case "|$(printf '%s|' "${FAILED[@]:-}")" in *"|$title|"*) continue ;; esac
     delete_old "$agent" || FAILED+=("$title cleanup")
@@ -467,11 +550,18 @@ clean_all() {
 }
 
 print_leftovers() {
-  local agent root keep name names="" count=0 total=0 kb
+  local agent root keep name names="" count=0 total=0 kb unclear=""
   [[ "$SIDE" != macOS ]] || return 0
-  for agent in claude codex daemon; do
+  for agent in "${NAMES[@]}"; do
     root="$(owned_dir "$agent")" || continue
-    keep="$(selected_version "$agent" "$root")" || continue
+    if [[ "$agent" == copilot && -z "$(old_versions copilot "$root" "")" ]]; then
+      continue
+    fi
+    if ! keep="$(selected_version "$agent" "$root")"; then
+      [[ "$agent" == copilot ]] || continue
+      keep=""
+      unclear="$(label copilot) ($SIDE): the version in use cannot be read, so agents deletes no old version in $root"
+    fi
     while IFS= read -r name; do
       [[ -n "$name" ]] || continue
       kb="$(size_kb "$root/$name")"
@@ -482,6 +572,9 @@ print_leftovers() {
   done
   if ((count)); then
     echo "leftovers: $count, $(human "$total") ($names). To delete them, run: agents update"
+  fi
+  if [[ -n "$unclear" ]]; then
+    echo "$unclear"
   fi
 }
 
