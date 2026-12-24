@@ -898,9 +898,33 @@ def run_check(platform_info: platform.PlatformInfo, runner: Runner) -> int:
     return 0
 
 
-def _zshrc(home: Path) -> bytes | None:
-    zshrc = home / ".zshrc"
-    return zshrc.read_bytes() if zshrc.is_file() else None
+def _shell_state(platform_info: platform.PlatformInfo) -> list[str] | bytes | None:
+    if is_running_in_wsl():
+        try:
+            return (platform_info.home / ".zshrc").read_bytes()
+        except OSError:
+            return None
+    if platform_info.os == platform.OperatingSystem.WINDOWS:
+        return prerequisites.windows_path_entries()
+    return None
+
+
+def _new_shell_steps(
+    platform_info: platform.PlatformInfo, before: list[str] | bytes | None
+) -> list[str]:
+    after = _shell_state(platform_info)
+    if is_running_in_wsl():
+        return (
+            [
+                "Open a new shell to load the new ~/.zshrc, which also sets the PATH. "
+                "WSL needs no restart."
+            ]
+            if after != before
+            else []
+        )
+    if platform_info.os == platform.OperatingSystem.WINDOWS and (before is None or after != before):
+        return ["Restart your terminal for the updated PATH to take effect."]
+    return []
 
 
 def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
@@ -942,8 +966,7 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     host_side = _host_side(platform_info)
     windows_host = platform_info.os == platform.OperatingSystem.WINDOWS and not in_wsl
     herdr_present: bool | None = True if herdr else None
-    path_before = prerequisites.windows_path_entries()
-    zshrc_before = _zshrc(platform_info.home)
+    shell_before = _shell_state(platform_info)
     if not config_only:
         _phase(
             runner,
@@ -1129,29 +1152,24 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
         for failure in runner.failures:
             runner.reporter.error(f"  - {failure}")
         runner.reporter.step(f"Everything else was applied. To retry them, run: {rerun_command()}")
+        for step in _new_shell_steps(platform_info, shell_before):
+            runner.reporter.step(step)
         return 1
 
     runner.reporter.success("Setup complete.")
     wezterm = prerequisites.wezterm_location(runner, platform_info)
     if wezterm:
         runner.reporter.step(prerequisites.wezterm_start_hint(platform_info, wezterm))
-    if config_only:
+    if config_only and not in_wsl:
         runner.reporter.step("Reload your shell or WezTerm to pick up the new configuration.")
     else:
-        if platform_info.os == platform.OperatingSystem.WINDOWS and (
-            path_before is None or prerequisites.windows_path_entries() != path_before
-        ):
-            runner.reporter.step("Restart your terminal for the updated PATH to take effect.")
-        if in_wsl:
-            if _zshrc(platform_info.home) != zshrc_before:
-                runner.reporter.step(
-                    "Open a new shell to load the new ~/.zshrc, which also sets the PATH. "
-                    "WSL needs no restart."
-                )
-            runner.reporter.step(
-                "The Windows host was not changed. To install the Windows tools, run in "
-                f"PowerShell: {platform.WINDOWS_BOOTSTRAP}"
-            )
+        for step in _new_shell_steps(platform_info, shell_before):
+            runner.reporter.step(step)
+    if in_wsl and not config_only:
+        runner.reporter.step(
+            "The Windows host was not changed. To install the Windows tools, run in "
+            f"PowerShell: {platform.WINDOWS_BOOTSTRAP}"
+        )
     runner.reporter.step("See which tools need an update anytime with: terminal status")
     return 0
 

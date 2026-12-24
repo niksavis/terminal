@@ -429,8 +429,15 @@ def _linux_platform(home: Path) -> PlatformInfo:
     )
 
 
-def _last_steps(platform_info: PlatformInfo, deploy: Callable[..., object], *, in_wsl: bool) -> str:
-    runner = mock.Mock(failures=[], dry_run=False)
+def _last_steps(
+    platform_info: PlatformInfo,
+    deploy: Callable[..., object],
+    *,
+    in_wsl: bool,
+    failures: tuple[str, ...] = (),
+    config_only: bool = False,
+) -> str:
+    runner = mock.Mock(failures=list(failures), dry_run=False)
     with (
         mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=in_wsl),
         mock.patch("terminal_setup.cli.is_running_in_wsl", return_value=in_wsl),
@@ -454,7 +461,7 @@ def _last_steps(platform_info: PlatformInfo, deploy: Callable[..., object], *, i
             skip_starship=True,
             skip_claude=True,
             no_nerd_font=False,
-            config_only=False,
+            config_only=config_only,
             system_install=False,
             no_sudo=False,
             uninstall_system_versions=False,
@@ -462,7 +469,7 @@ def _last_steps(platform_info: PlatformInfo, deploy: Callable[..., object], *, i
             windows_terminal_cwd=None,
             wsl_terminal_cwd=None,
         )
-    assert result == 0
+    assert result == (1 if failures else 0)
     return "\n".join(call.args[0] for call in runner.reporter.step.call_args_list)
 
 
@@ -477,8 +484,11 @@ def _last_steps(platform_info: PlatformInfo, deploy: Callable[..., object], *, i
         ("{template}", False),
     ],
 )
+@pytest.mark.parametrize(
+    ("failures", "config_only"), [((), False), (("yq",), False), ((), True), (("yq",), True)]
+)
 def test_the_end_in_wsl_names_a_new_shell_only_when_setup_wrote_a_new_zshrc(
-    before: str | None, named: bool, tmp_path: Path
+    before: str | None, named: bool, failures: tuple[str, ...], config_only: bool, tmp_path: Path
 ) -> None:
     template = template_path("zshrc").read_text(encoding="utf-8")
     zshrc = tmp_path / ".zshrc"
@@ -489,13 +499,16 @@ def test_the_end_in_wsl_names_a_new_shell_only_when_setup_wrote_a_new_zshrc(
         _linux_platform(tmp_path),
         lambda *_args, **_kwargs: zshrc.write_text(template, encoding="utf-8"),
         in_wsl=True,
+        failures=failures,
+        config_only=config_only,
     )
 
     assert ("Open a new shell to load the new ~/.zshrc" in steps) is named
     assert ("WSL needs no restart" in steps) is named
     assert ("PATH" in steps) is named
     assert "Restart your" not in steps
-    assert "The Windows host was not changed." in steps
+    assert "Reload your shell" not in steps
+    assert ("The Windows host was not changed." in steps) is not (config_only or bool(failures))
 
 
 @pytest.mark.parametrize(
@@ -508,8 +521,13 @@ def test_the_end_in_wsl_names_a_new_shell_only_when_setup_wrote_a_new_zshrc(
     ],
 )
 @pytest.mark.parametrize("scope", ["_user_path_entries", "_machine_path_entries"])
+@pytest.mark.parametrize("failures", [(), ("yq",)])
 def test_the_end_on_windows_names_the_path_only_when_setup_changed_it(
-    scope: str, before: list[str] | None, after: list[str] | None, named: bool
+    failures: tuple[str, ...],
+    scope: str,
+    before: list[str] | None,
+    after: list[str] | None,
+    named: bool,
 ) -> None:
     entries = {"_user_path_entries": ["C:\\u"], "_machine_path_entries": ["C:\\m"], scope: before}
 
@@ -527,9 +545,20 @@ def test_the_end_on_windows_names_the_path_only_when_setup_changed_it(
             side_effect=lambda: entries["_machine_path_entries"],
         ),
     ):
-        steps = _last_steps(_windows_platform(), deploy, in_wsl=False)
+        steps = _last_steps(_windows_platform(), deploy, in_wsl=False, failures=failures)
 
     assert ("Restart your terminal for the updated PATH to take effect." in steps) is named
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod does not stop a read on Windows")
+def test_an_unreadable_zshrc_does_not_stop_a_run_in_wsl(tmp_path: Path) -> None:
+    zshrc = tmp_path / ".zshrc"
+    zshrc.write_text("alias mine=true\n", encoding="utf-8")
+    zshrc.chmod(0)
+
+    steps = _last_steps(_linux_platform(tmp_path), lambda *_args, **_kwargs: None, in_wsl=True)
+
+    assert "Open a new shell" not in steps
 
 
 @pytest.mark.parametrize("herdr", [False, True])
