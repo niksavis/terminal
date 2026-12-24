@@ -19,7 +19,7 @@ basicly tracker stats                     # totals by status
 basicly tracker show <id> --view current  # current fields, clarifications and latest handoffs
 basicly tracker show <id>                 # full folded detail and note history, as JSON
 basicly tracker list --status open        # the set, as JSON
-basicly tracker search <words>            # what was said: every project, open and closed, best first
+basicly tracker search <words>            # what was said: every project, open and closed, best first; a Codex or Copilot session: its own project only
 basicly tracker items --json              # one slim item per record, for a tool that reads them
 basicly tracker describe --json           # the adapter description: watch globs, writes, statuses
 ```
@@ -66,7 +66,7 @@ python3 .basicly/core/kit/tracker/cli.py ready .basicly/ledger
 python3 .basicly/core/kit/tracker/cli.py show .basicly/ledger <id>
 python3 .basicly/core/kit/tracker/cli.py list .basicly/ledger --status open --summary --limit 20
 python3 .basicly/core/kit/tracker/cli.py list .basicly/ledger --summary --query "<words>"
-python3 .basicly/core/kit/tracker/cli.py search .basicly/ledger <words>   # all projects, with the line that matched
+python3 .basicly/core/kit/tracker/cli.py search .basicly/ledger <words>   # all projects, with the line that matched; a Codex or Copilot session: its own project only
 python3 .basicly/core/kit/tracker/cli.py fields .basicly/ledger      # each field, its role and its reader
 ```
 

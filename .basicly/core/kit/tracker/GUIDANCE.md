@@ -175,7 +175,9 @@ python3 .basicly/kit/tracker/cli.py close .basicly/ledger <id> --reason "<what s
 
 Use `search <ledger> <words>` first when you remember what was said, but not where. It
 reads every project of the vault, open and closed, and prints at most ten hits with the
-line that holds the words. Through MCP the tool is `tracker_search`.
+line that holds the words. A Codex or Copilot session searches its own project only, so
+"nothing found" there says nothing about the other projects. Through MCP the tool is
+`tracker_search`, and only Claude Code gets every project.
 
 Use `list <ledger> --summary --query "<words>"` to search all current fields and
 comment history without downloading that prose for every match. A match holds every word

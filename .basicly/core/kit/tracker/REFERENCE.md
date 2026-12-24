@@ -548,7 +548,8 @@ vault configuration refuses `--all-projects` and names `.basicly-tracker.toml`.
 ### search
 
 Find records by their words. It reads titles, fields, comments and artifacts of open and
-closed records, in every project of the vault unless you name one.
+closed records, in every project of the vault unless you name one. A Codex or Copilot session
+searches its own project only. Through MCP, only Claude Code gets every project.
 
 ```sh
 python3 .basicly/kit/tracker/cli.py search .basicly/ledger launcher replaced

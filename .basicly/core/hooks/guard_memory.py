@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -43,6 +44,10 @@ BLOCK_WORDS = frozenset({
     *("%", "?", "foreach-object", "where-object", "else", "try", "catch", "finally", "do"),
     *("begin", "process", "end"),
 })
+
+BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
+HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
+STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
 def visible(items: Sequence[str]) -> list[str] | None:
