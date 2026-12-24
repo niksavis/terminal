@@ -324,7 +324,18 @@ answers() {
   return 1
 }
 
-older() { [[ "${1%%-*}" != "${2%%-*}" ]] && at_least "$2" "$1"; }
+older() {
+  local left right
+  if [[ "${1%%-*}" != "${2%%-*}" ]]; then
+    at_least "$2" "$1"
+    return
+  fi
+  [[ "$1" == *-* ]] || return 1
+  [[ "$2" == *-* ]] || return 0
+  left="${1#*-}"
+  right="${2#*-}"
+  [[ "$left" =~ ^[0-9]{1,9}$ && "$right" =~ ^[0-9]{1,9}$ ]] && ((10#$left < 10#$right))
+}
 old_copilot_versions() {
   local root="$1" keep="$2" path name built_in=""
   local -a folders=()
@@ -410,21 +421,30 @@ paths_in_use() {
 }
 
 copilot_paths_in_use() {
-  local root="$1" process program loaded
+  local root="$1" process program folder loaded shown='/pkg/linux-(x64|arm64)/[0-9][0-9A-Za-z._-]*'
+  loaded="$(
+    grep -aHoE -- "$shown" /proc/[0-9]*/maps 2>/dev/null
+    grep -ahoE -- "$shown" /proc/[0-9]*/cmdline 2>/dev/null
+  )"
   for process in /proc/[0-9]*; do
     if ! program="$(readlink "$process/exe" 2>/dev/null)"; then
       case "$(tr '\0' ' ' 2>/dev/null <"$process/cmdline")" in *copilot*) return 1 ;; esac
       continue
     fi
-    loaded="$(grep -F -- "$root/" "$process/maps" 2>/dev/null | sed 's/^[^/]*//')"
-    if [[ -n "$loaded" ]]; then
-      printf '%s\n' "$loaded"
-      continue
-    fi
-    case "$program" in
-      */copilot | */"copilot (deleted)") [[ ! -d "$process" ]] || return 1 ;;
+    folder="$(readlink "$process/cwd" 2>/dev/null)"
+    case "$folder" in */pkg/linux-*/*)
+      folder="${folder##*/pkg/linux-}"
+      printf '%s\n' "$root/${folder#*/}"
+      ;;
     esac
+    case "$program" in */copilot | */"copilot (deleted)") ;; *) continue ;; esac
+    if [[ -d "$process" && $'\n'"$loaded" != *$'\n'"$process/maps:"* ]]; then
+      return 1
+    fi
   done
+  while IFS= read -r program; do
+    printf '%s\n' "$root/${program##*/}"
+  done <<<"$loaded"
 }
 used_paths() {
   paths_in_use || return 1
@@ -492,15 +512,19 @@ delete_old() (
   total=0
   code=0
   while IFS= read -r name; do
+    kb="$(size_kb "$root/$name")"
     if [[ "$(selected_version "$agent" "$root")" != "$keep" ]]; then
       echo "!! $title: the version in use changed, so agents stops the cleanup"
+      break
+    fi
+    if [[ "$agent" == copilot ]] && ! used="$(used_paths copilot "$root")"; then
+      echo "!! $title: the running processes cannot be read, so agents stops the cleanup"
       break
     fi
     if version_in_use "$agent" "$root" "$name" "$used"; then
       echo "$title: kept $name, because a running process uses it"
       continue
     fi
-    kb="$(size_kb "$root/$name")"
     echo "$title: deleting $root/$name ($(human "${kb:-0}"))"
     if find "$root/$name" -xdev -depth -delete; then
       deleted="$deleted${deleted:+, }$name"

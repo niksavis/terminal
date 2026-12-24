@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
+import signal
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -11,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from .test_agents import _agents_home, _run_agents
-from .test_agents_cleanup import _build_waiting_program, _claude, _codex, _text, needs_linux
+from .test_agents_cleanup import _claude, _codex, _text, needs_linux
 
 _ARCH = {"x86_64": "linux-x64", "aarch64": "linux-arm64"}.get(platform.machine(), "linux-x64")
 _HOLD_A_MAPPING = (
@@ -21,6 +23,21 @@ _HOLD_A_MAPPING = (
     "print('ready', flush=True)\n"
     "sys.stdin.read()\n"
 )
+_COPILOT_C = """
+#include <fcntl.h>
+#include <stdio.h>
+#include <sys/mman.h>
+#include <unistd.h>
+int main(int count, char **names) {
+  if (count > 1 &&
+      mmap(0, 1, PROT_READ, MAP_PRIVATE, open(names[1], O_RDONLY), 0) == MAP_FAILED)
+    return 1;
+  puts("ready");
+  fflush(stdout);
+  sleep(90);
+  return 0;
+}
+"""
 
 
 def _versions(home: Path) -> Path:
@@ -214,15 +231,26 @@ def test_the_cache_folder_of_the_user_counts(tmp_path: Path) -> None:
     assert _names(home) == ["1.0.6"]
 
 
+def _copilot_program(folder: Path) -> str:
+    compiler = shutil.which("cc")
+    if compiler is None:
+        pytest.skip("needs a C compiler for its test program")
+    program = folder / "elsewhere" / "copilot"
+    program.parent.mkdir()
+    subprocess.run(
+        [compiler, "-x", "c", "-o", str(program), "-"], input=_COPILOT_C, text=True, check=True
+    )
+    return str(program)
+
+
 @contextmanager
-def _running(*command: str) -> Iterator[None]:
+def _running(*command: str, cwd: Path | None = None) -> Iterator[None]:
     with subprocess.Popen(
-        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=cwd
     ) as process:
         try:
-            if command[0] == sys.executable:
-                assert process.stdout is not None
-                assert process.stdout.readline() == "ready\n"
+            assert process.stdout is not None
+            assert process.stdout.readline() == "ready\n"
             yield
         finally:
             process.kill()
@@ -243,15 +271,91 @@ def test_a_version_that_a_process_has_loaded_stays_and_is_named(tmp_path: Path) 
 @needs_linux
 def test_nothing_goes_while_a_copilot_runs_that_shows_no_version(tmp_path: Path) -> None:
     home = _copilot(tmp_path, "1.0.7", "1.0.8", runs="1.0.8")
-    folder = tmp_path / "elsewhere"
-    folder.mkdir()
-    program = _build_waiting_program(folder).rename(folder / "copilot")
 
-    with _running(str(program)):
+    with _running(_copilot_program(tmp_path)):
         result = _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
 
     assert "the running processes cannot be read" in result.stdout
     assert _names(home) == ["1.0.7", "1.0.8"]
+
+
+@needs_linux
+def test_a_copilot_with_another_cache_keeps_only_its_own_version(tmp_path: Path) -> None:
+    home = _copilot(tmp_path, "1.0.6", "1.0.7", "1.0.8", runs="1.0.8")
+    loaded = _package(tmp_path / "other", "1.0.6") / "prebuilds" / "runtime.node"
+
+    with _running(_copilot_program(tmp_path), str(loaded)):
+        result = _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
+
+    assert "kept 1.0.6, because a running process uses it" in result.stdout
+    assert _names(home) == ["1.0.6", "1.0.8"]
+
+
+@needs_linux
+@pytest.mark.parametrize("shown", ["argument", "folder"])
+def test_a_version_that_a_process_names_stays(tmp_path: Path, shown: str) -> None:
+    home = _copilot(tmp_path, "1.0.6", "1.0.7", "1.0.8", runs="1.0.8")
+    named = _versions(home) / "1.0.7"
+    waiting = "import sys; print('ready', flush=True); sys.stdin.read()"
+    arguments = [str(named / "index.js")] if shown == "argument" else []
+
+    with _running(
+        sys.executable, "-c", waiting, *arguments, cwd=None if shown == "argument" else named
+    ):
+        result = _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
+
+    assert "kept 1.0.7, because a running process uses it" in result.stdout
+    assert _names(home) == ["1.0.7", "1.0.8"]
+
+
+@needs_linux
+def test_a_version_that_starts_during_the_cleanup_stays(tmp_path: Path) -> None:
+    home = _copilot(tmp_path, "1.0.6", "1.0.7", "1.0.8", runs="1.0.8")
+    loaded = _versions(home) / "1.0.7" / "prebuilds" / "runtime.node"
+    hold = tmp_path / "hold.py"
+    hold.write_text(_HOLD_A_MAPPING.replace("sys.stdin.read()", "import time; time.sleep(90)"))
+    started = tmp_path / "started"
+    size = tmp_path / "stubs" / "du"
+    size.write_text(
+        "#!/bin/sh\n"
+        f'if [ ! -e "{started}" ]; then\n'
+        f'  "{sys.executable}" "{hold}" "{loaded}" >"{tmp_path / "output"}" 2>&1 &\n'
+        f'  echo $! >"{started}"\n'
+        f'  until grep -q ready "{tmp_path / "output"}"; do sleep 0.05; done\n'
+        "fi\n"
+        'echo "300 $3"\n',
+        encoding="utf-8",
+    )
+    size.chmod(0o755)
+
+    try:
+        result = _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
+    finally:
+        if started.exists():
+            os.kill(int(started.read_text(encoding="utf-8")), signal.SIGKILL)
+
+    assert "kept 1.0.7, because a running process uses it" in result.stdout
+    assert _names(home) == ["1.0.7", "1.0.8"]
+
+
+@needs_linux
+@pytest.mark.parametrize(
+    ("runs", "stay"),
+    [
+        ("1.0.8", ["1.0.8"]),
+        ("1.0.8-2", ["1.0.8", "1.0.8-10", "1.0.8-2", "1.0.8-beta"]),
+    ],
+)
+def test_an_older_pre_release_of_the_same_version_goes(
+    tmp_path: Path, runs: str, stay: list[str]
+) -> None:
+    home = _copilot(
+        tmp_path, "1.0.7", "1.0.8", "1.0.8-1", "1.0.8-2", "1.0.8-10", "1.0.8-beta", runs=runs
+    )
+
+    _run_agents(tmp_path, "update", AGENTS_CLEAN_ONLY="1")
+
+    assert _names(home) == stay
 
 
 @needs_linux
