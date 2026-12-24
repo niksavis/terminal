@@ -19,7 +19,8 @@ open_scratch() {
 }
 check_download() {
   if [ -z "$2" ]; then
-    echo "$1: the vendor publishes no sha256 for it, so setup does not run it" >&2
+    printf '%s %s\n' "$1: the vendor publishes no sha256 for it, so setup does not run it" \
+      "(source: $3)" >&2
     return 1
   fi
   if command -v sha256sum >/dev/null 2>&1; then
@@ -31,9 +32,53 @@ check_download() {
     return 1
   fi
   if [ "${actual%% *}" != "$2" ]; then
-    echo "$1: the sha256 does not match the published one, so setup does not run it" >&2
+    printf '%s %s\n' "$1: the sha256 does not match the published one, so setup does not run it" \
+      "(published $2 at $3, downloaded ${actual%% *})" >&2
     return 1
   fi
+}
+api_checksum() {
+  awk -v file="$1" 'BEGIN { RS = "\"" }
+    inside {
+      text = text $0
+      if (match($0, /\\+$/) && RLENGTH % 2) { text = text "\""; next }
+      inside = 0
+      next
+    }
+    {
+      marks = $0
+      gsub(/[^][{}:]/, "", marks)
+      if (substr(marks, 1, 1) == ":") key[depth] = text
+      else if (depth == 3 && key[3] == "name") name = text
+      else if (depth == 3 && key[3] == "digest") digest = text
+      for (i = 1; i <= length(marks); i++) {
+        mark = substr(marks, i, 1)
+        if (mark == "{" || mark == "[") {
+          depth++
+          key[depth] = ""
+          if (depth == 2) assets = mark == "[" && key[1] == "assets"
+          if (depth == 3) name = digest = ""
+        } else if (mark == "}" || mark == "]") {
+          if (depth == 3 && assets && name == file && length(digest) == 71 &&
+            digest ~ /^sha256:[0-9a-f]+$/) print substr(digest, 8)
+          depth--
+        }
+      }
+      inside = 1
+      text = ""
+    }'
+}
+page_checksum() {
+  awk -v file="$1" 'BEGIN { RS = "<" }
+    /^\/?li[ >]/ { hit = 0 }
+    /^a / && match($0, / href="[^"]*"/) {
+      link = substr($0, RSTART + 7, RLENGTH - 8)
+      hit = index(link, "/releases/download/") &&
+        substr(link, length(link) - length(file)) == "/" file
+    }
+    hit && /^clipboard-copy / && match($0, / value="sha256:[0-9a-f]+"/) && RLENGTH == 80 {
+      print substr($0, RSTART + 15, 64)
+    }'
 }
 checked_release() {
   tag=${3:-}
@@ -42,18 +87,16 @@ checked_release() {
       return 1
     tag=${tag##*/}
   fi
-  page=$(curl -fsSL "https://api.github.com/repos/$1/releases/tags/$tag" 2>/dev/null) ||
-    page=$(curl -fsSL "https://github.com/$1/releases/expanded_assets/$tag") || return 1
-  digest=$(printf '%s\n' "$page" | awk -v file="$2" '
-    /"name": "/ || /\/releases\/download\// {
-      hit = index($0, "\"" file "\"") || index($0, "/" file "\"")
-    }
-    hit && !found && match($0, /sha256:[0-9a-f]+/) && RLENGTH == 71 {
-      print substr($0, RSTART + 7, 64)
-      found = 1
-    }')
+  source="https://api.github.com/repos/$1/releases/tags/$tag"
+  if page=$(curl -fsSL "$source" 2>/dev/null); then
+    digest=$(printf '%s\n' "$page" | api_checksum "$2")
+  else
+    source="https://github.com/$1/releases/expanded_assets/$tag"
+    page=$(curl -fsSL "$source") || return 1
+    digest=$(printf '%s\n' "$page" | page_checksum "$2")
+  fi
   curl -fsSLo "$scratch/$2" "https://github.com/$1/releases/download/$tag/$2" || return 1
-  check_download "$2" "$digest"
+  check_download "$2" "$digest" "$source"
 }
 
 if ! command -v uv >/dev/null 2>&1; then

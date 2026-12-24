@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import io
 import json
 import re
@@ -10,6 +11,7 @@ import sys
 import tarfile
 import textwrap
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -75,30 +77,61 @@ def _archive() -> bytes:
     return buffer.getvalue()
 
 
-def _release_page(names: tuple[str, ...], digest: str | None, repo: str) -> bytes:
-    others = [("aaa-first", "sha256:" + "0" * 64), ("zzz-last", "sha256:" + "1" * 64)]
-    assets = [others[0], *((name, digest) for name in names), others[1]]
+_FIRST = ("aaa-first", "sha256:" + "0" * 64)
+_LAST = ("zzz-last", "sha256:" + "1" * 64)
+
+
+def _entries(
+    names: tuple[str, ...],
+    digest: str | None,
+    *,
+    before: tuple[str, str] = _FIRST,
+    after: tuple[str, str] | None = _LAST,
+) -> list[tuple[str, str | None]]:
+    return [before, *((name, digest) for name in names), *([after] if after else [])]
+
+
+def _release_page(
+    assets: list[tuple[str, str | None]], repo: str, *, layout: str = "many lines", text: str = ""
+) -> bytes:
+    api = f"https://api.github.com/repos/{repo}/releases"
+    one_line = layout == "one line"
+    release: dict[str, Any] = {
+        "url": f"{api}/1",
+        "name": TAG,
+        "assets": [
+            {
+                "url": f"{api}/assets/{number}",
+                "name": name,
+                "label": text,
+                "uploader": {"login": "someone", "url": "https://api.github.com/users/someone"},
+                "content_type": text,
+                "digest": value,
+                "browser_download_url": f"https://github.com/{repo}/releases/download/{TAG}/{name}",
+            }
+            for number, (name, value) in enumerate(assets)
+        ],
+        "tarball_url": f"{api}/tarball/{TAG}",
+        "body": text,
+    }
+    if layout == "reversed fields":
+        release["assets"] = [dict(reversed(asset.items())) for asset in release["assets"]]
+        release = dict(reversed(release.items()))
     return json.dumps(
-        {
-            "name": TAG,
-            "assets": [
-                {
-                    "name": name,
-                    "digest": value,
-                    "browser_download_url": f"https://github.com/{repo}/releases/download/{TAG}/{name}",
-                }
-                for name, value in assets
-            ],
-        },
-        indent=2,
+        release,
+        indent=None if one_line else 2,
+        separators=(",", ":") if one_line else None,
+        ensure_ascii=False,
     ).encode()
 
 
-def _public_page(names: tuple[str, ...], digest: str, repo: str) -> bytes:
+def _public_page(assets: list[tuple[str, str | None]], repo: str, *, text: str = "") -> bytes:
     return "\n".join(
-        f'<a href="/{repo}/releases/download/{TAG}/{name}" rel="nofollow">\n'
-        f"<span>{name}</span></a>\n<span>{value}</span>"
-        for name, value in (("aaa-first", "sha256:" + "0" * 64), *((n, digest) for n in names))
+        f'<li>\n<a href="/{repo}/releases/download/{TAG}/{name}" rel="nofollow">\n'
+        f"<span>{html.escape(text or name)}</span></a>\n"
+        + (f'<span>{value}</span>\n<clipboard-copy value="{value}">\n' if value else "")
+        + "</li>"
+        for name, value in assets
     ).encode()
 
 
@@ -147,7 +180,7 @@ def _pages(name: str, digest: str | None) -> dict[str, bytes]:
     repo, names, payload = RELEASES[name]
     return {
         f"https://api.github.com/repos/{repo}/releases/tags/{TAG}": _release_page(
-            names, digest, repo
+            _entries(names, digest), repo
         ),
         **{f"https://github.com/{repo}/releases/download/{TAG}/{file}": payload for file in names},
     }
@@ -261,7 +294,7 @@ def test_the_public_release_page_gives_the_checksum_when_the_api_refuses(
     repo, names, payload = RELEASES["codex"]
     pages = {
         f"https://github.com/{repo}/releases/expanded_assets/{TAG}": _public_page(
-            names, digest, repo
+            _entries(names, digest), repo
         ),
         f"https://github.com/{repo}/releases/download/{TAG}/install.sh": payload,
     }
@@ -270,6 +303,163 @@ def test_the_public_release_page_gives_the_checksum_when_the_api_refuses(
 
     assert (result.returncode == 0) is runs, result.stderr
     assert calls == (RUNS["codex"] if runs else [])
+
+
+_CHECKED = ["codex", "copilot", "uv", "install.sh"]
+_LAYOUTS = [
+    "many lines",
+    "one line",
+    "reversed fields",
+    "public page",
+    "public page on one line",
+]
+
+
+def _pages_in(
+    layout: str, name: str, digest: str | None, *, text: str = "", **places: Any
+) -> dict[str, bytes]:
+    repo, names, _payload_of_name = RELEASES[name]
+    pages = _pages(name, digest)
+    assets = _entries(names, digest, **places)
+    api = f"https://api.github.com/repos/{repo}/releases/tags/{TAG}"
+    if layout.startswith("public page"):
+        del pages[api]
+        page = _public_page(assets, repo, text=text)
+        if layout.endswith("one line"):
+            page = page.replace(b"\n", b"")
+        pages[f"https://github.com/{repo}/releases/expanded_assets/{TAG}"] = page
+    else:
+        pages[api] = _release_page(assets, repo, layout=layout, text=text)
+    return pages
+
+
+@pytest.mark.parametrize("layout", _LAYOUTS)
+@pytest.mark.parametrize("name", _CHECKED)
+def test_the_checksum_of_the_named_file_is_read_in_each_layout(
+    tmp_path: Path, name: str, layout: str
+) -> None:
+    pages = _pages_in(layout, name, _digest(_payload(name)))
+
+    result, calls, _requests = _run(tmp_path, name, pages)
+
+    assert result.returncode == 0, result.stderr
+    assert calls == RUNS[name]
+
+
+@pytest.mark.parametrize("place", ["before", "after", "body"])
+@pytest.mark.parametrize("layout", _LAYOUTS)
+@pytest.mark.parametrize("name", _CHECKED)
+def test_a_checksum_of_another_place_is_never_used(
+    tmp_path: Path, name: str, layout: str, place: str
+) -> None:
+    right = _digest(_payload(name))
+    if place == "body":
+        entries: dict[str, Any] = {"after": None}
+        if not layout.startswith("public page"):
+            entries["text"] = f'notes, "digest": "{right}", <b>{right}</b>, {right}'
+    else:
+        entries = {place: ("neighbour", right)}
+
+    result, calls, _requests = _run(tmp_path, name, _pages_in(layout, name, None, **entries))
+
+    assert result.returncode != 0
+    assert "the vendor publishes no sha256 for it" in result.stderr
+    assert calls == []
+
+
+_AUTHOR_TEXTS = [
+    "DIGEST",
+    ">DIGEST",
+    "<b>DIGEST</b>",
+    '", "digest": "DIGEST", "name": "FILE',
+    '"}, {"name": "FILE", "digest": "DIGEST"}, {"name": "',
+    "/releases/download/v1/FILE",
+    "notes >DIGEST /releases/download/v1/FILE",
+    '<li><a href="/o/r/releases/download/v1/FILE"><clipboard-copy value="DIGEST">',
+    'value="DIGEST" \\',
+    'ends with a quote \\"',
+    "],}{[: ü",
+]
+
+
+@pytest.mark.parametrize("text", _AUTHOR_TEXTS)
+@pytest.mark.parametrize("layout", _LAYOUTS)
+@pytest.mark.parametrize("name", ["codex", "install.sh"])
+def test_text_of_a_release_author_never_changes_the_checksum(
+    tmp_path: Path, name: str, layout: str, text: str
+) -> None:
+    right = _digest(_payload(name))
+    file = RELEASES[name][1][0]
+    for number, (digest, neighbour, runs) in enumerate([
+        (None, right, []),
+        ("sha256:" + "a" * 64, right, []),
+        (right, "sha256:" + "b" * 64, RUNS[name]),
+    ]):
+        folder = tmp_path / str(number)
+        folder.mkdir()
+        author = text.replace("DIGEST", neighbour).replace("FILE", file)
+        places = {"before": ("aaa", neighbour), "after": ("zzz", neighbour)}
+
+        result, calls, _requests = _run(
+            folder, name, _pages_in(layout, name, digest, text=author, **places)
+        )
+
+        assert calls == runs, result.stderr
+        assert (result.returncode == 0) is bool(runs)
+
+
+@pytest.mark.parametrize("name", sorted(RUNS))
+def test_a_refusal_shows_both_checksums_and_the_source(tmp_path: Path, name: str) -> None:
+    pages = _pages(name, "sha256:" + "a" * 64)
+    source = (
+        f"{CLAUDE_BASE}/9.9.9/manifest.json"
+        if name == "claude"
+        else f"https://api.github.com/repos/{RELEASES[name][0]}/releases/tags/{TAG}"
+    )
+
+    result, _calls, _requests = _run(tmp_path, name, pages)
+
+    assert "a" * 64 in result.stderr
+    assert _digest(_payload(name)).removeprefix("sha256:") in result.stderr
+    assert source in result.stderr
+
+
+def test_a_refusal_without_a_published_checksum_names_the_source(tmp_path: Path) -> None:
+    result, calls, _requests = _run(tmp_path, "codex", _pages("codex", None))
+
+    assert f"https://api.github.com/repos/openai/codex/releases/tags/{TAG}" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(shutil.which("dash") is None, reason="only dash expands escapes in echo")
+def test_a_refusal_prints_no_control_character_of_the_vendor(tmp_path: Path) -> None:
+    pages = {
+        url.replace("9.9.9", r"9\033c"): content
+        for url, content in _pages("claude", "sha256:" + "a" * 64).items()
+    }
+    pages[f"{CLAUDE_BASE}/latest"] = rb"9\033c"
+    script = (str(shutil.which("dash")), "-c", _script("claude"))
+
+    result, calls, _requests = _run(tmp_path, "claude", pages, command=script)
+
+    assert "does not match" in result.stderr
+    assert "\033" not in result.stderr
+    assert calls == []
+
+
+def test_a_refusal_names_the_public_page_when_the_checksum_came_from_it(tmp_path: Path) -> None:
+    repo, names, payload = RELEASES["codex"]
+    page = f"https://github.com/{repo}/releases/expanded_assets/{TAG}"
+    pages = {
+        page: _public_page(_entries(names, "sha256:" + "a" * 64), repo),
+        f"https://github.com/{repo}/releases/download/{TAG}/install.sh": payload,
+    }
+
+    result, calls, _requests = _run(tmp_path, "codex", pages)
+
+    assert page in result.stderr
+    assert "api.github.com" not in result.stderr
+    assert calls == []
 
 
 def test_a_host_without_a_hash_tool_runs_no_installer(tmp_path: Path) -> None:

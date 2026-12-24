@@ -262,7 +262,7 @@ case "$url" in
     base=https://github.com/niksavis/terminal/releases/tag
     printf 'HTTP/2 302\r\nlocation: %s/%s\r\n' "$base" "$TERMINAL_TEST_TAG" ;;
   https://api.github.com/repos/niksavis/terminal/releases/tags/v*)
-    printf '"name": "install.sh",\n"digest": "%s"\n' "$TERMINAL_TEST_DIGEST" ;;
+    printf '{"assets": [{"name": "install.sh", "digest": "%s"}]}\n' "$TERMINAL_TEST_DIGEST" ;;
   */install.sh) printf '%s' "$TERMINAL_TEST_PAYLOAD" >"$out" ;;
   *) exit 22 ;;
 esac"""
