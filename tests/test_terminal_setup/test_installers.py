@@ -75,7 +75,9 @@ def _archive() -> bytes:
     return buffer.getvalue()
 
 
-def _release_page(names: tuple[str, ...], digest: str | None, repo: str) -> bytes:
+def _release_page(
+    names: tuple[str, ...], digest: str | None, repo: str, *, one_line: bool = False
+) -> bytes:
     others = [("aaa-first", "sha256:" + "0" * 64), ("zzz-last", "sha256:" + "1" * 64)]
     assets = [others[0], *((name, digest) for name in names), others[1]]
     return json.dumps(
@@ -90,7 +92,8 @@ def _release_page(names: tuple[str, ...], digest: str | None, repo: str) -> byte
                 for name, value in assets
             ],
         },
-        indent=2,
+        indent=None if one_line else 2,
+        separators=(",", ":") if one_line else None,
     ).encode()
 
 
@@ -270,6 +273,57 @@ def test_the_public_release_page_gives_the_checksum_when_the_api_refuses(
 
     assert (result.returncode == 0) is runs, result.stderr
     assert calls == (RUNS["codex"] if runs else [])
+
+
+@pytest.mark.parametrize(
+    ("digest", "runs"), [(_digest(_INSTALLER), True), ("sha256:" + "a" * 64, False), (None, False)]
+)
+@pytest.mark.parametrize("name", ["codex", "copilot", "uv", "install.sh"])
+def test_an_api_answer_of_one_line_gives_the_checksum_of_the_named_file(
+    tmp_path: Path, name: str, digest: str | None, *, runs: bool
+) -> None:
+    repo, names, payload = RELEASES[name]
+    published = _digest(payload) if runs else digest
+    pages = _pages(name, published)
+    api = f"https://api.github.com/repos/{repo}/releases/tags/{TAG}"
+    pages[api] = _release_page(names, published, repo, one_line=True)
+
+    result, calls, _requests = _run(tmp_path, name, pages)
+
+    assert b"\n" not in pages[api]
+    assert (result.returncode == 0) is runs, result.stderr
+    assert calls == (RUNS[name] if runs else [])
+
+
+@pytest.mark.parametrize("name", sorted(RUNS))
+def test_a_refusal_shows_both_checksums_and_the_source(tmp_path: Path, name: str) -> None:
+    pages = _pages(name, "sha256:" + "a" * 64)
+    source = (
+        f"{CLAUDE_BASE}/9.9.9/manifest.json"
+        if name == "claude"
+        else f"https://api.github.com/repos/{RELEASES[name][0]}/releases/tags/{TAG}"
+    )
+
+    result, _calls, _requests = _run(tmp_path, name, pages)
+
+    assert "a" * 64 in result.stderr
+    assert _digest(_payload(name)).removeprefix("sha256:") in result.stderr
+    assert source in result.stderr
+
+
+def test_a_refusal_names_the_public_page_when_the_checksum_came_from_it(tmp_path: Path) -> None:
+    repo, names, payload = RELEASES["codex"]
+    page = f"https://github.com/{repo}/releases/expanded_assets/{TAG}"
+    pages = {
+        page: _public_page(names, "sha256:" + "a" * 64, repo),
+        f"https://github.com/{repo}/releases/download/{TAG}/install.sh": payload,
+    }
+
+    result, calls, _requests = _run(tmp_path, "codex", pages)
+
+    assert page in result.stderr
+    assert "api.github.com" not in result.stderr
+    assert calls == []
 
 
 def test_a_host_without_a_hash_tool_runs_no_installer(tmp_path: Path) -> None:

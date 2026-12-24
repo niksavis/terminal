@@ -23,7 +23,8 @@ check_download() {
     return 1
   fi
   if [ "${actual%% *}" != "$2" ]; then
-    echo "$1: the sha256 does not match the published one, so setup does not run it" >&2
+    echo "$1: the sha256 does not match the published one, so setup does not run it" \
+      "(published $2 at $3, downloaded ${actual%% *})" >&2
     return 1
   fi
 }
@@ -34,10 +35,13 @@ checked_release() {
       return 1
     tag=${tag##*/}
   fi
-  page=$(curl -fsSL "https://api.github.com/repos/$1/releases/tags/$tag" 2>/dev/null) ||
-    page=$(curl -fsSL "https://github.com/$1/releases/expanded_assets/$tag") || return 1
-  digest=$(printf '%s\n' "$page" | awk -v file="$2" '
-    /"name": "/ || /\/releases\/download\// {
+  source="https://api.github.com/repos/$1/releases/tags/$tag"
+  if ! page=$(curl -fsSL "$source" 2>/dev/null); then
+    source="https://github.com/$1/releases/expanded_assets/$tag"
+    page=$(curl -fsSL "$source") || return 1
+  fi
+  digest=$(printf '%s\n' "$page" | tr ',' '\n' | awk -v file="$2" '
+    /"name": *"/ || /\/releases\/download\// {
       hit = index($0, "\"" file "\"") || index($0, "/" file "\"")
     }
     hit && !found && match($0, /sha256:[0-9a-f]+/) && RLENGTH == 71 {
@@ -45,7 +49,7 @@ checked_release() {
       found = 1
     }')
   curl -fsSLo "$scratch/$2" "https://github.com/$1/releases/download/$tag/$2" || return 1
-  check_download "$2" "$digest"
+  check_download "$2" "$digest" "$source"
 }"""
 
 _CLAUDE = r"""(
@@ -76,7 +80,7 @@ _CLAUDE = r"""(
   digest=$(printf '%s' "$manifest" | tr -d ' \n\r\t' |
     sed -n "s/.*\"$platform\":{[^{}]*\"checksum\":\"\([0-9a-f]\{64\}\)\".*/\1/p")
   open_scratch && curl -fsSLo "$scratch/claude" "$base/$version/$platform/claude" &&
-    check_download claude "$digest" && chmod +x "$scratch/claude" &&
+    check_download claude "$digest" "$base/$version/manifest.json" && chmod +x "$scratch/claude" &&
     cd "$scratch" && ./claude install </dev/null
 )"""
 
