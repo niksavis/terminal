@@ -70,11 +70,11 @@ fetch_wheel() (
     mv -f "$scratch/$WHEEL.sha256" "$WHEEL_FOLDER/$WHEEL.sha256"
 )
 
-kept_wheel_matches() (
-  scratch="$WHEEL_FOLDER"
+kept_wheel_matches() {
+  local scratch="$WHEEL_FOLDER" digest=""
   read -r digest _ <"$scratch/$WHEEL.sha256"
   check_download "$WHEEL" "$digest" "$scratch/$WHEEL.sha256"
-)
+}
 
 setup_status() {
   if [[ ! "$INSTALLED_REF" =~ $TAG_PATTERN ]]; then
@@ -175,7 +175,7 @@ print_summary() {
 }
 
 update_local() {
-  local target="" plan outdated apt checked="" reasons="" updated="" report agents_count=0 agents_updated="" still="" setup_ran=0 after word
+  local target="" plan outdated apt checked="" reasons="" updated="" report agents_count=0 agents_updated="" still="" setup_ran=0 after word errors
   echo "$SIDE_NAME: checking the setup release, the tools and the agents..."
   if ! target="$(target_ref)"; then
     echo "!! the latest terminal release could not be read from $RELEASES/latest, so terminal does not update. To update with the installed release, run: terminal update --pinned"
@@ -215,19 +215,25 @@ update_local() {
       setup_ran=1
       echo "checking what setup changed..."
       plan="$(mktemp)"
-      setup_status TERMINAL_STATUS_QUIET=1 TERMINAL_STATUS_PLAN="$plan" >/dev/null 2>&1 || true
-      after=" $(plan_field outdated "$plan") "
-      rm -f "$plan"
       if [[ "$target" != "$INSTALLED_REF" ]]; then
         updated="setup $INSTALLED_REF -> $target"
       fi
-      for word in $outdated; do
-        if [[ "$after" == *" $word "* ]]; then
-          still="${still:+$still }$word"
-        else
-          updated="${updated:+$updated, }$word"
-        fi
-      done
+      if errors="$(setup_status TERMINAL_STATUS_QUIET=1 TERMINAL_STATUS_PLAN="$plan" 2>&1 >/dev/null)"; then
+        after=" $(plan_field outdated "$plan") "
+        for word in $outdated; do
+          if [[ "$after" == *" $word "* ]]; then
+            still="${still:+$still }$word"
+          else
+            updated="${updated:+$updated, }$word"
+          fi
+        done
+      else
+        printf '%s\n' "$errors" >&2
+        echo "!! check after setup: failed, so terminal cannot tell which tools setup updated"
+        FAILED=1
+        FAILED_STEPS="${FAILED_STEPS:+$FAILED_STEPS, }check after setup"
+      fi
+      rm -f "$plan"
     fi
   fi
   if [[ -n "$apt" ]]; then

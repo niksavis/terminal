@@ -724,8 +724,30 @@ def test_terminal_update_runs_the_bootstrap_only_for_an_outdated_tool(tmp_path: 
     assert result.returncode == 0, result.stdout + result.stderr
     ref = terminal_command.setup_ref()
     assert _bootstrap_calls(tmp_path) == [f"bootstrap ref={ref}"]
+    assert (
+        _calls(tmp_path, "uvx")
+        == [f"uvx --from {_kept_wheel(tmp_path)} terminal-setup --only status"] * 2
+    )
     assert "because of not up to date: fd" in result.stdout
     assert _summary(result) == "updated fd"
+
+
+@needs_bash
+def test_terminal_update_names_a_wheel_that_changed_while_setup_ran(tmp_path: Path) -> None:
+    payload = _BOOTSTRAP.replace("exit ", f'echo x >>"{_kept_wheel(tmp_path)}"\nexit ')
+
+    result = _update(
+        tmp_path,
+        TERMINAL_TEST_PLAN="checked WSL 28\noutdated WSL fd\n",
+        TERMINAL_TEST_PAYLOAD=payload,
+        TERMINAL_TEST_DIGEST="sha256:" + hashlib.sha256(payload.encode()).hexdigest(),
+    )
+
+    assert result.returncode == 1
+    assert len(_bootstrap_calls(tmp_path)) == 1
+    assert len(_calls(tmp_path, "uvx")) == 1
+    assert "the sha256 does not match the published one" in result.stderr
+    assert _summary(result) == "failed: check after setup"
 
 
 @needs_bash
