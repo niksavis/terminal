@@ -110,6 +110,8 @@ WINDOWS_BOOTSTRAP = (
     "irm https://github.com/niksavis/terminal/releases/latest/download/install.ps1 | iex"
 )
 RELEASE_ARCHIVE = re.compile(re.escape(SETUP_ARCHIVES) + r"v\d+\.\d+\.\d+\.zip")
+RELEASE_DOWNLOADS = "https://github.com/niksavis/terminal/releases/download/"
+RELEASE_WHEEL = re.compile(r"(?:file|https)://.*/terminal-(\d+\.\d+\.\d+)-py3-none-any\.whl")
 
 
 def installed_source(direct_url: str | None = None) -> str:
@@ -123,8 +125,14 @@ def installed_source(direct_url: str | None = None) -> str:
     except json.JSONDecodeError:
         return SETUP_SOURCE
     url = record.get("url", "") if isinstance(record, dict) else ""
-    if "archive_info" in record and isinstance(url, str) and url.startswith(SETUP_ARCHIVES):
-        return url
+    if "archive_info" in record and isinstance(url, str):
+        wheel = RELEASE_WHEEL.fullmatch(url)
+        if wheel and detect_os() != OperatingSystem.WINDOWS:
+            return f"{RELEASE_DOWNLOADS}v{wheel[1]}/install.sh"
+        if wheel:
+            return f"{SETUP_ARCHIVES}v{wheel[1]}.zip"
+        if url.startswith(SETUP_ARCHIVES):
+            return url
     return SETUP_SOURCE
 
 
@@ -134,6 +142,8 @@ def setup_command(options: str = "", *, argv0: str | None = None, source: str | 
         base = "uv run python setup-terminal.py"
     else:
         url = installed_source() if source is None else source
+        if url.endswith("/install.sh"):
+            return f"curl -LsSf {url} | sh{f' -s -- {options}' if options else ''}"
         refresh = "" if RELEASE_ARCHIVE.fullmatch(url) else "--refresh-package terminal "
         base = f"uvx {refresh}--from {url} terminal-setup"
     return f"{base} {options}".rstrip()

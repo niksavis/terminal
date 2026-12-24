@@ -41,6 +41,14 @@ curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install
 
 All options are in the [User guide](docs/user-guide.md#cli-options). To update later, run `terminal update` (from v0.24.0 on); `terminal status` shows what is out of date, and `agents status` and `agents update` cover the coding agents ([details](docs/user-guide.md#the-agents-command)). In WSL, on Linux and on macOS, setup checks the sha256 of the agent installers, but the Codex daemon also updates itself in the background with a script that setup cannot check ([details](docs/what-gets-installed.md#checked-downloads)). To free disk space from old tool caches, see [the cache cleanup command](docs/user-guide.md#the-cache-cleanup-command).
 
+In WSL, on Linux and on macOS, `install.sh` of a release downloads setup as a wheel (a Python package file) and checks its sha256 before setup starts. These parts are not checked:
+
+- the first download of `install.sh` itself
+- a run from a branch or a commit, for example with `TERMINAL_SETUP_REF=main`
+- a run from Windows with `install.ps1`, and a run with `uvx --from`
+
+Setup also needs packages from PyPI that this repository does not pin: PyYAML and the packages that Rich needs. Rich has a fixed version, but no checksum. img-zoom needs Pillow, opencv-python-headless and hatchling, and their versions are not fixed either ([details](docs/what-gets-installed.md#checked-downloads)).
+
 ## What you get
 
 | Tool | What it is for | Windows host | WSL | Linux, macOS |

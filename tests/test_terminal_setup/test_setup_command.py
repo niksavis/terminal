@@ -9,6 +9,7 @@ from terminal_setup import platform
 from terminal_setup.platform import (
     SETUP_ARCHIVES,
     SETUP_SOURCE,
+    OperatingSystem,
     installed_source,
     rerun_command,
     setup_command,
@@ -57,6 +58,30 @@ def test_installed_source_reads_the_archive_that_uv_installed() -> None:
     record = f'{{"url":"{release}","archive_info":{{}}}}'
 
     assert installed_source(record) == release
+
+
+@pytest.mark.parametrize(
+    ("system", "command"),
+    [
+        (
+            OperatingSystem.LINUX,
+            "curl -LsSf https://github.com/niksavis/terminal/releases/download/v0.12.3/install.sh"
+            " | sh -s -- --only report",
+        ),
+        (
+            OperatingSystem.WINDOWS,
+            f"uvx --from {SETUP_ARCHIVES}v0.12.3.zip terminal-setup --only report",
+        ),
+    ],
+)
+def test_a_run_from_a_release_wheel_names_the_command_of_that_release(
+    monkeypatch: pytest.MonkeyPatch, system: OperatingSystem, command: str
+) -> None:
+    monkeypatch.setattr(platform, "detect_os", lambda: system)
+    url = "file:///home/dev/.cache/terminal-setup.x/terminal-0.12.3-py3-none-any.whl"
+    source = installed_source(f'{{"url":"{url}","archive_info":{{}}}}')
+
+    assert setup_command("--only report", argv0="terminal-setup", source=source) == command
 
 
 @pytest.mark.parametrize(

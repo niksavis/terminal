@@ -44,6 +44,14 @@ file="$FAKE_WEB/$(printf '%s' "$url" | tr '/:' '__')"
 [ -f "$file" ] || exit 22
 if [ -n "$out" ]; then cat "$file" >"$out"; else cat "$file"; fi
 """
+_FAKE_UVX = """#!/bin/sh
+echo uvx >>"$RAN"
+echo "$*" >"$RAN.options"
+for arg in "$@"; do
+  if [ -f "$arg" ]; then cat "$arg" >"$RAN.wheel"; fi
+done
+exit "${SETUP_EXIT:-0}"
+"""
 _TOOLS = [
     "awk",
     "basename",
@@ -203,7 +211,7 @@ def _run(
         (web / re.sub("[/:]", "_", url)).write_bytes(content)
     for stub, text in (
         ("curl", _FAKE_CURL),
-        ("uvx", '#!/bin/sh\necho uvx >>"$RAN"\n'),
+        ("uvx", _FAKE_UVX),
         ("id", '#!/bin/sh\necho "$' + '{FAKE_UID:-1000}"\n'),
     ):
         (stubs / stub).write_text(text, encoding="utf-8")
@@ -533,6 +541,103 @@ def test_the_bootstrap_carries_the_same_check_as_setup() -> None:
 
     assert installers.CHECKED_DOWNLOAD in text
     assert textwrap.indent(installers.uv_install(), "  ") in text
+
+
+_WHEEL = "terminal-9.9.9-py3-none-any.whl"
+_WHEEL_BYTES = b"the wheel of the release"
+
+
+def _setup_pages(digest: str | None, *files: str) -> dict[str, bytes]:
+    repo = "niksavis/terminal"
+    return {
+        **_pages("install.sh", _digest(_INSTALLER)),
+        f"https://api.github.com/repos/{repo}/releases/tags/{TAG}": _release_page(
+            _entries(files, digest), repo
+        ),
+        **{f"https://github.com/{repo}/releases/download/{TAG}/{f}": _WHEEL_BYTES for f in files},
+    }
+
+
+def _bootstrap(*options: str) -> tuple[str, ...]:
+    return ("sh", "-c", _script("install.sh"), "install.sh", *options)
+
+
+@pytest.mark.parametrize("code", [0, 7])
+def test_a_release_starts_setup_from_its_checked_wheel(tmp_path: Path, code: int) -> None:
+    result, calls, _requests = _run(
+        tmp_path,
+        "install.sh",
+        _setup_pages(_digest(_WHEEL_BYTES), _WHEEL),
+        command=_bootstrap("--only", "report"),
+        TERMINAL_SETUP_REF=TAG,
+        SETUP_EXIT=str(code),
+    )
+
+    assert result.returncode == code, result.stderr
+    assert calls == RUNS["install.sh"]
+    assert (tmp_path / "ran.wheel").read_bytes() == _WHEEL_BYTES
+    options = (tmp_path / "ran.options").read_text(encoding="utf-8").strip()
+    assert options.endswith(f"/{_WHEEL} terminal-setup --only report")
+
+
+@pytest.mark.parametrize(
+    ("digest", "files", "reason"),
+    [
+        ("sha256:" + "a" * 64, (_WHEEL,), "the sha256 does not match the published one"),
+        (None, (_WHEEL,), "the vendor publishes no sha256"),
+        (None, (), "setup did not start"),
+    ],
+)
+def test_a_release_without_a_valid_wheel_never_starts_setup(
+    tmp_path: Path, digest: str | None, files: tuple[str, ...], reason: str
+) -> None:
+    result, calls, _requests = _run(
+        tmp_path, "install.sh", _setup_pages(digest, *files), TERMINAL_SETUP_REF=TAG
+    )
+
+    assert result.returncode != 0
+    assert reason in result.stderr
+    assert "setup did not start" in result.stderr
+    assert "uvx" not in calls
+
+
+@pytest.mark.parametrize(
+    ("checksum", "runs"),
+    [(hashlib.sha256(_WHEEL_BYTES).hexdigest(), True), ("a" * 64, False), (None, False)],
+)
+def test_a_wheel_on_disk_starts_setup_only_with_its_checksum(
+    tmp_path: Path, checksum: str | None, *, runs: bool
+) -> None:
+    wheel = tmp_path / _WHEEL
+    wheel.write_bytes(_WHEEL_BYTES)
+    if checksum is not None:
+        Path(f"{wheel}.sha256").write_text(f"{checksum}  {_WHEEL}\n", encoding="utf-8")
+
+    result, calls, _requests = _run(
+        tmp_path,
+        "install.sh",
+        _pages("install.sh", _digest(_INSTALLER)),
+        TERMINAL_SETUP_WHEEL=str(wheel),
+    )
+
+    assert (result.returncode == 0) is runs, result.stderr
+    assert ("uvx" in calls) is runs
+
+
+@pytest.mark.parametrize("ref", ["main", "harness/version-9", "0" * 40])
+def test_a_ref_that_is_no_release_says_that_it_is_not_checked(tmp_path: Path, ref: str) -> None:
+    result, calls, _requests = _run(
+        tmp_path,
+        "install.sh",
+        _pages("install.sh", _digest(_INSTALLER)),
+        TERMINAL_SETUP_REF=ref,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert calls == RUNS["install.sh"]
+    assert f"setup runs from the ref {ref} without a check" in result.stderr
+    options = (tmp_path / "ran.options").read_text(encoding="utf-8")
+    assert f"https://github.com/niksavis/terminal/archive/{ref}.zip" in options
 
 
 def test_no_linux_installer_pipes_a_download_into_a_shell() -> None:

@@ -121,6 +121,22 @@ jobs:
             --tag '${{ steps.resolve_tag.outputs.tag_name }}' \
             --out release-assets
 
+      - name: Take the wheel that the install test used
+        uses: actions/download-artifact@v4
+        with:
+          name: release-wheel
+          path: release-assets
+
+      - name: Check the wheel and its sha256
+        shell: bash
+        run: |
+          tag_name='${{ steps.resolve_tag.outputs.tag_name }}'
+          wheel="terminal-${tag_name#v}-py3-none-any.whl"
+          cd release-assets
+          read -r digest name < "${wheel}.sha256"
+          test "${name}" = "${wheel}" || { echo "${wheel}.sha256 names ${name}" >&2; exit 1; }
+          echo "${digest}  ${wheel}" | sha256sum --check --strict
+
       - name: Create or update GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -131,3 +147,5 @@ jobs:
           files: |
             release-assets/install.ps1
             release-assets/install.sh
+            release-assets/terminal-*.whl
+            release-assets/terminal-*.whl.sha256
