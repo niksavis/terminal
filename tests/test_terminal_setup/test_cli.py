@@ -6,7 +6,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from unittest import mock
 
@@ -434,10 +434,10 @@ def _last_steps(
     deploy: Callable[..., object],
     *,
     in_wsl: bool,
-    failures: tuple[str, ...] = (),
     config_only: bool = False,
+    ending: int | type[BaseException] = 0,
 ) -> str:
-    runner = mock.Mock(failures=list(failures), dry_run=False)
+    runner = mock.Mock(failures=["yq"] if ending == 1 else [], dry_run=False)
     with (
         mock.patch("terminal_setup.prerequisites.is_running_in_wsl", return_value=in_wsl),
         mock.patch("terminal_setup.cli.is_running_in_wsl", return_value=in_wsl),
@@ -453,6 +453,7 @@ def _last_steps(
         mock.patch("terminal_setup.cli.agents.installed_agents", return_value=()),
         mock.patch("terminal_setup.cli.verify_tools_run"),
         mock.patch("terminal_setup.cli.configs.deploy_all", side_effect=deploy),
+        nullcontext() if isinstance(ending, int) else pytest.raises(ending),
     ):
         result = run_setup(
             platform_info,
@@ -469,7 +470,7 @@ def _last_steps(
             windows_terminal_cwd=None,
             wsl_terminal_cwd=None,
         )
-    assert result == (1 if failures else 0)
+        assert result == ending
     return "\n".join(call.args[0] for call in runner.reporter.step.call_args_list)
 
 
@@ -484,11 +485,10 @@ def _last_steps(
         ("{template}", False),
     ],
 )
-@pytest.mark.parametrize(
-    ("failures", "config_only"), [((), False), (("yq",), False), ((), True), (("yq",), True)]
-)
+@pytest.mark.parametrize("ending", [0, 1])
+@pytest.mark.parametrize("config_only", [False, True])
 def test_the_end_in_wsl_names_a_new_shell_only_when_setup_wrote_a_new_zshrc(
-    before: str | None, named: bool, failures: tuple[str, ...], config_only: bool, tmp_path: Path
+    before: str | None, named: bool, config_only: bool, ending: int, tmp_path: Path
 ) -> None:
     template = template_path("zshrc").read_text(encoding="utf-8")
     zshrc = tmp_path / ".zshrc"
@@ -499,16 +499,16 @@ def test_the_end_in_wsl_names_a_new_shell_only_when_setup_wrote_a_new_zshrc(
         _linux_platform(tmp_path),
         lambda *_args, **_kwargs: zshrc.write_text(template, encoding="utf-8"),
         in_wsl=True,
-        failures=failures,
         config_only=config_only,
+        ending=ending,
     )
 
-    assert ("Open a new shell to load the new ~/.zshrc" in steps) is named
+    assert steps.count("Open a new shell to load the new ~/.zshrc") == int(named)
     assert ("WSL needs no restart" in steps) is named
     assert ("PATH" in steps) is named
     assert "Restart your" not in steps
     assert "Reload your shell" not in steps
-    assert ("The Windows host was not changed." in steps) is not (config_only or bool(failures))
+    assert ("The Windows host was not changed." in steps) is (not config_only and ending == 0)
 
 
 @pytest.mark.parametrize(
@@ -521,9 +521,9 @@ def test_the_end_in_wsl_names_a_new_shell_only_when_setup_wrote_a_new_zshrc(
     ],
 )
 @pytest.mark.parametrize("scope", ["_user_path_entries", "_machine_path_entries"])
-@pytest.mark.parametrize("failures", [(), ("yq",)])
+@pytest.mark.parametrize("ending", [0, 1])
 def test_the_end_on_windows_names_the_path_only_when_setup_changed_it(
-    failures: tuple[str, ...],
+    ending: int,
     scope: str,
     before: list[str] | None,
     after: list[str] | None,
@@ -545,9 +545,25 @@ def test_the_end_on_windows_names_the_path_only_when_setup_changed_it(
             side_effect=lambda: entries["_machine_path_entries"],
         ),
     ):
-        steps = _last_steps(_windows_platform(), deploy, in_wsl=False, failures=failures)
+        steps = _last_steps(_windows_platform(), deploy, in_wsl=False, ending=ending)
 
     assert ("Restart your terminal for the updated PATH to take effect." in steps) is named
+
+
+@pytest.mark.parametrize("stops_with", [subprocess.CalledProcessError, KeyboardInterrupt])
+def test_a_run_in_wsl_that_stops_after_a_new_zshrc_still_names_a_new_shell(
+    stops_with: type[BaseException], tmp_path: Path
+) -> None:
+    def deploy(*_args: object, **_kwargs: object) -> None:
+        (tmp_path / ".zshrc").write_text("new\n", encoding="utf-8")
+        if stops_with is subprocess.CalledProcessError:
+            raise subprocess.CalledProcessError(1, ["chsh"])
+        raise stops_with
+
+    steps = _last_steps(_linux_platform(tmp_path), deploy, in_wsl=True, ending=stops_with)
+
+    assert steps.count("Open a new shell to load the new ~/.zshrc") == 1
+    assert "WSL needs no restart" in steps
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="chmod does not stop a read on Windows")

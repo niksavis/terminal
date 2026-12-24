@@ -10,8 +10,9 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from datetime import datetime
-from functools import partial
+from functools import partial, wraps
 from pathlib import Path
+from typing import Concatenate
 
 from . import (
     __version__,
@@ -927,6 +928,28 @@ def _new_shell_steps(
     return []
 
 
+def _ends_with_new_shell_steps[**Options](
+    setup: Callable[Concatenate[platform.PlatformInfo, Runner, Options], int],
+) -> Callable[Concatenate[platform.PlatformInfo, Runner, Options], int]:
+    @wraps(setup)
+    def run(
+        platform_info: platform.PlatformInfo,
+        runner: Runner,
+        /,
+        *args: Options.args,
+        **kwargs: Options.kwargs,
+    ) -> int:
+        before = _shell_state(platform_info)
+        try:
+            return setup(platform_info, runner, *args, **kwargs)
+        finally:
+            for step in _new_shell_steps(platform_info, before):
+                runner.reporter.step(step)
+
+    return run
+
+
+@_ends_with_new_shell_steps
 def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     platform_info: platform.PlatformInfo,
     runner: Runner,
@@ -966,7 +989,6 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     host_side = _host_side(platform_info)
     windows_host = platform_info.os == platform.OperatingSystem.WINDOWS and not in_wsl
     herdr_present: bool | None = True if herdr else None
-    shell_before = _shell_state(platform_info)
     if not config_only:
         _phase(
             runner,
@@ -1152,8 +1174,6 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
         for failure in runner.failures:
             runner.reporter.error(f"  - {failure}")
         runner.reporter.step(f"Everything else was applied. To retry them, run: {rerun_command()}")
-        for step in _new_shell_steps(platform_info, shell_before):
-            runner.reporter.step(step)
         return 1
 
     runner.reporter.success("Setup complete.")
@@ -1162,9 +1182,6 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
         runner.reporter.step(prerequisites.wezterm_start_hint(platform_info, wezterm))
     if config_only and not in_wsl:
         runner.reporter.step("Reload your shell or WezTerm to pick up the new configuration.")
-    else:
-        for step in _new_shell_steps(platform_info, shell_before):
-            runner.reporter.step(step)
     if in_wsl and not config_only:
         runner.reporter.step(
             "The Windows host was not changed. To install the Windows tools, run in "
