@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+CODEX_NON_INTERACTIVE = "CODEX_NON_INTERACTIVE=1 "
+
 CHECKED_DOWNLOAD = r"""open_scratch() {
   mkdir -p "$HOME/.cache" &&
     scratch=$(mktemp -d "$HOME/.cache/terminal-setup.XXXXXX") &&
@@ -123,7 +125,9 @@ _CLAUDE = r"""(
     cd "$scratch" && ./claude install </dev/null
 )"""
 
-_COPILOT = r"""(
+
+def _copilot_install(folder: str) -> str:
+    return f"""(
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64 | Linux-amd64) platform=linux-x64 ;;
     Linux-aarch64 | Linux-arm64) platform=linux-arm64 ;;
@@ -134,10 +138,10 @@ _COPILOT = r"""(
       exit 1
       ;;
   esac
+  bin={folder}
   open_scratch && checked_release github/copilot-cli "copilot-$platform.tar.gz" &&
-    mkdir -p "$HOME/.local/bin" &&
-    tar -xzf "$scratch/copilot-$platform.tar.gz" -C "$HOME/.local/bin" &&
-    chmod +x "$HOME/.local/bin/copilot"
+    tar -xzf "$scratch/copilot-$platform.tar.gz" -C "$scratch" &&
+    chmod +x "$scratch/copilot" && mkdir -p "$bin" && mv -f "$scratch/copilot" "$bin/copilot"
 )"""
 
 
@@ -160,7 +164,32 @@ def terminal_install(repo: str) -> str:
     return _release_script(repo, "install.sh", 'TERMINAL_SETUP_REF="$1" ', ' "$1"')
 
 
-AGENT_INSTALLS = {"claude": _CLAUDE, "copilot": _COPILOT, "codex": codex_install()}
+AGENT_INSTALLS = {
+    "claude": _CLAUDE,
+    "copilot": _copilot_install('"$HOME/.local/bin"'),
+    "codex": codex_install(),
+}
+
+
+def _by_place(pattern: str, inside: str, elsewhere: str) -> str:
+    return (
+        'case "$(readlink -f "$found" 2>/dev/null || readlink "$found")" in\n'
+        f"  {pattern}) {inside} ;;\n  *) {elsewhere} ;;\nesac"
+    )
+
+
+_OWN_UPDATE = '"$found" update'
+AGENT_UPDATES = {
+    "claude": _OWN_UPDATE,
+    "codex": _by_place(
+        "*/packages/standalone/*", codex_install(CODEX_NON_INTERACTIVE), _OWN_UPDATE
+    ),
+    "copilot": _by_place(
+        "*/node_modules/* | */Cellar/* | */Caskroom/*",
+        _OWN_UPDATE,
+        _copilot_install('$(dirname "$found")'),
+    ),
+}
 
 
 def standalone(install: str) -> str:

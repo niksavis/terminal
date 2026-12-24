@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import threading
 from collections.abc import Callable
 from dataclasses import replace
@@ -351,12 +353,29 @@ needs_bash = pytest.mark.skipif(
 _LATEST = {"claude": "2.1.0", "codex": "0.171.0", "copilot": "1.0.5"}
 _FAKE_INSTALLER = 'echo "installer=$CODEX_INSTALL_DAEMON_ONLY" >> "$AGENTS_TEST_LOG"\n'
 _FAKE_DIGEST = hashlib.sha256(_FAKE_INSTALLER.encode()).hexdigest()
+_COPILOT_ASSETS = " ".join(
+    f"copilot-{system}-{cpu}.tar.gz" for system in ("linux", "darwin") for cpu in ("x64", "arm64")
+)
 _FAKE_CURL = (
     f"""#!/bin/sh
 case "$*" in
   *api.github.com/repos/openai/codex/*)
-    printf '{{"assets": [{{"name": "install.sh", "digest": "sha256:{_FAKE_DIGEST}"}}]}}\\n'
+    printf '{{"assets": [{{"name": "install.sh", "digest": "sha256:%s"}}]}}\\n' \\
+      "${{WRONG_DIGEST:-{_FAKE_DIGEST}}}"
     exit 0 ;;
+  *api.github.com/repos/github/copilot-cli/*)
+    comma=""
+    printf '{{"assets": ['
+    for name in {_COPILOT_ASSETS}; do
+      printf '%s{{"name": "%s", "digest": "sha256:%s"}}' "$comma" "$name" \\
+        "${{WRONG_DIGEST:-$COPILOT_DIGEST}}"
+      comma=,
+    done
+    printf ']}}\\n'
+    exit 0 ;;
+  *-w*github/copilot-cli/releases/latest)
+    printf 'https://github.com/x/releases/tag/v1'; exit 0 ;;
+  *github/copilot-cli/releases/download/*) cat "$COPILOT_ARCHIVE" >"$2"; exit 0 ;;
   *openai/codex/releases/latest) printf 'https://github.com/x/releases/tag/rust-v1'; exit 0 ;;
   *openai/codex/releases/download/*/install.sh)
     cat >"$2" <<'EOF'
@@ -377,17 +396,42 @@ esac
 )
 
 
-def _fake_agent(path: Path, version: str, *, daemon_update: int = 0) -> None:
+def _fake_program(name: str, version: str, *, daemon_update: int = 0, running: bool = False) -> str:
+    return (
+        "#!/bin/sh\n"
+        f'echo "{name} $*" >> "$AGENTS_TEST_LOG"\n'
+        f'[ "$1" = --version ] && echo "{version} ({name})"\n'
+        f'[ "$1 $2 $3" = "app-server daemon update" ] && exit {daemon_update}\n'
+        f'[ "$1 $2 $3" = "app-server daemon version" ] && exit {0 if running else 1}\n'
+        "exit 0\n"
+    )
+
+
+def _fake_agent(path: Path, version: str, *, daemon_update: int = 0, running: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        "#!/bin/sh\n"
-        f'echo "{path.name} $*" >> "$AGENTS_TEST_LOG"\n'
-        f'[ "$1" = --version ] && echo "{version} ({path.name})"\n'
-        f'[ "$1 $2 $3" = "app-server daemon update" ] && exit {daemon_update}\n'
-        "exit 0\n",
+        _fake_program(path.name, version, daemon_update=daemon_update, running=running),
         encoding="utf-8",
     )
     path.chmod(0o755)
+
+
+def _vendor_codex(home: Path, version: str, *, running: bool = False) -> None:
+    program = home / ".codex" / "packages" / "standalone" / "releases" / version / "bin" / "codex"
+    _fake_agent(program, version, running=running)
+    link = home / ".local" / "bin" / "codex"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(program)
+
+
+def _copilot_archive(path: Path) -> str:
+    program = _fake_program("copilot", _LATEST["copilot"]).encode()
+    member = tarfile.TarInfo("copilot")
+    member.size = len(program)
+    member.mode = 0o755
+    with tarfile.open(path, mode="w:gz") as archive:
+        archive.addfile(member, io.BytesIO(program))
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _agents_home(tmp_path: Path, versions: dict[str, str]) -> Path:
@@ -416,6 +460,8 @@ def _run_agents(
         "LATEST_CODEX": _LATEST["codex"],
         "LATEST_COPILOT": _LATEST["copilot"],
         "AGENTS_TEST_OFFLINE": "",
+        "COPILOT_ARCHIVE": str(tmp_path / "copilot.tar.gz"),
+        "COPILOT_DIGEST": _copilot_archive(tmp_path / "copilot.tar.gz"),
         **extra,
     }
     return subprocess.run(
@@ -499,7 +545,8 @@ def test_agents_update_runs_only_the_updaters_of_outdated_agents(tmp_path: Path)
     assert "claude update" not in calls
     assert "copilot update" not in calls
     assert "stops running Codex work" in result.stdout
-    assert "codex app-server daemon update" in calls
+    assert "installer=1" in calls
+    assert "codex app-server daemon update" not in calls
 
 
 @needs_bash
@@ -527,18 +574,138 @@ def test_agents_update_with_force_runs_every_updater(tmp_path: Path) -> None:
     _run_agents(tmp_path, "update", "--force")
 
     calls = _calls(tmp_path)
-    assert {"claude update", "codex update", "copilot update"} <= set(calls)
+    assert {"claude update", "codex update"} <= set(calls)
+    assert "copilot update" not in calls
+
+
+def _version_of(tmp_path: Path, program: Path) -> str:
+    result = subprocess.run(
+        [str(program), "--version"],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={"AGENTS_TEST_LOG": str(tmp_path / "version.log")},
+    )
+    return result.stdout.split()[0]
 
 
 @needs_bash
-def test_a_failed_daemon_update_falls_back_to_the_daemon_only_installer(tmp_path: Path) -> None:
-    home = _agents_home(tmp_path, {"claude": "2.1.0", "copilot": "1.0.5"})
-    _fake_agent(home / ".local" / "bin" / "codex", "0.171.0", daemon_update=1)
+def test_agents_update_installs_the_checked_download_of_a_vendor_copy(tmp_path: Path) -> None:
+    home = _agents_home(tmp_path, {"claude": "2.1.0", "copilot": "1.0.4"})
+    _vendor_codex(home, "0.170.0")
 
     result = _run_agents(tmp_path, "update")
 
+    calls = _calls(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert {"installer=", "installer=1"} <= set(calls)
+    assert _version_of(tmp_path, home / ".local" / "bin" / "copilot") == "1.0.5"
+    assert not {"codex update", "copilot update"} & set(calls)
+
+
+@needs_bash
+def test_agents_update_with_a_wrong_checksum_keeps_each_old_version(tmp_path: Path) -> None:
+    home = _agents_home(tmp_path, {"claude": "2.1.0", "copilot": "1.0.4"})
+    _vendor_codex(home, "0.170.0", running=True)
+
+    result = _run_agents(tmp_path, "update", WRONG_DIGEST="a" * 64)
+
+    calls = _calls(tmp_path)
+    assert result.returncode == 1
+    failed = next(line for line in result.stdout.splitlines() if "Failed: " in line)
+    for title in ("Codex (", "Codex daemon (", "Copilot CLI ("):
+        assert title in failed
+    assert result.stderr.count("the sha256 does not match the published one") == 3
+    assert not any(call.startswith("installer=") for call in calls)
+    assert "codex app-server daemon restart" not in calls
+    assert not {"codex update", "copilot update"} & set(calls)
+    assert _version_of(tmp_path, home / ".local" / "bin" / "codex") == "0.170.0"
+    assert _version_of(tmp_path, home / ".local" / "bin" / "copilot") == "1.0.4"
+
+
+@needs_bash
+@pytest.mark.parametrize("running", [True, False])
+def test_agents_update_restarts_only_a_running_codex_daemon(tmp_path: Path, running: bool) -> None:
+    home = _agents_home(tmp_path, {"claude": "2.1.0", "copilot": "1.0.5"})
+    _vendor_codex(home, "0.171.0", running=running)
+
+    result = _run_agents(tmp_path, "update")
+
+    calls = _calls(tmp_path)
     assert result.returncode == 0, result.stdout
-    assert "installer=1" in _calls(tmp_path)
+    assert "installer=1" in calls
+    assert ("codex app-server daemon restart" in calls) is running
+
+
+@needs_bash
+def test_agents_update_replaces_copilot_in_the_folder_where_it_is(tmp_path: Path) -> None:
+    home = _agents_home(tmp_path, {"claude": "2.1.0", "codex": "0.171.0"})
+    _fake_agent(tmp_path / "stubs" / "copilot", "1.0.4")
+
+    result = _run_agents(tmp_path, "update")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _version_of(tmp_path, tmp_path / "stubs" / "copilot") == "1.0.5"
+    assert not (home / ".local" / "bin" / "copilot").exists()
+
+
+def _run_setup_update(tmp_path: Path, agent: str, **extra: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["sh", "-c", shell_update_script(agent)],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={
+            "HOME": str(tmp_path / "home"),
+            "PATH": guarded_system_path(tmp_path / "stubs"),
+            "AGENTS_TEST_LOG": str(tmp_path / "calls.log"),
+            "COPILOT_ARCHIVE": str(tmp_path / "copilot.tar.gz"),
+            "COPILOT_DIGEST": _copilot_archive(tmp_path / "copilot.tar.gz"),
+            **extra,
+        },
+    )
+
+
+@needs_bash
+@pytest.mark.parametrize("agent", ["codex", "copilot"])
+def test_setup_updates_a_vendor_copy_only_with_the_checked_download(
+    tmp_path: Path, agent: str
+) -> None:
+    home = _agents_home(tmp_path, {"copilot": "1.0.4"})
+    _vendor_codex(home, "0.170.0")
+    program = home / ".local" / "bin" / agent
+    old = _version_of(tmp_path, program)
+
+    refused = _run_setup_update(tmp_path, agent, WRONG_DIGEST="a" * 64)
+
+    assert refused.returncode != 0
+    assert "the sha256 does not match the published one" in refused.stderr
+    assert _calls(tmp_path) == []
+    assert _version_of(tmp_path, program) == old
+
+    updated = _run_setup_update(tmp_path, agent)
+
+    assert updated.returncode == 0, updated.stderr
+    assert _calls(tmp_path) == (["installer="] if agent == "codex" else [])
+    assert _version_of(tmp_path, program) == ("1.0.5" if agent == "copilot" else old)
+
+
+@needs_bash
+@pytest.mark.parametrize("agent", ["codex", "copilot"])
+@pytest.mark.parametrize("folder", ["lib/node_modules/x/bin", "linuxbrew/Caskroom/x/1.0/bin"])
+def test_setup_leaves_a_package_manager_copy_to_its_own_updater(
+    tmp_path: Path, agent: str, folder: str
+) -> None:
+    home = _agents_home(tmp_path, {"claude": "2.1.0"})
+    _fake_agent(tmp_path / folder / agent, "1.0.0")
+    link = home / ".local" / "bin" / agent
+    link.symlink_to(tmp_path / folder / agent)
+
+    result = _run_setup_update(tmp_path, agent)
+
+    assert result.returncode == 0, result.stderr
+    assert _calls(tmp_path) == [f"{agent} update"]
+    assert link.is_symlink()
 
 
 @needs_bash
@@ -965,7 +1132,7 @@ def test_setup_runs_an_agent_updater_only_when_the_agent_is_not_current(
 
     agents._ensure_shell_agent(runner, "codex", update=True, wsl_distro=None)
 
-    assert any(script.endswith("codex update") for script in commands) is runs
+    assert (shell_update_script("codex") in commands) is runs
 
 
 @needs_bash

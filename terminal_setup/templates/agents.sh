@@ -614,6 +614,18 @@ install_claude() { __CLAUDE_INSTALL__; }
 install_codex() { __CODEX_INSTALL__; }
 install_copilot() { __COPILOT_INSTALL__; }
 install_daemon() { __CODEX_DAEMON_INSTALL__; }
+update_claude() {
+  local found="$1"
+  __CLAUDE_UPDATE__
+}
+update_codex() {
+  local found="$1"
+  __CODEX_UPDATE__
+}
+update_copilot() {
+  local found="$1"
+  __COPILOT_UPDATE__
+}
 
 update_agent() {
   local agent="$1" found
@@ -625,17 +637,17 @@ update_agent() {
         "install_$agent"
         return
       }
-      "$found" update
+      "update_$agent" "$found"
       ;;
   esac
 }
 
 update_daemon() {
   printf '\033[33mNote: this restarts the Codex daemon and stops running Codex work.\033[0m\n'
-  if has codex && codex app-server daemon update; then
-    return 0
+  install_daemon || return 1
+  if has codex && codex app-server daemon version >/dev/null 2>&1; then
+    codex app-server daemon restart
   fi
-  install_daemon
 }
 
 uninstall_claude() {

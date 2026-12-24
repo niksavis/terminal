@@ -265,7 +265,14 @@ In WSL, on Linux and on macOS, setup, `install.sh`, and the `agents` and `termin
 | Copilot CLI, starship | the release archive | GitHub release digest |
 | Claude Code | the program file | `manifest.json` of that version on `downloads.claude.ai` |
 
-When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead.
+When the checksum is missing or does not match, setup does not run the file and says so. It does not use another download instead. An update of Codex, the Codex daemon or Copilot CLI is checked in the same way, and the installed version stays when the check fails.
+
+These updates run without this check:
+
+- The Codex daemon updates itself in the background. It loads the vendor script from `chatgpt.com` and runs it, and setup cannot check that script.
+- Copilot CLI and Claude Code can update themselves while you use them.
+- `agents update` and setup run `claude update`, which is the updater of Claude Code.
+- Setup runs the `update` command of a Codex or Copilot CLI copy that npm or Homebrew installed. The `agents` command does not change such a copy.
 
 The Claude Code program is not compressed, so this download is larger than the one of the vendor script on a host that has `zstd`. Copilot CLI always goes into `~/.local/bin`, also for root, and the environment variables `PREFIX` and `VERSION` of the vendor script have no effect.
 

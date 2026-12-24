@@ -235,7 +235,9 @@ In WSL, the command also runs the Windows side, and on Windows it also runs the 
 
 `agents.cmd` runs `agents.ps1` with PowerShell 7 (`pwsh`), and with Windows PowerShell 5.1 when PowerShell 7 is missing. A group policy that sets the execution policy to `Restricted` stops Windows PowerShell 5.1 from running the script, even with `-ExecutionPolicy Bypass`. On such a machine, install PowerShell 7.
 
-A Codex daemon update stops running Codex work, so the command prints a warning first. When the daemon updater cannot start on Windows, the command runs the Codex installer with `CODEX_INSTALL_DAEMON_ONLY=1` instead.
+A Codex daemon update stops running Codex work, so the command prints a warning first. In WSL, on Linux and on macOS, the command runs the checked Codex installer with `CODEX_INSTALL_DAEMON_ONLY=1` and then restarts the daemon if it runs. On Windows, it runs `codex app-server daemon update`, and the Codex installer when the daemon updater cannot start.
+
+In WSL, on Linux and on macOS, `agents update` and setup update Codex and Copilot CLI only from a download whose sha256 matches the published one. When it does not match, the step fails by name and the installed version stays. Some updates have no such check: see [Checked downloads](what-gets-installed.md#checked-downloads).
 
 The command does not change an agent that npm or Homebrew installed. It prints the command to use instead, for example `npm install -g @anthropic-ai/claude-code@latest` or `brew upgrade claude-code`. Setup installs Copilot CLI on Windows with npm, so for that copy the command runs `npm install -g @github/copilot@latest` itself.
 
