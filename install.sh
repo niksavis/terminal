@@ -48,10 +48,12 @@ checked_release() {
     source="https://github.com/$1/releases/expanded_assets/$tag"
     page=$(curl -fsSL "$source") || return 1
   fi
-  digest=$(printf '%s\n' "$page" | tr ',' '\n' | awk -v file="$2" '
+  digest=$(printf '%s\n' "$page" | tr ',<' '\n\n' | awk -v file="$2" '
+    /"url": *"[^"]*\/releases\/assets\// || /"tarball_url": *"/ || /^\/li>/ { hit = 0 }
     /"name": *"/ || /\/releases\/download\// {
       hit = index($0, "\"" file "\"") || index($0, "/" file "\"")
     }
+    !/"digest": *"sha256:/ && !/>sha256:/ { next }
     hit && !found && match($0, /sha256:[0-9a-f]+/) && RLENGTH == 71 {
       print substr($0, RSTART + 7, 64)
       found = 1
