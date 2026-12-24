@@ -153,6 +153,13 @@ def _stop(process: subprocess.Popen[str]) -> None:
         process.kill()
 
 
+def _verb(args: Sequence[str]) -> str:
+    at = 0
+    while args[at] == "-c" and at + 2 < len(args):
+        at += 2
+    return args[at]
+
+
 def run(
     args: Sequence[str],
     cwd: Path,
@@ -163,7 +170,7 @@ def run(
 ) -> str:
     if not args or not all(isinstance(arg, str) for arg in args):
         raise GitValueError("refused git arguments: pass a non-empty list of strings")
-    verb = args[0]
+    verb = _verb(args)
     argv = ["git", *_protocol_config(allow_file), *args]
     try:
         process = subprocess.Popen(  # nosec B603
@@ -185,7 +192,7 @@ def run(
     except subprocess.TimeoutExpired:
         _stop(process)
         raise GitTimeoutError(
-            f"git {verb} did not finish within {timeout:g} s and was stopped"
+            f"git {verb} did not finish within {round(timeout, 2):g} s and was stopped"
         ) from None
     if process.returncode != 0:
         raise GitCommandError(verb, process.returncode, stderr)

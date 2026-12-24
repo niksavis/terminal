@@ -211,7 +211,7 @@ class _BatchBuilder:
                 return self.build(head, batch, git), batch
 
 
-def _push(clone: Any, commit: str, runner: Runner, timeout: float, wall: Clock) -> None:
+def _push(clone: Any, commit: str, runner: Runner, limit: tuple[float, Any], wall: Clock) -> None:
     vault_clone.protect(clone)
     hooks = clone.bare / "hooks"
     pushed = [
@@ -224,11 +224,11 @@ def _push(clone: Any, commit: str, runner: Runner, timeout: float, wall: Clock) 
     ]
     trouble = vault_clone.vault_trouble
     try:
-        runner(pushed, clone.bare, timeout=timeout, allow_file=clone.allow_file)
+        runner(pushed, clone.bare, timeout=limit[0], allow_file=clone.allow_file)
     except git_runner.GitRunnerError as exc:
-        trouble.failed(clone, "push", exc, wall())
+        trouble.failed(clone, "push", exc, wall(), limit[1])
         raise
-    trouble.passed(clone, "push")
+    trouble.push_ended(clone)
 
 
 def _budget(plan: Plan, started: float, clock: Callable[[], float]) -> float:
@@ -304,16 +304,17 @@ def _share_head(clone: Any, plan: Plan, runner: Runner, budget: float, *, fresh:
 
 
 def _idle_share(clone: Any, waited: float) -> dict[str, object]:
-    vault_clone.vault_trouble.passed(clone, "push")
+    vault_clone.vault_trouble.push_ended(clone)
     return {"shared": 0, "pending": 0, "lock_wait_s": waited}
 
 
 def _pending_share(clone: Any, head: str, total: int, waited: float, fetch_waits: float) -> dict:
-    vault_clone.vault_trouble.passed(clone, "push")
+    left = len(prune(clone))
+    vault_clone.vault_trouble.push_ended(clone, left)
     return {
         "shared": total,
         "head": head,
-        "pending": len(prune(clone)),
+        "pending": left,
         "lock_wait_s": waited,
         "fetch_lock_wait_s": round(fetch_waits, 3),
     }
@@ -406,7 +407,13 @@ def _share(
             if not batch or (plan.stop_when is not None and plan.stop_when()):
                 return _pending_share(clone, head, total, waited, fetch_waits)
             try:
-                _push(clone, commit, runner, _budget(plan, started, clock), plan.wall)
+                _push(
+                    clone,
+                    commit,
+                    runner,
+                    (_budget(plan, started, clock), vault_clone.vault_trouble.sent(plan, batch)),
+                    plan.wall,
+                )
             except git_runner.GitRunnerError as exc:
                 if "signature" in str(getattr(exc, "stderr", "")).lower():
                     raise ShareError(SIGNED_ONLY) from None

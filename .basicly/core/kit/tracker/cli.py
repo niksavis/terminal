@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib.util
 import json
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 _STARTED = time.monotonic()
+GC_EVERY = 1_000_000
 _HERE = Path(__file__).resolve().parent
 
 
@@ -21,7 +23,7 @@ def _load(file_name: str, module_name: str) -> Any:
         return cached
     spec = importlib.util.spec_from_file_location(module_name, _HERE / file_name)
     if spec is None or spec.loader is None:
-        raise ImportError(f"the tracker kit's {file_name} is missing from beside cli.py")
+        raise ImportError(f"tracker lacks {file_name}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
@@ -29,6 +31,7 @@ def _load(file_name: str, module_name: str) -> Any:
 
 
 _load("bootstrap.py", "basicly_tracker_bootstrap").require_runtime()
+_load("search.py", "basicly_tracker_kit_search").early(__name__, sys.argv, os.environ)
 snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 scheduler = _load("scheduler.py", "basicly_tracker_kit_scheduler")
 commands = _load("commands.py", "basicly_tracker_kit_commands")
@@ -263,6 +266,7 @@ _REFUSABLE: dict[str, Callable[[argparse.Namespace, Callable[[], float]], tuple[
     "show": _shown,
     "dor": lambda a, _c: _dor(a),
     "fsck": lambda a, _c: _fsck(a),
+    "search": arguments.search.run,
 }
 
 
@@ -304,7 +308,7 @@ def _run_command(
     vault_refusal.refuse_ledger_form(args, commands, vault_config)
     setting = args.command == "config" and getattr(args, "config_action", "") == "set"
     starts = (args.command in _STARTS_A_LEDGER or setting) and not getattr(args, "dry_run", False)
-    args.directory = commands.resolve_ledger(args.directory, starts=starts)
+    args.asked = args.directory = commands.resolve_ledger(args.directory, starts=starts)
     pin.require(args.directory)
     if args.command in vault_cli.READS and not (
         args.command == "show" and getattr(args, "json", False)
@@ -407,4 +411,5 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
 
 
 if __name__ == "__main__":
+    gc.set_threshold(GC_EVERY)
     sys.exit(main())

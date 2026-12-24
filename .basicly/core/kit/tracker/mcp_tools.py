@@ -24,6 +24,16 @@ TOOLS = {
         (),
         True,
     ),
+    "search": (
+        "Find open and closed records by their words: fields, comments and artifacts. "
+        "Returns ten hits at most, the best first, each with the line that holds the words.",
+        {
+            "query": _string('Words in any order, all required. A "quoted phrase" stays whole.'),
+            "project": _string("One project. Default: each project that this client may read."),
+        },
+        ("query",),
+        True,
+    ),
     "show": (
         "Read a record, its process evidence and history.",
         {
@@ -172,7 +182,15 @@ def _validate(values: dict[str, Any], properties: dict[str, Any], prefix: str) -
                 raise ValueError(f"Argument {key} belongs to another project.")
 
 
-def arguments(name: str, values: Any, *, vault: bool, prefix: str) -> list[str]:
+def _search(values: dict[str, Any], prefix: str, wide: bool) -> list[str]:
+    asked = values.get("project", "")
+    if not wide and asked not in {"", prefix}:
+        raise ValueError(f"This client searches only the project {prefix or 'of this repository'}.")
+    scope = [f"--project={asked}"] if asked else [] if wide else ["--own-project"]
+    return ["search", *scope, "--", ".basicly/ledger", values["query"]]
+
+
+def arguments(name: str, values: Any, *, vault: bool, prefix: str, wide: bool = False) -> list[str]:
     verb = name.removeprefix("tracker_")
     if name != f"tracker_{verb}" or verb not in TOOLS:
         raise ValueError("Unknown tracker tool. Read tools/list.")
@@ -186,8 +204,9 @@ def arguments(name: str, values: Any, *, vault: bool, prefix: str) -> list[str]:
     _validate(values, properties, prefix)
     if verb == "update" and "labels" in values.get("fields", {}):
         raise ValueError("Use add_labels and remove_labels to update labels.")
-    if verb == "show":
-        values = {"view": "current", **values}
+    if verb == "search":
+        return _search(values, prefix, wide)
+    values = {"view": "current", **values} if verb == "show" else values
     routed = vault and verb in {"claim", "unassign", "comment", "sync", "fsck"}
     argv = [verb] if routed else [verb, ".basicly/ledger"]
     argv.extend(values[key] for key in ("record", "target", "parent") if key in values)

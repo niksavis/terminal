@@ -38,12 +38,11 @@ vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_template = _load("vault_template.py", "basicly_tracker_kit_vault_template")
 ready_store = _load("ready_store.py", "basicly_tracker_kit_ready_store")
+vault_lists = _load("vault_lists.py", "basicly_tracker_kit_vault_lists")
 
 LEDGER_KIND = "ledger"
 LEDGER_FIELD = "ledger"
 VIEW_FORMAT = "2"
-VIEW_PREFIX = "view-"
-ALL_PROJECTS_FOLDER = "view.all"
 TRIED_NAME = "view.tried"
 PROBE_S = 5.0
 KEY_NAME = "view.key"
@@ -109,7 +108,7 @@ def carried(vault_events: Iterable[Mapping[str, object]], want: Want) -> list[An
         if line.get("kind") != LEDGER_KIND or not isinstance(body, dict):
             continue
         try:
-            event = events.from_json(json.dumps(body))
+            event = events.from_raw(body)
             events.accumulate(events.Totals(), event.kind, event.payload)
         except events.InvalidEventError:
             continue
@@ -118,6 +117,22 @@ def carried(vault_events: Iterable[Mapping[str, object]], want: Want) -> list[An
         seen.add(event.id)
         found.append(event)
     return found
+
+
+def only_pending(
+    published: Iterable[Mapping[str, object]], pending: Iterable[Mapping[str, object]], want: Want
+) -> list[Any]:
+    waiting = carried(pending, want)
+    names = {event.id for event in waiting}
+    near = [
+        line
+        for line in (published if names else ())
+        if isinstance(body := line.get(LEDGER_FIELD), dict)
+        and isinstance(body.get("id"), str)
+        and body["id"] in names
+    ]
+    known = {event.id for event in carried(near, want)}
+    return [event for event in waiting if event.id not in known]
 
 
 def _since(holder: Sequence[object] | None) -> str:
@@ -168,30 +183,34 @@ def renumbered(found: Sequence[Any], holders: Mapping[str, Sequence[str]]) -> li
     return shown
 
 
-TEMPLATE_CACHE = "template-cache.json"
+TEMPLATE_CACHE = "template-caches.json"
+TEMPLATES_KEPT = 8
 
 
 def _carried_template(clone: Any, prefix: str) -> Any:
-    digest = hashlib.sha256(f"{ready_store.code_key()}\0{prefix}\0".encode())
     path = clone.folder / vault_clone.EVENTS_NAME
-    if path.is_file():
-        with path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1 << 20), b""):
-                digest.update(chunk)
+    raw = path.read_bytes() if path.is_file() else b""
+    digest = hashlib.sha256(f"{ready_store.view_key()}\0{prefix}\0".encode())
+    digest.update(raw)
     key = digest.hexdigest()
     cache = clone.folder / TEMPLATE_CACHE
     try:
         held = json.loads(cache.read_text(encoding="utf-8"))
     except OSError, ValueError:
         held = None
-    if isinstance(held, dict) and held.get("key") == key:
-        return held.get("template")
-    found = vault_template.carried(vault_clone.valid_events(clone), prefix)
-    vault_clone.durable(cache, json.dumps({"key": key, "template": found}, sort_keys=True))
+    held = held if isinstance(held, dict) else {}
+    if key in held:
+        return held[key]
+    lines = vault_template.lines_of(raw, prefix)
+    lines = vault_clone.valid_events(clone) if lines is None else lines
+    found = vault_template.carried(lines, prefix)
+    kept = dict([*held.items(), (key, found)][-TEMPLATES_KEPT:])
+    with contextlib.suppress(OSError):
+        vault_clone.durable(cache, json.dumps(kept))
     return found
 
 
-def _template(want: Want, clone: Any) -> dict[str, object]:
+def template_in(want: Want, clone: Any) -> dict[str, object]:
 
     try:
         held = _carried_template(clone, want.prefix)
@@ -203,7 +222,8 @@ def _template(want: Want, clone: Any) -> dict[str, object]:
 
 
 def view_folder(clone: Any, want: Want) -> Path:
-    return clone.folder / (ALL_PROJECTS_FOLDER if want.all_projects else VIEW_PREFIX + want.prefix)
+    prefix = "" if want.all_projects else want.prefix
+    return vault_lists.folder(clone.folder, vault_lists.VIEW, prefix)
 
 
 def build(clone: Any, want: Want, key: str, template: Mapping[str, object]) -> Path:
@@ -224,6 +244,8 @@ def build(clone: Any, want: Want, key: str, template: Mapping[str, object]) -> P
         text = json.dumps(template, indent=2, sort_keys=True) + "\n"
         vault_clone.durable(folder / templates.TEMPLATE_FILE, text)
         vault_clone.durable(folder / KEY_NAME, key)
+        vault_lists.use(folder)
+    vault_lists.sweep(folder)
     return folder
 
 
@@ -286,7 +308,7 @@ def sync(clone: Any, *, clock: Callable[[], float], runner: Runner = git_runner.
 def _key(clone: Any, template: Mapping[str, object]) -> str:
     head = settled_head(clone)
     shape = json.dumps(template, sort_keys=True)
-    return f"{VIEW_FORMAT} {ready_store.code_key()} {head} {shape}\n" if head else ""
+    return f"{VIEW_FORMAT} {ready_store.view_key()} {head} {shape}\n" if head else ""
 
 
 @contextlib.contextmanager
@@ -312,7 +334,7 @@ def template_of(
         ids.validate_prefix(want.prefix)
         if _stale(clone, clock) and (wait or not held(clone)):
             _fetch(clone, clock, runner)
-        return _template(want, clone)
+        return template_in(want, clone)
 
 
 def ready_clone(clone: Any, runner: Runner = git_runner.run) -> None:
@@ -336,8 +358,10 @@ def present(
     template = template_of(clone, want, clock=clock, runner=runner, wait=wait)
     key = _key(clone, template)
     marker = view_folder(clone, want) / KEY_NAME
-    if key and marker.is_file() and marker.read_text(encoding="utf-8") == key:
-        return marker.parent
+    if key and marker.is_file():
+        vault_lists.use(marker.parent)
+        if marker.read_text(encoding="utf-8") == key:
+            return marker.parent
     ready_clone(clone, runner)
     with named_errors(clone):
         return build(clone, want, key or _key(clone, template), template)

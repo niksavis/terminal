@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import os
 import subprocess  # nosec B404
 import sys
@@ -105,7 +106,13 @@ def run_foreign_hook(root: Path, stage: str, arguments: list[str], raw: bytes | 
     running = os.environ.get(RUNNING, "")
     if here in running.split():
         return 0
-    env = os.environ | {"BASICLY_FOREIGN_HOOK": "", RUNNING: f"{running} {here}"}
+    env = os.environ | {
+        "BASICLY_FOREIGN_HOOK": "",
+        RUNNING: f"{running} {here}",
+        "LEFTHOOK_NO_AUTO_INSTALL": "1",
+        "BASICLY_HOOK_ARGS": json.dumps(arguments),
+        **({"BASICLY_PUSH_REFS": raw.decode("utf-8", "replace")} if raw else {}),
+    }
     env.pop("PRE_COMMIT_RUNNING_LEGACY", None)
     command = [foreign, *arguments]
     if os.name == "nt":

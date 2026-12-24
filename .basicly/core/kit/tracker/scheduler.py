@@ -203,9 +203,11 @@ def _candidates(
     template: Any,
 ) -> dict[str, Candidate]:
 
+    closed = differential.DEFAULT_VOCABULARY.closed_statuses
+    done = {record for record, view in views.items() if view.tombstoned or view.status in closed}
     readiness = process.readiness_many(
         collected,
-        {record: state.fields for record, state in records.items()},
+        {record: state.fields for record, state in records.items() if record not in done},
         template=template,
     )
     candidates: dict[str, Candidate] = {}
@@ -220,7 +222,8 @@ def _candidates(
             view=view,
             priority=_priority(fields),
             title=title if isinstance(title, str) else "",
-            held=elsewhere(state)
+            held=record in done
+            or elsewhere(state)
             or shaping.held_from_ready(
                 fields,
                 labelled=labelled,

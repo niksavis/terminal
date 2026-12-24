@@ -394,6 +394,10 @@ def from_json(line: str) -> Event:
         raw = json.loads(line)
     except ValueError as exc:
         raise InvalidEventError(f"not JSON: {exc}") from exc
+    return from_raw(raw)
+
+
+def from_raw(raw: object) -> Event:
     if not isinstance(raw, dict):
         raise InvalidEventError(f"not a JSON object: {type(raw).__name__}")
     for name in ("id", "record", "kind", "actor", "ts"):

@@ -126,11 +126,11 @@ def _parts(published: Sequence[dict], source: Source) -> tuple[list, list, list,
     want = source.want
     combined, held, unshared = source.projection(published, source.pending, want)
     found = vault_view.carried(combined, want)
-    shared = {event.id for event in vault_view.carried(published, want)}
+    late = {event.id for event in vault_view.only_pending(published, source.pending, want)}
     shown = vault_view.renumbered(found, held)
     real, holders = shown[: len(found)], shown[len(found) :]
-    first = [event for event in real if event.id in shared]
-    waiting = [event for event in real if event.id not in shared]
+    first = [event for event in real if event.id not in late]
+    waiting = [event for event in real if event.id in late]
     return first, waiting, holders, unshared
 
 

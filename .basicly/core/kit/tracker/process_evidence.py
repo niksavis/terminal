@@ -261,7 +261,8 @@ def _readiness(found: Sequence[Any], record: str, context: RevisionContext) -> t
     missing = [
         f"{INVEST_HEADING}: {quality}" for quality in INVEST if not _text(rationales.get(quality))
     ]
-    if not current or conversation.fault(found, record, saved.get("conversation")):
+    own = found if context.index is None else context.index[1].get(record, ())
+    if not current or conversation.fault(own, record, saved.get("conversation")):
         missing.append(CONVERSATION_HEADING)
     if not current or not _checks(held, saved.get("checks")):
         missing.append(PLAN_HEADING)
