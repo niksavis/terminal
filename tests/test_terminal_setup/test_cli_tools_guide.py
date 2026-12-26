@@ -4,12 +4,13 @@ import re
 
 import pytest
 
-from terminal_setup import cli, configs, prerequisites, status, windows_tools
+from terminal_setup import agents, cli, configs, prerequisites, status, windows_tools
 
 LEAVES_SETUP = "leaves setup with term-rv9ucy.11849"
 OWN_SKILL = "has a skill of its own"
 SANDBOX = "the sandbox of the coding agent starts it"
 DEPENDENCY = "another tool needs it"
+READER = "a coding agent reads the guide"
 NOT_IN_GUIDE = {
     "bat": "shows a file to a person",
     "herdr": "optional screen for a person",
@@ -20,7 +21,12 @@ NOT_IN_GUIDE = {
     "bwrap": SANDBOX,
     "socat": SANDBOX,
     "libatomic1": DEPENDENCY,
-    "xz-utils": DEPENDENCY,
+    "libatomic": DEPENDENCY,
+    "xz": DEPENDENCY,
+    "gpg": "setup reads the WezTerm package key with it",
+    "wget": "the guide gives curl for a download",
+    "podman-docker": "gives podman the name docker",
+    **dict.fromkeys(agents.AGENTS, READER),
     "sd": LEAVES_SETUP,
     "tree": LEAVES_SETUP,
     "typos": LEAVES_SETUP,
@@ -30,6 +36,7 @@ NOT_IN_GUIDE = {
 
 def _guide() -> dict[str, str]:
     text = (configs.cli_tools_bundle() / "SKILL.md").read_text(encoding="utf-8")
+    installed = _installed()
     tasks: dict[str, str] = {}
     for line in text.splitlines():
         cells = [cell.strip() for cell in line.strip("|").split("|")]
@@ -37,13 +44,28 @@ def _guide() -> dict[str, str]:
             continue
         for call in re.findall(r"`([^`]+)`", cells[1]):
             words = call.split()
-            tasks[words[0]] = cells[0]
-            tasks["-".join(words[:2])] = cells[0]
+            joined = "-".join(words[:2])
+            tasks[joined if joined in installed else words[0]] = cells[0]
     return tasks
 
 
-def _installed() -> set[str]:
+def _command(package: str) -> str:
     command_of = {package: command for command, package in status.APT_TOOLS.items()}
+    return command_of.get(package) or prerequisites._command_for_package(package)
+
+
+def _packages() -> set[str]:
+    return {
+        *prerequisites.WSL_SYSTEM_PACKAGES,
+        prerequisites.PODMAN_DOCKER_PACKAGE,
+        *prerequisites.WSL_TOOL_PACKAGES,
+        *prerequisites.HOST_RELEASE_TOOLS,
+        *(name for names in prerequisites.SHELL_PACKAGES.values() for name in names),
+        *(name for names in prerequisites.HOST_EXTRA_PACKAGES.values() for name in names),
+    }
+
+
+def _installed() -> set[str]:
     return {
         "wezterm",
         *cli.SHELL_TOOLS,
@@ -51,7 +73,8 @@ def _installed() -> set[str]:
         *status.release_repos(),
         *(binary for _, binary, _ in prerequisites.RELEASE_TOOLS.values()),
         *(tool.command for tool in windows_tools.WINDOWS_TOOLS),
-        *(command_of.get(package, package) for package in prerequisites.WSL_SYSTEM_PACKAGES),
+        *agents.AGENTS,
+        *map(_command, _packages()),
     }
 
 
