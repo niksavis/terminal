@@ -18,7 +18,7 @@ WSL, Linux or macOS:
 curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install.sh | sh
 ```
 
-These commands install the latest release. CI tests setup on Linux only: since v0.30.1, it does not test setup on Windows and macOS. Run from Windows, setup sets up the Windows host and the default WSL distro together. Run inside WSL, it sets up only that distro. For cmd and Git Bash, see [Start commands](docs/what-gets-installed.md#start-commands).
+These commands install the latest release. CI tests setup on Linux before each release and every week. It tests setup on Windows and macOS only when a maintainer starts that test by hand. Run from Windows, setup sets up the Windows host and the default WSL distro together. Run inside WSL, it sets up only that distro. For cmd and Git Bash, see [Start commands](docs/what-gets-installed.md#start-commands).
 
 To add options, put them at the end of the command. This example asks no questions and installs all coding agents (Claude Code, Copilot CLI, Codex):
 
@@ -50,18 +50,18 @@ All options are in the [User guide](docs/user-guide.md#cli-options). To update l
 | tmux | Sessions that stay alive after the window closes | ✗ | ✓ | ✓ |
 | starship | Prompt with the git branch and state | ✓ | ✓ | ✓ |
 | ripgrep (`rg`), fd | Fast search in file contents and file names | ✓ | ✓ | ✓ |
-| bat, fzf | Read files with line numbers, find files and commands | ✓ | ✓ | ✓ |
+| bat, fzf | bat shows files with line numbers. With fzf, a person finds files and commands | ✓ | ✓ | ✓ |
 | tree | See a folder as a tree | ✗ | ✓ | ✓ |
 | ast-grep, sd | Search and replace code safely | ✓ | ✓ | ✓ |
 | jq, yq, xh, duckdb | JSON, YAML, HTTP and SQL over data files from the command line | ✓ | ✓ | ✓ |
 | typos, shellcheck, gitleaks | Find spelling mistakes, shell script bugs and secrets | ✓ | ✓ | ✓ |
-| lazygit, delta, gh | Review diffs and stage changes, and work with GitHub pull requests | ✓ | ✓ | ✓ |
+| lazygit, delta, gh | With lazygit, a person reviews and stages changes. delta shows diffs, and gh works with GitHub pull requests | ✓ | ✓ | ✓ |
 | just, hyperfine | Project commands, and timing commands | ✓ | ✓ | ✓ |
 | git-lfs, direnv | Large files in git, per-folder environment | ✗ | ✓ | ✓ |
 | uv, Python 3.14 | Python and Python tools | ✓ | ✓ | ✓ |
 | Node.js 26 | JavaScript runtime and npm | ✓ | ✓ | ✓ |
 | img-zoom | Lets an agent read small text in an image | ✓ | ✓ | ✓ |
-| podman, bubblewrap, socat | Containers, and the Claude Code sandbox | ✗ | ✓ | ✗ |
+| podman, bubblewrap, socat | Containers, and the sandbox of Claude Code and Codex | ✗ | ✓ | ✗ |
 | Claude Code, Copilot CLI, Codex | Coding agents, only with `--agents` | ✓ | ✓ | ✓ |
 | herdr | Keeps coding agents running and shows their state, only with `--herdr` | ✗ | ✓ | ✓ |
 
