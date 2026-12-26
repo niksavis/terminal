@@ -90,7 +90,7 @@ After a WSL run, an agent that runs in PowerShell, cmd or Git Bash does not get 
 
 | What setup installs | What setup writes |
 | --- | --- |
-| zsh, tmux, bubblewrap, socat, all the command-line tools, uv, Python 3.14, Node.js 26, WezTerm, starship, img-zoom, the agents named with `--agents` | `wezterm.lua`, `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, and the Claude Code add-ons when `~/.claude` exists |
+| zsh, tmux, bubblewrap, socat, all the command-line tools except podman, uv, Python 3.14, Node.js 26, WezTerm, starship, img-zoom, the agents named with `--agents` | `wezterm.lua`, `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, and the Claude Code add-ons when `~/.claude` exists |
 
 ### A macOS run
 
@@ -451,7 +451,7 @@ The system packages need root. Setup asks once for your sudo password. With `--u
 
 ### Linux
 
-Setup installs on the host. It uses the package manager with `sudo` by default: `apt`, `pacman` or `dnf`. Setup accepts only a Debian or Ubuntu distro as the WSL distro. On a Linux host it also accepts Arch Linux (`pacman`) and Fedora (`dnf`). Only Ubuntu is tested.
+Setup installs on the host. It uses the package manager with `sudo` by default: `apt`, `pacman` or `dnf`. Setup accepts only a Debian or Ubuntu distro as the WSL distro. On a Linux host it also accepts Arch Linux (`pacman`) and Fedora (`dnf`). The tests run on Ubuntu 24.04 and Debian 12. Nobody tested Arch Linux and Fedora.
 
 The package manager installs the version that the distro publishes. That version can be older than the latest release. yq always comes from the mikefarah release, so each Linux host has the same `yq`.
 

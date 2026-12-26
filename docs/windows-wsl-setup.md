@@ -35,7 +35,7 @@ The Windows version and the virtualization rule come from the Microsoft pages [I
 
 ### Linux
 
-- `apt`, `pacman` or `dnf`. Only Ubuntu is tested.
+- `apt`, `pacman` or `dnf`. The tests run on Ubuntu 24.04 and Debian 12. Nobody tested Arch Linux and Fedora.
 - `sudo` rights. Setup installs packages with `sudo` by default. With `--no-sudo`, setup prints the package command for you to run instead.
 - `git`, `curl` and `wget`.
 

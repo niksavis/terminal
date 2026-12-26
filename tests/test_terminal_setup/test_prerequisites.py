@@ -884,6 +884,8 @@ def test_install_package_apt_skips_when_up_to_date() -> None:
         outputs={
             ("apt-cache", "show", "ripgrep"): (0, ""),
             (
+                "env",
+                "LC_ALL=C",
                 "apt-cache",
                 "policy",
                 "ripgrep",
@@ -899,19 +901,81 @@ def test_install_package_apt_skips_when_up_to_date() -> None:
     assert ["sudo", "apt-get", "install", "-y", "ripgrep"] not in runner.commands
 
 
-@pytest.mark.parametrize(("dry_run", "changed"), [(False, True), (True, False)])
-def test_an_installed_package_counts_as_a_change_of_the_run(
-    tmp_path: Path, dry_run: bool, changed: bool
-) -> None:
-    runner = FakeRunner(outputs={("apt-cache", "show", "bubblewrap"): (0, "")})
-    runner.dry_run = dry_run
-    reporter = progress.PhasedReporter(progress.PlainDisplay(io.StringIO()), tmp_path / "log", 1)
+class PackageHost(FakeRunner):
+    def __init__(self, *, own_name: bool = True) -> None:
+        super().__init__()
+        self.installed = False
+        self.own_name = own_name
+
+    def _answer(self, command: list[str]) -> tuple[int, str]:
+        if command[0] == "sudo":
+            self.installed = True
+            return 0, ""
+        shown = self.installed and self.own_name
+        if command[-3:-1] == ["apt-cache", "policy"]:
+            english = command[:2] == ["env", "LC_ALL=C"]
+            installed, candidate = (
+                ("Installed", "Candidate") if english else ("Installiert", "Kandidat")
+            )
+            version = "1.0-1" if shown else "(none)"
+            return 0, f"socat:\n  {installed}: {version}\n  {candidate}: 1.0-1\n"
+        if command[-3:-1] == ["pacman", "-Si"] or (command[-3:-1] == ["pacman", "-Qi"] and shown):
+            english = command[:2] == ["env", "LC_ALL=C"]
+            return (
+                0,
+                f"Name            : socat\n{'Version' if english else 'Fassung'}         : 1.0-1\n",
+            )
+        if command[0] == "dnf":
+            return 0, "Available Packages\nsocat.x86_64    1.0-1    fedora\n"
+        if command[0] == "rpm" and shown:
+            return 0, "1.0-1\n"
+        return (0, "") if command[:2] == ["apt-cache", "show"] else (1, "")
+
+    def run(self, command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        del options
+        self.commands.append(command)
+        writes = command[0] == "sudo"
+        code, text = (0, "") if writes and self.dry_run else self._answer(command)
+        return subprocess.CompletedProcess(args=command, returncode=code, stdout=text)
+
+
+def _package_run_changed(runner: FakeRunner, manager: PackageManager, log: Path) -> bool:
+    reporter = progress.PhasedReporter(progress.PlainDisplay(io.StringIO()), log, 1)
     reporter.phase("Tools", "Linux")
-
     with mock.patch.object(runner, "reporter", reporter):
-        install_package(cast(Runner, runner), PackageManager.APT, "bubblewrap")
+        install_package(cast(Runner, runner), manager, "socat")
+    return reporter.changed()
 
-    assert reporter.changed() is changed
+
+LINUX_MANAGERS = (PackageManager.APT, PackageManager.PACMAN, PackageManager.DNF)
+
+
+@pytest.mark.parametrize("manager", LINUX_MANAGERS)
+def test_an_installed_package_counts_as_a_change_of_the_first_run_only(
+    tmp_path: Path, manager: PackageManager
+) -> None:
+    runner = PackageHost()
+
+    changes = [_package_run_changed(runner, manager, tmp_path / "log") for _ in range(2)]
+
+    assert changes == [True, False]
+    assert _installed_packages(runner.commands, manager) == ["socat"]
+
+
+@pytest.mark.parametrize("manager", LINUX_MANAGERS)
+def test_a_dry_run_of_a_package_install_is_no_change(
+    tmp_path: Path, manager: PackageManager
+) -> None:
+    runner = PackageHost()
+    runner.dry_run = True
+
+    assert _package_run_changed(runner, manager, tmp_path / "log") is False
+
+
+def test_a_package_that_another_package_provides_is_no_change(tmp_path: Path) -> None:
+    runner = PackageHost(own_name=False)
+
+    assert _package_run_changed(runner, PackageManager.DNF, tmp_path / "log") is False
 
 
 def test_install_package_apt_prompts_on_update_and_installs_when_yes() -> None:
@@ -919,6 +983,8 @@ def test_install_package_apt_prompts_on_update_and_installs_when_yes() -> None:
         outputs={
             ("apt-cache", "show", "ripgrep"): (0, ""),
             (
+                "env",
+                "LC_ALL=C",
                 "apt-cache",
                 "policy",
                 "ripgrep",
@@ -941,6 +1007,8 @@ def test_install_package_apt_prompts_on_update_and_skips_when_no() -> None:
         outputs={
             ("apt-cache", "show", "ripgrep"): (0, ""),
             (
+                "env",
+                "LC_ALL=C",
                 "apt-cache",
                 "policy",
                 "ripgrep",

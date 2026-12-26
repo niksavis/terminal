@@ -1,1 +1,2 @@
 - **A package from the package manager counts as a change on Linux and macOS.** When setup installed only such a package, it reported that nothing changed and skipped the check that each tool runs. Now the summary names the package and the check runs (term-rv9ucy.37650).
+- **Setup reads the version of a pacman package, and of an apt package on a system that is not in English.** Before, it could not read that version, so each run installed every such package again (term-rv9ucy.37650).

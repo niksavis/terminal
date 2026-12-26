@@ -224,7 +224,8 @@ def test_status_reads_the_distro_version_of_bwrap_from_its_package(
 
     def answer(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         asked.append(command[-1])
-        return subprocess.CompletedProcess(command, 0, policy, "")
+        english = command[-1].startswith("LC_ALL=C apt-cache policy ")
+        return subprocess.CompletedProcess(command, 0, policy if english else "", "")
 
     runner = mock.Mock()
     runner.run.side_effect = answer

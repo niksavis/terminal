@@ -835,7 +835,7 @@ def _apt_latest(runner: Runner, platform_info: platform.PlatformInfo, side: str)
     script = [
         "sh",
         "-c",
-        f"apt-cache policy {' '.join(tool_status.APT_TOOLS.values())} 2>/dev/null",
+        f"LC_ALL=C apt-cache policy {' '.join(tool_status.APT_TOOLS.values())} 2>/dev/null",
     ]
     if side == "WSL" and not is_running_in_wsl():
         script = wsl_exec_command(platform_info.wsl_distribution or "Ubuntu", script)
