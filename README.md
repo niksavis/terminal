@@ -10,7 +10,7 @@ One command sets up the same terminal for coding agents on Windows, WSL, Linux a
 
 > **Windows needs WSL.** On Windows, setup installs the Linux tools into WSL 2 with an Ubuntu or Debian distro. Without WSL, setup stops and installs nothing. Installing WSL needs administrator rights once: follow [Windows and WSL setup](docs/windows-wsl-setup.md) first.
 
-`git`, `curl` and `wget` must be present before you run setup. On macOS, Homebrew too.
+`git`, `curl` and `wget` must be present before you run setup. Setup also needs a package manager: `apt`, `pacman` or `dnf` on Linux, and Homebrew on macOS.
 
 Windows (PowerShell or pwsh):
 
@@ -38,14 +38,14 @@ These commands install the latest release. Run from Windows, setup sets up the W
    curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install.sh | sh -s -- --agents all
    ```
 
-2. Close your terminal and open WezTerm. On Windows it opens your WSL distro.
+2. Close your terminal and open WezTerm. On Windows it opens your WSL distro. If you ran setup inside WSL, open a new WSL shell instead.
 3. Keep the setup current with these commands:
 
 | Command | What it does |
 | --- | --- |
 | `terminal status` | shows each tool with its version, and what is out of date |
 | `terminal update` | updates the tools and the coding agents |
-| `agents status` | shows the version of each coding agent, only with `--agents` |
+| `agents status` | shows the version of each coding agent. Setup installs this command when you have a coding agent |
 
 All options are in the [User guide](docs/user-guide.md#cli-options), also `--dry-run`, which shows each step and changes nothing.
 

@@ -13,7 +13,7 @@ Read these limits before you plan a roll-out:
 - **Setup needs `git`, `curl` and `wget` before it starts.** It does not install them. When one is missing, setup stops and names it.
 - **Setup needs a package manager outside Windows.** On macOS it needs Homebrew, and on Linux `apt`, `pacman` or `dnf`. On Windows, `winget` is optional. Setup uses `winget` only to find tools that are already installed.
 - **lazygit needs `sudo` on macOS and on Linux outside WSL.** Setup installs lazygit into `/usr/local/bin` there. Add `--no-sudo` to install it into `~/.local/bin`.
-- **CI tests setup on Linux only.** It does this before each release and every week. It tests setup on Windows and macOS only when a maintainer starts that test by hand.
+- **Automatic tests of setup run on Linux only.** CI runs them before each release and every week. It tests setup on Windows and macOS only when a maintainer starts that test by hand.
 - **Setup does not pin versions.** Most tools come from their latest release on the day that you run setup. Two runs on two days can install two versions. See [Versions](#versions).
 
 ## What each run sets up
