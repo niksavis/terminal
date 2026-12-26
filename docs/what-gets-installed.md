@@ -51,7 +51,7 @@ Setup changes the Windows host and the default WSL distro in one run.
 | Where | What setup installs | What setup writes |
 | --- | --- | --- |
 | Windows host | uv, Python 3.14, Node.js 26, WezTerm, img-zoom, and into `%LOCALAPPDATA%\Programs\terminal-tools\bin`: starship, rg, fd, bat, fzf, jq, yq, ast-grep, actionlint, gitleaks, hyperfine, duckdb, gh, shellcheck, lazygit, delta, and just with `--just`. Also the agents named with `--agents`, the VS Code Remote - WSL extension when `code` is on PATH | `wezterm.lua`, `starship.toml`, the starship lines in the PowerShell 7 profile and in the Git Bash `.bashrc`, VS Code `settings.json`, and the Claude Code add-ons when `%USERPROFILE%\.claude` exists |
-| Default WSL distro | zsh, tmux, podman, bubblewrap, socat, libatomic1, xz-utils, podman-docker, all the command-line tools, uv, Python 3.14, Node.js 26, starship, img-zoom, the agents named with `--agents` | `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, the Claude Code add-ons when `~/.claude` exists, and a copy of the Windows `wezterm.lua` in `~/.config/wezterm/` when WSL already has WezTerm or that file |
+| Default WSL distro | zsh, tmux, podman, bubblewrap, socat, libatomic1, xz-utils, podman-docker, all the command-line tools (just, direnv and git-lfs only with their option), uv, Python 3.14, Node.js 26, starship, img-zoom, the agents named with `--agents` | `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, the Claude Code add-ons when `~/.claude` exists, and a copy of the Windows `wezterm.lua` in `~/.config/wezterm/` when WSL already has WezTerm or that file |
 
 The Windows host does not get zsh, tmux, git-lfs or direnv. On a Windows run, `--direnv` and `--git-lfs` install the tool in WSL, and `--just` installs just on both sides. Setup does not install WezTerm in WSL on a Windows run. The WezTerm on Windows opens the WSL distro.
 
@@ -141,7 +141,7 @@ A rerun installs a missing tool and skips a current tool. A tool that setup inst
 | hyperfine | `hyperfine` | Times commands over many runs and compares them, with `--export-json` for the numbers. | The agent measures a speed claim before it reports it. |
 | duckdb | `duckdb` | Runs SQL over JSON, CSV and Parquet files. | The agent answers a question about a log or data file with one query. |
 
-Setup no longer installs `xh`, `sd`, `typos` and `tree`. A new setup installs none of them. An update leaves a copy that is there as it is: setup does not remove it, does not update it and does not list it. Setup installs just, direnv and git-lfs only with `--just`, `--direnv` and `--git-lfs`. When one of these three is already installed, setup keeps it and updates it without the option. On a Linux host, setup updates a copy that came from the package manager or that is in `~/.local/bin`.
+Setup no longer installs `xh`, `sd`, `typos` and `tree`. A new setup installs none of them. An update leaves a copy that is there as it is: setup does not remove it, does not update it and does not list it. Setup installs just, direnv and git-lfs only with `--just`, `--direnv` and `--git-lfs`. When setup installed one of these three before, a later run updates it, also without the option. A copy from another source stays as it is. On Linux and macOS, setup updates the copy of the package manager, and on Linux also the one in `~/.local/bin`.
 
 ### Structured data and HTTP
 

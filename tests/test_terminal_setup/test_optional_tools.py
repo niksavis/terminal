@@ -304,6 +304,66 @@ def test_the_command_line_has_one_option_for_each_optional_tool() -> None:
             assert run_setup.call_args.kwargs["optional_tools"] == expected
 
 
+@pytest.mark.parametrize("requested", [(), ("just",), OPTIONAL])
+@pytest.mark.parametrize(
+    ("system", "in_wsl", "installers"),
+    [
+        (OperatingSystem.LINUX, False, {"ensure_host_cli_extras"}),
+        (OperatingSystem.MACOS, False, {"ensure_host_cli_extras"}),
+        (OperatingSystem.LINUX, True, {"ensure_wsl_tools"}),
+        (OperatingSystem.WINDOWS, False, {"ensure_wsl_tools", "ensure_windows_tools"}),
+    ],
+)
+def test_setup_gives_the_requested_tools_to_each_installer_and_to_the_run_check(
+    monkeypatch: pytest.MonkeyPatch,
+    system: OperatingSystem,
+    in_wsl: bool,
+    installers: set[str],
+    requested: tuple[str, ...],
+) -> None:
+    fakes = mock.MagicMock()
+    fakes.prerequisites.wezterm_location.return_value = None
+    for name in ("prerequisites", "windows_tools", "configs", "agents", "terminal_command"):
+        monkeypatch.setattr(cli, name, getattr(fakes, name))
+    monkeypatch.setattr(cli, "verify_tools_run", fakes.verify_tools_run)
+    monkeypatch.setattr(cli, "is_running_in_wsl", lambda: in_wsl)
+
+    result = cli.run_setup(
+        _platform(system, PackageManager.APT),
+        RecordingRunner(reporter=CapturingReporter()),
+        skip_vscode=True,
+        skip_starship=True,
+        skip_claude=True,
+        no_nerd_font=False,
+        config_only=False,
+        system_install=False,
+        optional_tools=requested,
+        uninstall_system_versions=False,
+        keep_system_versions=True,
+        windows_terminal_cwd=None,
+        wsl_terminal_cwd=None,
+    )
+
+    received = {
+        name.rpartition(".")[2]: kwargs["optional_tools"]
+        for name, _, kwargs in fakes.mock_calls
+        if "optional_tools" in kwargs
+    }
+    assert result == 0
+    assert received == dict.fromkeys({*installers, "verify_tools_run"}, requested)
+
+
+def test_status_and_the_run_check_name_each_release_tool_that_setup_installs() -> None:
+    installed = {
+        prerequisites.RELEASE_TOOLS[package][1]
+        for package in prerequisites.WSL_TOOL_PACKAGES
+        if package in prerequisites.RELEASE_TOOLS
+    }
+
+    assert "actionlint" in installed
+    assert installed <= set(cli.SHELL_TOOLS)
+
+
 @pytest.mark.parametrize("system", [OperatingSystem.LINUX, OperatingSystem.WINDOWS])
 def test_the_report_shows_a_missing_optional_tool_with_its_option(
     monkeypatch: pytest.MonkeyPatch, system: OperatingSystem

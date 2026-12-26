@@ -382,9 +382,9 @@ Setup prints one line per phase (prerequisites, tools, agents and commands, conf
 | `--unattended` | never ask a question; take the safe answer (for scripts and agents) |
 | `--agents claude,codex` | also install these coding agents when missing; `all` installs all three. Setup never installs or updates an agent that you do not name |
 | `--herdr` | also install herdr in WSL, on Linux and on macOS, and its integration for each agent named in `--agents`. An herdr that is already installed is updated without this option |
-| `--just` | also install just, a command runner for projects. A just that is already installed is updated without this option |
-| `--direnv` | also install direnv in WSL, on Linux and on macOS. It loads the environment of a folder. A direnv that is already installed is updated without this option |
-| `--git-lfs` | also install git-lfs in WSL, on Linux and on macOS. It stores large files outside git. A git-lfs that is already installed is updated without this option |
+| `--just` | also install just, a command runner for projects. A later run updates a just that setup installed, also without this option |
+| `--direnv` | also install direnv in WSL, on Linux and on macOS. It loads the environment of a folder. A later run updates a direnv that setup installed, also without this option |
+| `--git-lfs` | also install git-lfs in WSL, on Linux and on macOS. It stores large files outside git. A later run updates a git-lfs that setup installed, also without this option |
 | `--update` | also upgrade every installed package of the WSL distro (`apt-get upgrade`). Every run already updates the tools that setup installed in your user profile |
 | `--skip-vscode` | skip the VS Code settings and extensions |
 | `--skip-starship` | skip the starship prompt |

@@ -36,7 +36,7 @@ curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install
 | `--unattended` | never ask a question and take the safe answer |
 | `--agents all` | also install Claude Code, Copilot CLI and Codex, or name some: `--agents claude,codex`. Setup also installs the `agents` command, on macOS too |
 | `--herdr` | also install herdr in WSL, on Linux and on macOS. With `--agents`, also link herdr to each named agent |
-| `--just`, `--direnv`, `--git-lfs` | also install that tool. A copy that is already there is updated without the option |
+| `--just`, `--direnv`, `--git-lfs` | also install that tool. A later run updates a copy that setup installed, also without the option |
 | `--only report` | show what is installed, with versions, then stop |
 | `--dry-run` | show each step and change nothing |
 
