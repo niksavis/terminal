@@ -118,6 +118,9 @@ class SpyRunner:
     def ensure_dir(self, path: Path) -> None:
         del path
 
+    def which(self, _command: str) -> str | None:
+        return None
+
     def run(  # noqa: PLR0913
         self,
         command: list[str],
@@ -407,8 +410,6 @@ def test_ensure_wsl_tools_installs_agent_first_baseline() -> None:
         "zsh",
         "tmux",
         "git",
-        "git-lfs",
-        "direnv",
         "curl",
         "wget",
         "fzf",
@@ -418,13 +419,8 @@ def test_ensure_wsl_tools_installs_agent_first_baseline() -> None:
         "jq",
         "yq",
         "shellcheck",
-        "tree",
-        "xh",
         "ast-grep",
-        "sd",
-        "just",
         "git-delta",
-        "typos",
         "hyperfine",
         "uv",
     ]
@@ -456,27 +452,18 @@ def test_ensure_wsl_tools_installs_agent_first_baseline() -> None:
 def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
     expected = {
         PackageManager.APT: [
-            "git-lfs",
-            "direnv",
             "fzf",
             "fd-find",
             "bat",
             "ripgrep",
             "jq",
             "shellcheck",
-            "tree",
-            "xh",
             "ast-grep",
-            "sd",
-            "just",
             "git-delta",
-            "typos",
             "hyperfine",
             "uv",
         ],
         PackageManager.HOMEBREW: [
-            "git-lfs",
-            "direnv",
             "fzf",
             "fd",
             "bat",
@@ -484,13 +471,9 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "jq",
             "yq",
             "shellcheck",
-            "tree",
-            "xh",
             "ast-grep",
-            "sd",
-            "just",
             "git-delta",
-            "typos-cli",
+            "actionlint",
             "gitleaks",
             "hyperfine",
             "duckdb",
@@ -498,40 +481,26 @@ def test_ensure_host_cli_extras_uses_agent_first_baseline_per_manager() -> None:
             "uv",
         ],
         PackageManager.PACMAN: [
-            "git-lfs",
-            "direnv",
             "fzf",
             "fd",
             "bat",
             "ripgrep",
             "jq",
             "shellcheck",
-            "tree",
-            "xh",
             "ast-grep",
-            "sd",
-            "just",
             "git-delta",
-            "typos",
             "hyperfine",
             "uv",
         ],
         PackageManager.DNF: [
-            "git-lfs",
-            "direnv",
             "fzf",
             "fd-find",
             "bat",
             "ripgrep",
             "jq",
             "shellcheck",
-            "tree",
-            "xh",
             "ast-grep",
-            "sd",
-            "just",
             "git-delta",
-            "typos",
             "hyperfine",
             "uv",
         ],
@@ -556,8 +525,9 @@ def _release_repos(commands: list[list[str]]) -> list[str]:
 
 @pytest.mark.parametrize("manager", [PackageManager.APT, PackageManager.PACMAN, PackageManager.DNF])
 def test_a_native_linux_host_installs_yq_from_the_mikefarah_release(
-    manager: PackageManager,
+    manager: PackageManager, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path))
     runner = SpyRunner()
 
     ensure_host_cli_extras(cast(Runner, runner), make_platform(OperatingSystem.LINUX, manager))
@@ -566,15 +536,20 @@ def test_a_native_linux_host_installs_yq_from_the_mikefarah_release(
     assert "gitleaks" not in _installed_packages(runner.commands, manager)
     assert "duckdb" not in _installed_packages(runner.commands, manager)
     assert "gh" not in _installed_packages(runner.commands, manager)
+    assert "actionlint" not in _installed_packages(runner.commands, manager)
     assert _release_repos(runner.commands) == [
         "mikefarah/yq",
+        "rhysd/actionlint",
         "gitleaks/gitleaks",
         "duckdb/duckdb",
         "cli/cli",
     ]
 
 
-def test_a_no_sudo_linux_host_still_installs_the_yq_release() -> None:
+def test_a_no_sudo_linux_host_still_installs_the_yq_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path))
     runner = SpyRunner()
 
     ensure_host_cli_extras(
@@ -583,6 +558,7 @@ def test_a_no_sudo_linux_host_still_installs_the_yq_release() -> None:
 
     assert _release_repos(runner.commands) == [
         "mikefarah/yq",
+        "rhysd/actionlint",
         "gitleaks/gitleaks",
         "duckdb/duckdb",
         "cli/cli",
@@ -769,13 +745,13 @@ def test_delta_without_an_apt_package_installs_from_its_release() -> None:
     assert _release_repos(runner.commands) == ["dandavison/delta"]
 
 
-def test_xh_without_an_apt_package_installs_from_its_release_without_a_terminal() -> None:
+def test_actionlint_without_an_apt_package_installs_from_its_release_without_a_terminal() -> None:
     runner = SpyRunner()
 
-    assert prerequisites_module._install_apt_fallback(cast(Runner, runner), "xh")
+    assert prerequisites_module._install_apt_fallback(cast(Runner, runner), "actionlint")
 
-    assert _release_repos(runner.commands) == ["ducaale/xh"]
-    assert not any("/dev/tty" in part or "xh/master" in part for c in runner.commands for part in c)
+    assert _release_repos(runner.commands) == ["rhysd/actionlint"]
+    assert not any("/dev/tty" in part for command in runner.commands for part in command)
 
 
 class SudoRunner(FakeRunner):
@@ -1641,7 +1617,6 @@ def test_ensure_wsl_tools_no_sudo_checks_target_wsl_when_called_from_windows() -
         "git",
         "curl",
         "wget",
-        "tree",
         "gpg",
         "xz",
     }
@@ -1669,6 +1644,7 @@ def test_release_tools_check_in_one_call_and_report_each_tool() -> None:
             "binary": RELEASE_TOOLS[p][1],
             "update": False,
             "patterns": list(RELEASE_TOOLS[p][2]),
+            "present_only": False,
         }
         for p in packages
     ]
@@ -2149,7 +2125,6 @@ def test_missing_system_packages_on_a_fresh_image_include_podman_docker() -> Non
     assert missing == [
         "zsh",
         "tmux",
-        "tree",
         "podman",
         "bubblewrap",
         "socat",
@@ -2179,7 +2154,7 @@ def test_one_probe_reads_every_system_package_and_the_docker_choice() -> None:
         def run(self, command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
             del kwargs
             self.commands.append(command)
-            names = ["zsh", "tmux", "tree", "podman", "bubblewrap", "socat", "libatomic1"]
+            names = ["zsh", "tmux", "podman", "bubblewrap", "socat", "libatomic1"]
             listed = "\n".join([*names, "xz-utils", "podman-docker", ""])
             return subprocess.CompletedProcess(args=command, returncode=0, stdout=listed)
 
@@ -2211,7 +2186,6 @@ def _run_system_packages(
     dpkg, available = _dpkg_state({
         "zsh",
         "tmux",
-        "tree",
         "podman",
         "bubblewrap",
         "libatomic1",

@@ -36,6 +36,7 @@ curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install
 | `--unattended` | never ask a question and take the safe answer |
 | `--agents all` | also install Claude Code, Copilot CLI and Codex, or name some: `--agents claude,codex`. Setup also installs the `agents` command, on macOS too |
 | `--herdr` | also install herdr in WSL, on Linux and on macOS. With `--agents`, also link herdr to each named agent |
+| `--just`, `--direnv`, `--git-lfs` | also install that tool. A copy that is already there is updated without the option |
 | `--only report` | show what is installed, with versions, then stop |
 | `--dry-run` | show each step and change nothing |
 
@@ -51,13 +52,12 @@ All options are in the [User guide](docs/user-guide.md#cli-options). To update l
 | starship | Prompt with the git branch and state | ✓ | ✓ | ✓ |
 | ripgrep (`rg`), fd | Fast search in file contents and file names | ✓ | ✓ | ✓ |
 | bat, fzf | bat shows files with line numbers. With fzf, a person finds files and commands | ✓ | ✓ | ✓ |
-| tree | See a folder as a tree | ✗ | ✓ | ✓ |
-| ast-grep, sd | Search and replace code safely | ✓ | ✓ | ✓ |
-| jq, yq, xh, duckdb | JSON, YAML, HTTP and SQL over data files from the command line | ✓ | ✓ | ✓ |
-| typos, shellcheck, gitleaks | Find spelling mistakes, shell script bugs and secrets | ✓ | ✓ | ✓ |
+| ast-grep | Search and replace code safely | ✓ | ✓ | ✓ |
+| jq, yq, duckdb, hyperfine | JSON, YAML and SQL over data files, and timing of commands | ✓ | ✓ | ✓ |
+| shellcheck, actionlint, gitleaks | Find mistakes in shell scripts and GitHub workflows, and find secrets | ✓ | ✓ | ✓ |
 | lazygit, delta, gh | With lazygit, a person reviews and stages changes. delta shows diffs, and gh works with GitHub pull requests | ✓ | ✓ | ✓ |
-| just, hyperfine | Project commands, and timing commands | ✓ | ✓ | ✓ |
-| git-lfs, direnv | Large files in git, per-folder environment | ✗ | ✓ | ✓ |
+| just | Project commands, only with `--just` | ✓ | ✓ | ✓ |
+| direnv, git-lfs | Per-folder environment and large files in git, only with `--direnv` and `--git-lfs` | ✗ | ✓ | ✓ |
 | uv, Python 3.14 | Python and Python tools | ✓ | ✓ | ✓ |
 | Node.js 26 | JavaScript runtime and npm | ✓ | ✓ | ✓ |
 | img-zoom | Lets an agent read small text in an image | ✓ | ✓ | ✓ |
@@ -74,7 +74,7 @@ Where setup puts the tools:
 | Platform | Folder |
 | --- | --- |
 | Windows host | command-line tools and starship: `%LOCALAPPDATA%\Programs\terminal-tools\bin`. WezTerm: `%LOCALAPPDATA%\Programs\WezTerm`, with a WezTerm entry in the Start menu. Node.js: `%LOCALAPPDATA%\Programs\nodejs`. uv, Python and Claude Code: `%USERPROFILE%\.local\bin`. Codex: `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`. Copilot CLI: the Node.js folder |
-| WSL | `~/.local/bin`, also for the coding agents. zsh, tmux, tree, bubblewrap, socat and the container packages come from apt |
+| WSL | `~/.local/bin`, also for the coding agents. zsh, tmux, bubblewrap, socat and the container packages come from apt |
 | Linux | the package manager. uv, Python, yq and the tools that the package manager does not have: `~/.local/bin`. Node.js: `~/.local`. lazygit: `/usr/local/bin` |
 | macOS | Homebrew. uv and Python: `~/.local/bin`. Node.js: `~/.local`. lazygit: `/usr/local/bin` |
 

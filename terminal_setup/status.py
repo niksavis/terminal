@@ -15,7 +15,6 @@ APT_TOOLS = {
     "zsh": "zsh",
     "tmux": "tmux",
     "git": "git",
-    "tree": "tree",
     "bwrap": "bubblewrap",
     "socat": "socat",
 }
@@ -23,7 +22,7 @@ RUNTIMES = ("python", "python3")
 NODE = "node"
 
 
-OPTIONAL_TOOLS = frozenset({"herdr"})
+OPTIONAL_TOOLS = frozenset({"herdr", *prerequisites.OPTIONAL_TOOLS})
 MANAGED = "managed"
 
 

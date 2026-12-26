@@ -1,0 +1,1 @@
+- **Setup installs `actionlint`.** It finds mistakes in GitHub Actions workflow files. It comes from its GitHub release, checked against the sha256 digest that GitHub records, and from Homebrew on macOS. Not tested on macOS, Windows, Fedora and Arch (term-rv9ucy.11849).

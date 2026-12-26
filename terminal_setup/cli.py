@@ -190,6 +190,29 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     install.add_argument(
+        "--just",
+        action="store_true",
+        help=(
+            "Install just, a command runner. Setup also updates a just that is already installed."
+        ),
+    )
+    install.add_argument(
+        "--direnv",
+        action="store_true",
+        help=(
+            "Install direnv, which loads the environment of a folder, in WSL, on Linux and on "
+            "macOS. Setup also updates a direnv that is already installed."
+        ),
+    )
+    install.add_argument(
+        "--git-lfs",
+        action="store_true",
+        help=(
+            "Install git-lfs, which stores large files outside Git, in WSL, on Linux and on "
+            "macOS. Setup also updates a git-lfs that is already installed."
+        ),
+    )
+    install.add_argument(
         "--winget-versions",
         choices=("keep", "replace"),
         dest="winget_versions",
@@ -241,8 +264,6 @@ SHELL_TOOLS = (
     "tmux",
     "git",
     "lazygit",
-    "git-lfs",
-    "direnv",
     "fzf",
     "fd",
     "bat",
@@ -250,13 +271,9 @@ SHELL_TOOLS = (
     "jq",
     "yq",
     "shellcheck",
-    "tree",
-    "xh",
     "ast-grep",
-    "sd",
-    "just",
     "delta",
-    "typos",
+    "actionlint",
     "gitleaks",
     "hyperfine",
     "duckdb",
@@ -469,6 +486,7 @@ def verify_tools_run(  # noqa: PLR0913
     selected_agents: Sequence[str],
     herdr: bool,
     no_sudo: bool,
+    optional_tools: Sequence[str] = (),
 ) -> None:
     runner.reporter.info("Checking that each installed tool runs")
     in_wsl = is_running_in_wsl()
@@ -479,6 +497,7 @@ def verify_tools_run(  # noqa: PLR0913
         commands.append("starship")
     if herdr:
         commands.append("herdr")
+    commands.extend(optional_tools)
     distro = (platform_info.wsl_distribution or "Ubuntu") if windows_host else None
     side = "wsl" if shell_side else "host"
     for command in commands:
@@ -494,7 +513,11 @@ def verify_tools_run(  # noqa: PLR0913
         _record_tool_run(runner, f"{side}:{agent}", outcome, missing_ok=False)
     if not windows_host:
         return
-    tools = [tool.command for tool in windows_tools.WINDOWS_TOOLS]
+    tools = [
+        tool.command
+        for tool in windows_tools.WINDOWS_TOOLS
+        if tool.command not in prerequisites.OPTIONAL_TOOLS or tool.command in optional_tools
+    ]
     if include_starship:
         tools.append(windows_tools.STARSHIP.command)
     for command in (*tools, *WINDOWS_RUNTIMES):
@@ -643,7 +666,10 @@ def _report_windows_tool(
     if path is None and local.exists():
         path, note = str(local), ", restart terminal for PATH"
     if path is None:
-        _report_status(runner, label, False, "not found")
+        if tool.command in prerequisites.OPTIONAL_TOOLS:
+            _report_optional(runner, label, None, f"--{tool.command}")
+        else:
+            _report_status(runner, label, False, "not found")
         return
     result = runner.run([path, "--version"], check=False, dry_run_safe=True)
     version = _version_line(result.stdout or result.stderr or "") or "version unreadable"
@@ -679,6 +705,9 @@ def _print_wsl_report(
         _report_optional_agent(
             runner, f"wsl:{agent}", _shell_agent_path(runner, agent, wsl_distro=distro)
         )
+    for tool in prerequisites.OPTIONAL_TOOLS:
+        ok, detail = _wsl_command_present(runner, platform_info, tool)
+        _report_optional(runner, f"wsl:{tool}", detail if ok else None, f"--{tool}")
     ok, detail = _wsl_command_present(runner, platform_info, "herdr")
     _report_optional(runner, "wsl:herdr", detail if ok else None, "--herdr")
     if ok:
@@ -721,6 +750,11 @@ def _print_host_report(
         )
     cli_tools = platform_info.home / CLI_TOOLS_SKILL_FILE
     _report_status(runner, f"host:~/{CLI_TOOLS_SKILL_FILE}", cli_tools.exists(), str(cli_tools))
+    for tool in prerequisites.OPTIONAL_TOOLS:
+        path = _host_command_path(runner, tool)
+        version = _host_version(runner, tool, path) if path else ""
+        detail = f"{path}, {version}" if path and version else path
+        _report_optional(runner, f"host:{tool}", detail, f"--{tool}")
     herdr = _host_command_path(runner, "herdr")
     _report_optional(runner, "host:herdr", herdr, "--herdr")
     if herdr:
@@ -782,7 +816,7 @@ def _status_host(
 ) -> list[tool_status.Installed | None]:
     tools = ("wezterm", *SHELL_TOOLS) if is_running_in_wsl() else _host_tools(platform_info)
     items: list[tool_status.Installed | None] = []
-    for command in (*tools, "starship", "herdr"):
+    for command in (*tools, "starship", "herdr", *prerequisites.OPTIONAL_TOOLS):
         path = _host_command_path(runner, command)
         version = _host_version(runner, command, path) if path else ""
         version = _release_state_version(command, version, release_install.STATE_DIR)
@@ -794,7 +828,7 @@ def _status_wsl(
     runner: Runner, platform_info: platform.PlatformInfo
 ) -> list[tool_status.Installed | None]:
     items: list[tool_status.Installed | None] = []
-    for command in (*SHELL_TOOLS, "starship", "herdr"):
+    for command in (*SHELL_TOOLS, "starship", "herdr", *prerequisites.OPTIONAL_TOOLS):
         path, version = _wsl_command_info(runner, platform_info, command)
         items.append(tool_status.Installed(command, path, version))
     return items
@@ -983,6 +1017,7 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
     no_sudo: bool = False,
     selected_agents: tuple[str, ...] = (),
     herdr: bool = False,
+    optional_tools: tuple[str, ...] = (),
     winget_versions: str | None = None,
     uninstall_system_versions: bool,
     keep_system_versions: bool,
@@ -1021,6 +1056,7 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
             no_sudo=effective_no_sudo,
             winget_versions=winget_versions,
             skip_starship=skip_starship,
+            optional_tools=optional_tools,
         )
         windows_side = _start_windows_tools(runner, native_tools) if windows_host else None
         try:
@@ -1048,6 +1084,7 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
                     update=True,
                     uninstall_system_versions=uninstall_system_versions,
                     keep_system_versions=keep_system_versions,
+                    optional_tools=optional_tools,
                 )
                 prerequisites.attempt(
                     runner,
@@ -1057,7 +1094,10 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
             else:
                 prerequisites.ensure_shell_tools(runner, platform_info, no_sudo=effective_no_sudo)
                 prerequisites.ensure_host_cli_extras(
-                    runner, platform_info, no_sudo=effective_no_sudo
+                    runner,
+                    platform_info,
+                    no_sudo=effective_no_sudo,
+                    optional_tools=optional_tools,
                 )
 
             if windows_host:
@@ -1182,6 +1222,7 @@ def run_setup(  # noqa: PLR0912, PLR0913, PLR0915
             include_starship=not skip_starship,
             selected_agents=selected_agents,
             herdr=herdr,
+            optional_tools=optional_tools,
             no_sudo=no_sudo,
         )
 
@@ -1292,13 +1333,14 @@ def _phase(
         runner.reporter.step(console_text)
 
 
-def _native_tools(
+def _native_tools(  # noqa: PLR0913
     runner: Runner,
     *,
     platform_info: platform.PlatformInfo,
     no_sudo: bool,
     winget_versions: str | None,
     skip_starship: bool,
+    optional_tools: tuple[str, ...],
 ) -> None:
     prerequisites.attempt(
         runner,
@@ -1323,6 +1365,7 @@ def _native_tools(
             update=True,
             policy=winget_versions,
             include_starship=not skip_starship,
+            optional_tools=optional_tools,
         )
         prerequisites.attempt(
             runner,
@@ -1427,6 +1470,9 @@ def _dispatch(args: argparse.Namespace, runner: Runner) -> int:
         no_sudo=args.no_sudo,
         selected_agents=args.agents,
         herdr=args.herdr,
+        optional_tools=tuple(
+            tool for tool in prerequisites.OPTIONAL_TOOLS if getattr(args, tool.replace("-", "_"))
+        ),
         winget_versions=args.winget_versions,
         uninstall_system_versions=args.system_versions == "uninstall",
         keep_system_versions=args.system_versions == "keep",

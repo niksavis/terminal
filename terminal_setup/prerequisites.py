@@ -7,7 +7,7 @@ import platform as host_platform
 import shlex
 import subprocess  # nosec B404
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PureWindowsPath
@@ -485,13 +485,15 @@ RELEASE_TOOLS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "fd-find": ("sharkdp/fd", "fd", _RUST_ASSETS),
     "bat": ("sharkdp/bat", "bat", _RUST_ASSETS),
     "ripgrep": ("BurntSushi/ripgrep", "rg", _RUST_ASSETS),
-    "xh": ("ducaale/xh", "xh", _RUST_ASSETS),
     "ast-grep": ("ast-grep/ast-grep", "ast-grep", _RUST_ASSETS),
-    "sd": ("chmln/sd", "sd", _RUST_ASSETS),
     "just": ("casey/just", "just", _RUST_ASSETS),
     "git-delta": ("dandavison/delta", "delta", _RUST_ASSETS),
-    "typos": ("crate-ci/typos", "typos", _RUST_ASSETS),
     "hyperfine": ("sharkdp/hyperfine", "hyperfine", _RUST_ASSETS),
+    "actionlint": (
+        "rhysd/actionlint",
+        "actionlint",
+        (r"actionlint_[0-9.]+_linux_{arch}\.tar\.gz",),
+    ),
     "gitleaks": (
         "gitleaks/gitleaks",
         "gitleaks",
@@ -519,6 +521,7 @@ RELEASE_TOOLS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         (r"lazygit_[0-9.]+_linux_{arch}\.tar\.gz",),
     ),
 }
+OPTIONAL_TOOLS: tuple[str, ...] = ("just", "direnv", "git-lfs")
 CHECKED_TOOLS: dict[str, tuple[str, str]] = {"uv": ("astral-sh/uv", "uv")}
 _CHECK_STATES = frozenset({"current", "stale", "missing", release_install.UNREACHED})
 SKIPPED_OFFLINE = "skipped, because GitHub is unreachable"
@@ -569,17 +572,25 @@ def _install_release_tool(
     report_release_message(runner, result.stdout or "")
 
 
-def _install_release_tools(
+def _install_release_tools(  # noqa: PLR0913
     runner: Runner,
     packages: list[str],
     *,
     update: bool,
     wsl_distro: str | None = None,
     checks: tuple[str, ...] = (),
+    present_only: frozenset[str] = frozenset(),
 ) -> dict[str, tuple[str, str]]:
     jobs: list[dict[str, object]] = [
-        {"repo": repo, "binary": binary, "update": update, "patterns": list(patterns)}
-        for repo, binary, patterns in (RELEASE_TOOLS[package] for package in packages)
+        {
+            "repo": repo,
+            "binary": binary,
+            "update": update,
+            "patterns": list(patterns),
+            "present_only": package in present_only,
+        }
+        for package in packages
+        for repo, binary, patterns in (RELEASE_TOOLS[package],)
     ]
     jobs += [
         {"repo": repo, "binary": binary, "check": True, "patterns": []}
@@ -603,6 +614,8 @@ def _install_release_tools(
             checked[package] = (status if status in _CHECK_STATES else "fail", text)
         elif status == "ok":
             report_release_message(runner, text)
+        elif status == "absent" and package in present_only:
+            continue
         else:
             runner.failures.append(f"install {package}")
             if status == release_install.UNREACHED:
@@ -694,14 +707,13 @@ def attempt(runner: Runner, label: str, action: Callable[[], object]) -> bool:
 def _install_apt_fallback(runner: Runner, package: str, *, wsl_distro: str | None = None) -> bool:
     if package in {
         "ast-grep",
-        "typos",
-        "just",
-        "xh",
         "git-delta",
+        "actionlint",
         "gitleaks",
         "hyperfine",
         "duckdb",
         "gh",
+        *OPTIONAL_TOOLS,
     }:
         _install_release_tool(runner, package, update=False, wsl_distro=wsl_distro)
         return True
@@ -956,12 +968,10 @@ _RECONCILE_BINARIES = (
     "fd",
     "bat",
     "rg",
-    "xh",
     "ast-grep",
-    "sd",
     "just",
     "delta",
-    "typos",
+    "actionlint",
     "gitleaks",
     "hyperfine",
     "duckdb",
@@ -1585,7 +1595,6 @@ def _command_for_package(package: str) -> str:
         "ripgrep": "rg",
         "ast-grep": "ast-grep",
         "git-delta": "delta",
-        "typos-cli": "typos",
         "gnupg": "gpg",
         "gnupg2": "gpg",
         "xz-utils": "xz",
@@ -1676,7 +1685,6 @@ AGENT_SANDBOX_PACKAGES = ("bubblewrap", "socat")
 WSL_SYSTEM_PACKAGES = (
     "zsh",
     "tmux",
-    "tree",
     "podman",
     *AGENT_SANDBOX_PACKAGES,
     "libatomic1",
@@ -1816,8 +1824,6 @@ WSL_TOOL_PACKAGES: tuple[str, ...] = (
     "tmux",
     "git",
     "lazygit",
-    "git-lfs",
-    "direnv",
     "curl",
     "wget",
     "gnupg",
@@ -1829,13 +1835,9 @@ WSL_TOOL_PACKAGES: tuple[str, ...] = (
     "jq",
     "yq",
     "shellcheck",
-    "tree",
-    "xh",
     "ast-grep",
-    "sd",
-    "just",
     "git-delta",
-    "typos",
+    "actionlint",
     "gitleaks",
     "hyperfine",
     "duckdb",
@@ -1852,6 +1854,7 @@ def ensure_wsl_tools(  # noqa: PLR0913
     update: bool = False,
     uninstall_system_versions: bool = False,
     keep_system_versions: bool = False,
+    optional_tools: Sequence[str] = (),
 ) -> None:
 
     distro = _wsl_distro(platform)
@@ -1863,7 +1866,7 @@ def ensure_wsl_tools(  # noqa: PLR0913
 
     if no_sudo:
         runner.reporter.info("Installing WSL tools into ~/.local without sudo.")
-        base_packages = {"zsh", "tmux", "git", "curl", "wget", "tree", "gnupg", "xz-utils"}
+        base_packages = {"zsh", "tmux", "git", "curl", "wget", "gnupg", "xz-utils"}
         release_packages: list[str] = []
         base_present = _commands_available(
             runner,
@@ -1897,10 +1900,11 @@ def ensure_wsl_tools(  # noqa: PLR0913
             checked.update(
                 _install_release_tools(
                     runner,
-                    release_packages,
+                    [*release_packages, *OPTIONAL_TOOLS],
                     update=update,
                     wsl_distro=distro,
                     checks=tuple(CHECKED_TOOLS),
+                    present_only=frozenset(OPTIONAL_TOOLS) - set(optional_tools),
                 )
             )
 
@@ -1914,9 +1918,12 @@ def ensure_wsl_tools(  # noqa: PLR0913
         return
 
     _require_interactive_stdin_for_sudo(runner)
+    optional = _optional_tools_plan(
+        runner, PackageManager.APT, optional_tools, no_sudo=False, wsl_distro=distro
+    )
     apt_packages, fallback_packages = _split_wsl_packages_by_install_path(
         runner,
-        packages,
+        [*packages, *optional.packages],
         distro=distro,
     )
 
@@ -1927,7 +1934,73 @@ def ensure_wsl_tools(  # noqa: PLR0913
         if not _install_apt_fallback(runner, package, wsl_distro=distro):
             raise RuntimeError(f"Package '{package}' is not available via apt")
 
+    _renew_optional_releases(runner, optional.releases, wsl_distro=distro)
     _reconcile_system_versions(runner, platform, policy, wsl_distro=distro)
+
+
+@dataclass(frozen=True)
+class OptionalToolsPlan:
+    packages: tuple[str, ...]
+    releases: tuple[str, ...]
+
+
+def _optional_tools_plan(
+    runner: Runner,
+    package_manager: PackageManager,
+    requested: Sequence[str],
+    *,
+    no_sudo: bool,
+    wsl_distro: str | None = None,
+) -> OptionalToolsPlan:
+    present = _commands_available(runner, list(OPTIONAL_TOOLS), wsl_distro=wsl_distro)
+    homebrew = package_manager == PackageManager.HOMEBREW
+    packaged = homebrew or (package_manager in SUDO_PACKAGE_MANAGERS and not no_sudo)
+    packages: list[str] = []
+    releases: list[str] = []
+    for tool in OPTIONAL_TOOLS:
+        if tool not in requested and tool not in present:
+            continue
+        local = _is_user_local_command_available(runner, tool, wsl_distro=wsl_distro)
+        if not homebrew and (local or (not packaged and tool not in present)):
+            releases.append(tool)
+        elif not packaged:
+            if tool in requested:
+                runner.reporter.info(f"{tool} has a system copy; setup leaves it as it is")
+        elif (
+            tool in requested
+            or _package_versions(runner, package_manager, tool, wsl_distro=wsl_distro)[0]
+        ):
+            packages.append(tool)
+    return OptionalToolsPlan(tuple(packages), tuple(releases))
+
+
+def _renew_optional_releases(
+    runner: Runner, tools: Sequence[str], *, wsl_distro: str | None = None
+) -> None:
+    for tool in tools:
+        attempt(
+            runner,
+            f"install {tool}",
+            partial(_install_release_tool, runner, tool, update=True, wsl_distro=wsl_distro),
+        )
+
+
+def _ensure_host_optional_tools(
+    runner: Runner, platform: PlatformInfo, requested: Sequence[str], *, no_sudo: bool
+) -> None:
+    if platform.os == OperatingSystem.MACOS and platform.package_manager != PackageManager.HOMEBREW:
+        for tool in requested:
+            runner.failures.append(f"install {tool}")
+            runner.reporter.warn(f"install {tool} failed: setup needs Homebrew (continuing)")
+        return
+    plan = _optional_tools_plan(runner, platform.package_manager, requested, no_sudo=no_sudo)
+    for tool in plan.packages:
+        attempt(
+            runner,
+            f"install {tool}",
+            partial(install_package, runner, platform.package_manager, tool),
+        )
+    _renew_optional_releases(runner, plan.releases)
 
 
 def ensure_wsl_cli_extras(runner: Runner, platform: PlatformInfo) -> None:
@@ -2050,27 +2123,18 @@ def ensure_shell_tools(runner: Runner, platform: PlatformInfo, *, no_sudo: bool 
 
 HOST_EXTRA_PACKAGES: dict[PackageManager, list[str]] = {
     PackageManager.APT: [
-        "git-lfs",
-        "direnv",
         "fzf",
         "fd-find",
         "bat",
         "ripgrep",
         "jq",
         "shellcheck",
-        "tree",
-        "xh",
         "ast-grep",
-        "sd",
-        "just",
         "git-delta",
-        "typos",
         "hyperfine",
         "uv",
     ],
     PackageManager.HOMEBREW: [
-        "git-lfs",
-        "direnv",
         "fzf",
         "fd",
         "bat",
@@ -2078,13 +2142,9 @@ HOST_EXTRA_PACKAGES: dict[PackageManager, list[str]] = {
         "jq",
         "yq",
         "shellcheck",
-        "tree",
-        "xh",
         "ast-grep",
-        "sd",
-        "just",
         "git-delta",
-        "typos-cli",
+        "actionlint",
         "gitleaks",
         "hyperfine",
         "duckdb",
@@ -2092,49 +2152,39 @@ HOST_EXTRA_PACKAGES: dict[PackageManager, list[str]] = {
         "uv",
     ],
     PackageManager.PACMAN: [
-        "git-lfs",
-        "direnv",
         "fzf",
         "fd",
         "bat",
         "ripgrep",
         "jq",
         "shellcheck",
-        "tree",
-        "xh",
         "ast-grep",
-        "sd",
-        "just",
         "git-delta",
-        "typos",
         "hyperfine",
         "uv",
     ],
     PackageManager.DNF: [
-        "git-lfs",
-        "direnv",
         "fzf",
         "fd-find",
         "bat",
         "ripgrep",
         "jq",
         "shellcheck",
-        "tree",
-        "xh",
         "ast-grep",
-        "sd",
-        "just",
         "git-delta",
-        "typos",
         "hyperfine",
         "uv",
     ],
 }
-HOST_RELEASE_TOOLS = ("yq", "gitleaks", "duckdb", "gh")
+HOST_RELEASE_TOOLS = ("yq", "actionlint", "gitleaks", "duckdb", "gh")
 
 
 def ensure_host_cli_extras(
-    runner: Runner, platform: PlatformInfo, *, no_sudo: bool = False
+    runner: Runner,
+    platform: PlatformInfo,
+    *,
+    no_sudo: bool = False,
+    optional_tools: Sequence[str] = (),
 ) -> None:
     if platform.os == OperatingSystem.WINDOWS:
         return
@@ -2157,6 +2207,7 @@ def ensure_host_cli_extras(
                 f"install {package}",
                 partial(_install_release_tool, runner, package, update=False),
             )
+    _ensure_host_optional_tools(runner, platform, optional_tools, no_sudo=no_sudo)
     if platform.package_manager == PackageManager.APT:
         _link_debian_renamed_tools(runner, None)
     attempt(runner, "install lazygit", partial(_install_lazygit_release, runner, no_sudo=no_sudo))

@@ -6,7 +6,6 @@ import pytest
 
 from terminal_setup import agents, cli, configs, prerequisites, status, windows_tools
 
-LEAVES_SETUP = "leaves setup with term-rv9ucy.11849"
 OWN_SKILL = "has a skill of its own"
 SANDBOX = "the sandbox of the coding agent starts it"
 DEPENDENCY = "another tool needs it"
@@ -27,10 +26,6 @@ NOT_IN_GUIDE = {
     "wget": "the guide gives curl for a download",
     "podman-docker": "gives podman the name docker",
     **dict.fromkeys(agents.AGENTS, READER),
-    "sd": LEAVES_SETUP,
-    "tree": LEAVES_SETUP,
-    "typos": LEAVES_SETUP,
-    "xh": LEAVES_SETUP,
 }
 
 
@@ -60,6 +55,7 @@ def _packages() -> set[str]:
         prerequisites.PODMAN_DOCKER_PACKAGE,
         *prerequisites.WSL_TOOL_PACKAGES,
         *prerequisites.HOST_RELEASE_TOOLS,
+        *prerequisites.OPTIONAL_TOOLS,
         *(name for names in prerequisites.SHELL_PACKAGES.values() for name in names),
         *(name for names in prerequisites.HOST_EXTRA_PACKAGES.values() for name in names),
     }
