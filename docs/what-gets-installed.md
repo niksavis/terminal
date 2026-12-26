@@ -9,7 +9,7 @@ This page lists each tool and each config file that the terminal setup installs.
 Read these limits before you plan a roll-out:
 
 - **Windows with no WSL gets no tools.** Setup checks its prerequisites first. When WSL is missing, setup stops and installs nothing. See [Windows without WSL](#windows-without-wsl).
-- **Some tools are not on the Windows host.** Setup installs no Windows build of zsh, tmux, tree, git-lfs, direnv, podman, bubblewrap and socat. Of these, it installs podman, bubblewrap and socat only in WSL, not on a Linux or macOS host. An agent in PowerShell or Git Bash gets the other command-line tools from `%LOCALAPPDATA%\Programs\terminal-tools\bin`.
+- **Some tools are not on the Windows host.** Setup installs no Windows build of zsh, tmux, tree, git-lfs, direnv, podman, bubblewrap and socat. Of these, it installs podman only in WSL. It installs bubblewrap and socat in WSL and on a Linux host, but not on macOS. An agent in PowerShell or Git Bash gets the other command-line tools from `%LOCALAPPDATA%\Programs\terminal-tools\bin`.
 - **Setup needs `git`, `curl` and `wget` before it starts.** It does not install them. When one is missing, setup stops and names it.
 - **Setup needs a package manager outside Windows.** On macOS it needs Homebrew, and on Linux `apt`, `pacman` or `dnf`. On Windows, `winget` is optional. Setup uses `winget` only to find tools that are already installed.
 - **lazygit needs `sudo` on macOS and on Linux outside WSL.** Setup installs lazygit into `/usr/local/bin` there. Add `--no-sudo` to install it into `~/.local/bin`.
@@ -90,13 +90,13 @@ After a WSL run, an agent that runs in PowerShell, cmd or Git Bash does not get 
 
 | What setup installs | What setup writes |
 | --- | --- |
-| zsh, tmux, all the command-line tools except podman, bubblewrap and socat, uv, Python 3.14, Node.js 26, WezTerm, starship, img-zoom, the agents named with `--agents` | `wezterm.lua`, `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, and the Claude Code add-ons when `~/.claude` exists |
+| zsh, tmux, bubblewrap, socat, all the command-line tools except podman, uv, Python 3.14, Node.js 26, WezTerm, starship, img-zoom, the agents named with `--agents` | `wezterm.lua`, `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, and the Claude Code add-ons when `~/.claude` exists |
 
 ### A macOS run
 
 | What setup installs | What setup writes |
 | --- | --- |
-| The same tools as a Linux run. Most come from Homebrew. Node.js comes from the nodejs.org archive into `~/.local`. lazygit comes from its release into `/usr/local/bin`, with sudo. uv and Python go into `~/.local/bin` | the same files as a Linux run |
+| The same tools as a Linux run, without bubblewrap and socat. Most come from Homebrew. Node.js comes from the nodejs.org archive into `~/.local`. lazygit comes from its release into `/usr/local/bin`, with sudo. uv and Python go into `~/.local/bin` | the same files as a Linux run |
 
 Setup does not change VS Code settings on Linux or macOS.
 
@@ -109,7 +109,7 @@ Setup does not change VS Code settings on Linux or macOS.
 | Latest release from the npm registry | GitHub Copilot CLI on Windows |
 | Python 3.14, the newest 3.14 patch that uv knows | Python |
 | Node.js 26, the newest 26.x release on nodejs.org, checked against `SHASUMS256.txt` | Node.js |
-| The version that the distro or Homebrew publishes | zsh, tmux, tree, podman, bubblewrap, socat, libatomic1, xz-utils (WSL), and the CLI tools on Linux outside WSL |
+| The version that the distro or Homebrew publishes | zsh, tmux and tree, podman (WSL), bubblewrap, socat, libatomic1 and xz-utils (WSL and Linux), and the CLI tools on Linux outside WSL |
 | Fixed in this repository | img-zoom 0.1.0, the basicly `cli-tools` skill of basicly v0.81.3, bundled in the setup package |
 
 A rerun installs a missing tool and skips a current tool. A tool that setup installed in your user profile and that is older than its latest release is updated. A copy that setup did not install is left as it is. To see what is installed, run `--only report`. For a fixed version, pin the setup itself with a release tag, for example with the commands on its [release page](https://github.com/niksavis/terminal/releases). A pinned setup still installs the latest release of each tool.
@@ -175,7 +175,9 @@ A rerun installs a missing tool and skips a current tool. A tool that setup inst
 
 ### Containers and sandbox
 
-Setup installs podman, podman-docker, bubblewrap and socat only in WSL. On a Linux host, the Claude Code sandbox needs bubblewrap and socat too. Codex also asks for bubblewrap there. Without it, Codex uses a helper of its own, which does not work on every system. Install both with the package manager, for example `sudo apt install bubblewrap socat`. macOS has its own sandbox and needs neither.
+Setup installs podman and podman-docker only in WSL. It installs bubblewrap and socat in WSL and on a Linux host with apt, dnf or pacman. macOS has its own sandbox and needs neither.
+
+On some Linux systems, for example Ubuntu 24.04, AppArmor can stop bubblewrap. Claude Code then runs commands without its sandbox, unless its setting `sandbox.failIfUnavailable` is on. Codex warns that it cannot create a user namespace. Setup does not change AppArmor. To add the profile, follow the page of [Claude Code](https://code.claude.com/docs/en/sandbox-troubleshooting#add-an-apparmor-profile-for-bubblewrap) or [Codex](https://developers.openai.com/codex/concepts/sandboxing).
 
 | Tool | Command | What it is for | How a coding agent benefits |
 | --- | --- | --- | --- |
@@ -234,8 +236,8 @@ Run from Windows, setup writes the key in the WSL home and in `%USERPROFILE%\.cl
 | starship | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `~/.local/bin` | Homebrew |
 | zsh, tmux, tree | apt, as root | ✗ | package manager | Homebrew |
 | git, curl, wget | must be present | ✗ | must be present | must be present |
-| podman, bubblewrap, socat, podman-docker | apt, as root | ✗ | ✗ | ✗ |
-| libatomic1, xz-utils | apt, as root | ✗ | package manager | ✗ |
+| podman, podman-docker | apt, as root | ✗ | ✗ | ✗ |
+| bubblewrap, socat, libatomic1, xz-utils | apt, as root | ✗ | package manager | ✗ |
 | lazygit | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `/usr/local/bin`, with sudo | release into `/usr/local/bin`, with sudo |
 | yq, gitleaks, duckdb, gh | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `~/.local/bin` | Homebrew |
 | fd, bat, ripgrep, fzf, jq, shellcheck, xh, ast-grep, sd, just, delta, typos, hyperfine | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | package manager. When apt has no package: release for ast-grep, just, typos, xh and hyperfine | Homebrew |
@@ -252,7 +254,7 @@ Run from Windows, setup writes the key in the WSL home and in `%USERPROFILE%\.cl
 
 On WSL and on Debian or Ubuntu, setup links `fd` to `fdfind` and `bat` to `batcat` when the distro names them so.
 
-On Linux outside WSL, `--no-sudo` makes setup run no sudo command. It skips the package-manager tools and prints the command that installs zsh, tmux, git, curl, wget, gpg and xz. It puts lazygit into `~/.local/bin`, installs WezTerm as the nightly AppImage into `~/.local/bin`, and skips the default shell change.
+On Linux outside WSL, `--no-sudo` makes setup run no sudo command. It skips the package-manager tools and prints the command that installs zsh, tmux, git, curl, wget, gpg, xz, bubblewrap and socat, and with apt or dnf also libatomic. It puts lazygit into `~/.local/bin`, installs WezTerm as the nightly AppImage into `~/.local/bin`, and skips the default shell change.
 
 To see where each tool and agent is, run setup with `--only report`. It prints the path of each one.
 
@@ -356,7 +358,7 @@ When a config file differs from the template, setup keeps the old file as `<file
 - Core shell tools: `zsh`, `tmux`, `git`, `curl`, `wget`, and on apt, dnf and pacman the gpg and xz packages (`gnupg` and `xz-utils` on apt, `gnupg2` and `xz` on dnf, `gnupg` and `xz` on pacman). The WezTerm apt key needs gpg, and the Node.js archive needs xz. Node.js 26 also needs libatomic: `libatomic1` on apt, `libatomic` on dnf; on pacman, `gcc-libs` ships it.
 - After the installs, setup runs the version command of each tool it installed. A tool that is missing or does not start counts as a failed step, so `Setup complete.` means every tool runs. With `--no-sudo`, a tool that setup skipped is reported as not installed.
 - Command-line tools for agents and people: `git-lfs`, `direnv`, `just`, `fd`/`fd-find`, `bat`, `ripgrep`, `jq`, `yq`, `shellcheck`, `tree`, `xh`, `ast-grep`, `sd`, `git-delta`, `typos`, `gitleaks`, `hyperfine`, `duckdb`, `gh`, `uv`
-- Command-line tools for a person: `lazygit` and `fzf`. Without options, each opens a screen and waits for a key. An agent can use only `fzf --filter`, which prints the matches and stops
+- Command-line tools for a person: `lazygit` and `fzf`. Without options, each opens a screen and waits for a key. An agent uses `fzf --filter`, which prints the matches and stops
 - Agent image tool: `img-zoom`, installed with `uv tool install`. It crops a pixel box from an image file and magnifies it so an agent can read fine detail. Run from Windows, setup installs it both in WSL and natively on Windows (its folder goes on the user PATH); run inside WSL or on Linux/macOS, it installs it there. uv installs it from a copy setup keeps in `~/.local/share/terminal-setup/img_zoom_tool` (Windows: `%LOCALAPPDATA%\terminal-setup\img_zoom_tool`), so `uv tool upgrade` keeps working after `uv cache clean`. After an install, setup writes a stamp file `.terminal-setup-stamp` in that copy. The stamp holds a digest of the img-zoom source. A rerun skips the install while the stamp matches, the stamp is less than 30 days old and `img-zoom` exists. So setup refreshes img-zoom and its dependencies (Pillow, OpenCV) when the img-zoom source changes and at least every 30 days. `img-zoom --python` prints its Python, which has Pillow and OpenCV for measuring scripts (Pillow only on Windows on ARM, where OpenCV publishes no build)
 - Runtimes: Python 3.14 from `uv python install 3.14 --default`, which puts `python` and `python3` in `~/.local/bin`; every run upgrades a uv-managed 3.14 to the latest patch. `node` (latest v26): user-local in `~/.local` on WSL, Linux and macOS, and on Windows from the official zip into `%LOCALAPPDATA%\Programs\nodejs`, checked against `SHASUMS256.txt` and added to the user PATH. npm installs global packages into that folder, so they stay when Node.js is updated. Setup warns when an older Node.js elsewhere may come first on PATH
 - Coding agents (only with `--agents`): each agent comes from the method that its vendor puts first. Claude Code from its native program, which installs itself (on Windows `claude.ai/install.ps1`). OpenAI Codex from the `install.sh` of its GitHub release (on Windows `chatgpt.com/codex/install.ps1`); with `--unattended`, setup sets `CODEX_NON_INTERACTIVE=1`, so the installer asks nothing and keeps an existing npm copy. GitHub Copilot CLI from its GitHub release in WSL, Linux and macOS, and with `npm install -g @github/copilot` on Windows. Run from Windows, setup installs them in WSL and natively on Windows. An agent that is already on PATH is skipped. In WSL, a Windows copy under `/mnt` does not count. Setup installs only the agents that you name, and every run runs `<agent> update` for each agent that is installed
@@ -449,7 +451,7 @@ The system packages need root. Setup asks once for your sudo password. With `--u
 
 ### Linux
 
-Setup installs on the host. It uses the package manager with `sudo` by default: `apt`, `pacman` or `dnf`. Setup accepts only a Debian or Ubuntu distro as the WSL distro. On a Linux host it also accepts Arch Linux (`pacman`) and Fedora (`dnf`). Only Ubuntu is tested.
+Setup installs on the host. It uses the package manager with `sudo` by default: `apt`, `pacman` or `dnf`. Setup accepts only a Debian or Ubuntu distro as the WSL distro. On a Linux host it also accepts Arch Linux (`pacman`) and Fedora (`dnf`). The tests run on Ubuntu 24.04 and Debian 12. Nobody tested Arch Linux and Fedora.
 
 The package manager installs the version that the distro publishes. That version can be older than the latest release. yq always comes from the mikefarah release, so each Linux host has the same `yq`.
 

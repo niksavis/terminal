@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import subprocess
 import sys
@@ -12,7 +13,7 @@ from unittest import mock
 import pytest
 
 from terminal_setup import prerequisites as prerequisites_module
-from terminal_setup import release_install
+from terminal_setup import progress, release_install
 from terminal_setup.platform import (
     OperatingSystem,
     PackageManager,
@@ -733,6 +734,8 @@ def test_a_failed_shell_tool_costs_that_tool_and_the_rest_still_install() -> Non
         "gnupg",
         "xz-utils",
         "libatomic1",
+        "bubblewrap",
+        "socat",
     ]
     assert runner.failures == ["install tmux"]
 
@@ -740,12 +743,12 @@ def test_a_failed_shell_tool_costs_that_tool_and_the_rest_still_install() -> Non
 @pytest.mark.parametrize(
     ("manager", "expected"),
     [
-        (PackageManager.APT, ["gnupg", "xz-utils", "libatomic1"]),
-        (PackageManager.DNF, ["gnupg2", "xz", "libatomic"]),
-        (PackageManager.PACMAN, ["gnupg", "xz"]),
+        (PackageManager.APT, ["gnupg", "xz-utils", "libatomic1", "bubblewrap", "socat"]),
+        (PackageManager.DNF, ["gnupg2", "xz", "libatomic", "bubblewrap", "socat"]),
+        (PackageManager.PACMAN, ["gnupg", "xz", "bubblewrap", "socat"]),
     ],
 )
-def test_a_bare_linux_gets_what_wezterm_and_node_need(
+def test_a_bare_linux_gets_what_wezterm_node_and_the_agent_sandbox_need(
     manager: PackageManager, expected: list[str]
 ) -> None:
     runner = FailingPackageRunner([])
@@ -881,6 +884,8 @@ def test_install_package_apt_skips_when_up_to_date() -> None:
         outputs={
             ("apt-cache", "show", "ripgrep"): (0, ""),
             (
+                "env",
+                "LC_ALL=C",
                 "apt-cache",
                 "policy",
                 "ripgrep",
@@ -896,11 +901,90 @@ def test_install_package_apt_skips_when_up_to_date() -> None:
     assert ["sudo", "apt-get", "install", "-y", "ripgrep"] not in runner.commands
 
 
+class PackageHost(FakeRunner):
+    def __init__(self, *, own_name: bool = True) -> None:
+        super().__init__()
+        self.installed = False
+        self.own_name = own_name
+
+    def _answer(self, command: list[str]) -> tuple[int, str]:
+        if command[0] == "sudo":
+            self.installed = True
+            return 0, ""
+        shown = self.installed and self.own_name
+        if command[-3:-1] == ["apt-cache", "policy"]:
+            english = command[:2] == ["env", "LC_ALL=C"]
+            installed, candidate = (
+                ("Installed", "Candidate") if english else ("Installiert", "Kandidat")
+            )
+            version = "1.0-1" if shown else "(none)"
+            return 0, f"socat:\n  {installed}: {version}\n  {candidate}: 1.0-1\n"
+        if command[-3:-1] == ["pacman", "-Si"] or (command[-3:-1] == ["pacman", "-Qi"] and shown):
+            english = command[:2] == ["env", "LC_ALL=C"]
+            return (
+                0,
+                f"Name            : socat\n{'Version' if english else 'Fassung'}         : 1.0-1\n",
+            )
+        if command[0] == "dnf":
+            return 0, "Available Packages\nsocat.x86_64    1.0-1    fedora\n"
+        if command[0] == "rpm" and shown:
+            return 0, "1.0-1\n"
+        return (0, "") if command[:2] == ["apt-cache", "show"] else (1, "")
+
+    def run(self, command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        del options
+        self.commands.append(command)
+        writes = command[0] == "sudo"
+        code, text = (0, "") if writes and self.dry_run else self._answer(command)
+        return subprocess.CompletedProcess(args=command, returncode=code, stdout=text)
+
+
+def _package_run_changed(runner: FakeRunner, manager: PackageManager, log: Path) -> bool:
+    reporter = progress.PhasedReporter(progress.PlainDisplay(io.StringIO()), log, 1)
+    reporter.phase("Tools", "Linux")
+    with mock.patch.object(runner, "reporter", reporter):
+        install_package(cast(Runner, runner), manager, "socat")
+    return reporter.changed()
+
+
+LINUX_MANAGERS = (PackageManager.APT, PackageManager.PACMAN, PackageManager.DNF)
+
+
+@pytest.mark.parametrize("manager", LINUX_MANAGERS)
+def test_an_installed_package_counts_as_a_change_of_the_first_run_only(
+    tmp_path: Path, manager: PackageManager
+) -> None:
+    runner = PackageHost()
+
+    changes = [_package_run_changed(runner, manager, tmp_path / "log") for _ in range(2)]
+
+    assert changes == [True, False]
+    assert _installed_packages(runner.commands, manager) == ["socat"]
+
+
+@pytest.mark.parametrize("manager", LINUX_MANAGERS)
+def test_a_dry_run_of_a_package_install_is_no_change(
+    tmp_path: Path, manager: PackageManager
+) -> None:
+    runner = PackageHost()
+    runner.dry_run = True
+
+    assert _package_run_changed(runner, manager, tmp_path / "log") is False
+
+
+def test_a_package_that_another_package_provides_is_no_change(tmp_path: Path) -> None:
+    runner = PackageHost(own_name=False)
+
+    assert _package_run_changed(runner, PackageManager.DNF, tmp_path / "log") is False
+
+
 def test_install_package_apt_prompts_on_update_and_installs_when_yes() -> None:
     runner = FakeRunner(
         outputs={
             ("apt-cache", "show", "ripgrep"): (0, ""),
             (
+                "env",
+                "LC_ALL=C",
                 "apt-cache",
                 "policy",
                 "ripgrep",
@@ -923,6 +1007,8 @@ def test_install_package_apt_prompts_on_update_and_skips_when_no() -> None:
         outputs={
             ("apt-cache", "show", "ripgrep"): (0, ""),
             (
+                "env",
+                "LC_ALL=C",
                 "apt-cache",
                 "policy",
                 "ripgrep",
@@ -2167,9 +2253,19 @@ def test_wezterm_location_names_the_user_install(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("manager", "command"),
     [
-        (PackageManager.APT, "sudo apt-get install -y zsh tmux git curl wget"),
-        (PackageManager.PACMAN, "sudo pacman -S --noconfirm zsh tmux git curl wget"),
-        (PackageManager.DNF, "sudo dnf install -y zsh tmux git curl wget"),
+        (
+            PackageManager.APT,
+            "sudo apt-get install -y zsh tmux git curl wget gnupg xz-utils libatomic1 "
+            "bubblewrap socat",
+        ),
+        (
+            PackageManager.PACMAN,
+            "sudo pacman -S --noconfirm zsh tmux git curl wget gnupg xz bubblewrap socat",
+        ),
+        (
+            PackageManager.DNF,
+            "sudo dnf install -y zsh tmux git curl wget gnupg2 xz libatomic bubblewrap socat",
+        ),
     ],
 )
 def test_no_sudo_skips_the_shell_tools_and_prints_their_install_command(

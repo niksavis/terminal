@@ -188,6 +188,7 @@ def check_all(platform: PlatformInfo, runner: Runner) -> list[PrerequisiteStatus
     return statuses
 
 
+ENGLISH_OUTPUT = ("env", "LC_ALL=C")
 SUDO_PACKAGE_MANAGERS = frozenset({PackageManager.APT, PackageManager.PACMAN, PackageManager.DNF})
 
 
@@ -198,6 +199,7 @@ def install_package(
     *,
     wsl_distro: str | None = None,
 ) -> None:
+    installed: str | None = None
     if package_manager == PackageManager.WINGET:
         if _is_winget_package_installed(runner, package):
             runner.reporter.success(f"{package} is already installed; skipping")
@@ -214,13 +216,12 @@ def install_package(
         PackageManager.HOMEBREW,
         PackageManager.PACMAN,
         PackageManager.DNF,
-    } and not _should_install_package_update(
-        runner,
-        package_manager,
-        package,
-        wsl_distro=wsl_distro,
-    ):
-        return
+    }:
+        installed, latest = _package_versions(
+            runner, package_manager, package, wsl_distro=wsl_distro
+        )
+        if not _should_install_package_update(runner, package, installed, latest):
+            return
 
     command = _package_install_command(package_manager, package)
 
@@ -228,6 +229,13 @@ def install_package(
         command = wsl_exec_command(wsl_distro, command)
 
     runner.run(command, interactive=package_manager in SUDO_PACKAGE_MANAGERS)
+    if runner.dry_run:
+        return
+    if package_manager in SUDO_PACKAGE_MANAGERS:
+        now, _ = _package_versions(runner, package_manager, package, wsl_distro=wsl_distro)
+        if now == installed:
+            return
+    runner.reporter.info(f"installed {package}")
 
 
 def _package_install_command(package_manager: PackageManager, package: str) -> list[str]:
@@ -260,12 +268,10 @@ def _apt_package_available(runner: Runner, package: str, *, wsl_distro: str | No
 
 
 def _parse_field(output: str, field: str) -> str | None:
-    prefix = f"{field}:"
     for line in output.splitlines():
-        stripped = line.strip()
-        if stripped.startswith(prefix):
-            value = stripped.split(":", 1)[1].strip()
-            return value or None
+        name, colon, value = line.partition(":")
+        if colon and name.strip() == field:
+            return value.strip() or None
     return None
 
 
@@ -297,7 +303,7 @@ def _apt_package_versions(
     *,
     wsl_distro: str | None = None,
 ) -> tuple[str | None, str | None]:
-    command = ["apt-cache", "policy", package]
+    command = [*ENGLISH_OUTPUT, "apt-cache", "policy", package]
     if wsl_distro and not is_running_in_wsl():
         command = wsl_exec_command(wsl_distro, command)
     result = runner.run(command, check=False, dry_run_safe=True)
@@ -339,8 +345,8 @@ def _brew_package_versions(runner: Runner, package: str) -> tuple[str | None, st
 
 
 def _pacman_package_versions(runner: Runner, package: str) -> tuple[str | None, str | None]:
-    installed_command = ["pacman", "-Qi", package]
-    latest_command = ["pacman", "-Si", package]
+    installed_command = [*ENGLISH_OUTPUT, "pacman", "-Qi", package]
+    latest_command = [*ENGLISH_OUTPUT, "pacman", "-Si", package]
     installed_result = runner.run(installed_command, check=False, dry_run_safe=True)
     latest_result = runner.run(latest_command, check=False, dry_run_safe=True)
     installed = _parse_field(installed_result.stdout, "Version")
@@ -373,18 +379,8 @@ def _dnf_package_versions(runner: Runner, package: str) -> tuple[str | None, str
 
 
 def _should_install_package_update(
-    runner: Runner,
-    package_manager: PackageManager,
-    package: str,
-    *,
-    wsl_distro: str | None = None,
+    runner: Runner, package: str, installed: str | None, latest: str | None
 ) -> bool:
-    installed, latest = _package_versions(
-        runner,
-        package_manager,
-        package,
-        wsl_distro=wsl_distro,
-    )
     if installed is None:
         return True
 
@@ -1673,13 +1669,13 @@ def _require_interactive_stdin_for_sudo(runner: Runner) -> None:
     )
 
 
+AGENT_SANDBOX_PACKAGES = ("bubblewrap", "socat")
 WSL_SYSTEM_PACKAGES = (
     "zsh",
     "tmux",
     "tree",
     "podman",
-    "bubblewrap",
-    "socat",
+    *AGENT_SANDBOX_PACKAGES,
     "libatomic1",
     "xz-utils",
 )
@@ -1998,10 +1994,30 @@ def ensure_shell_tools(runner: Runner, platform: PlatformInfo, *, no_sudo: bool 
             "gnupg",
             "xz-utils",
             "libatomic1",
+            *AGENT_SANDBOX_PACKAGES,
         ],
         PackageManager.HOMEBREW: ["zsh", "tmux", "git", "curl", "wget"],
-        PackageManager.PACMAN: ["zsh", "tmux", "git", "curl", "wget", "gnupg", "xz"],
-        PackageManager.DNF: ["zsh", "tmux", "git", "curl", "wget", "gnupg2", "xz", "libatomic"],
+        PackageManager.PACMAN: [
+            "zsh",
+            "tmux",
+            "git",
+            "curl",
+            "wget",
+            "gnupg",
+            "xz",
+            *AGENT_SANDBOX_PACKAGES,
+        ],
+        PackageManager.DNF: [
+            "zsh",
+            "tmux",
+            "git",
+            "curl",
+            "wget",
+            "gnupg2",
+            "xz",
+            "libatomic",
+            *AGENT_SANDBOX_PACKAGES,
+        ],
     }
     if no_sudo and platform.package_manager in SUDO_PACKAGE_MANAGERS:
         names = packages[platform.package_manager]

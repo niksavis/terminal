@@ -180,6 +180,79 @@ def test_status_prints_one_table_for_the_linux_host(
     assert rows["python3"] == ["python3", "3.14.4", "3.14", "ok"]
 
 
+@pytest.mark.parametrize(
+    ("os_name", "in_wsl", "listed"),
+    [
+        (OperatingSystem.LINUX, False, True),
+        (OperatingSystem.LINUX, True, False),
+        (OperatingSystem.MACOS, False, False),
+    ],
+)
+def test_status_names_a_missing_sandbox_tool_only_on_a_linux_host(  # noqa: PLR0913
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    os_name: OperatingSystem,
+    in_wsl: bool,
+    listed: bool,
+) -> None:
+    plan = tmp_path / "plan"
+    monkeypatch.setenv(cli.STATUS_PLAN_ENV, str(plan))
+    platform_info = replace(_windows_platform(), os=os_name, home=tmp_path)
+
+    with (
+        mock.patch.object(cli, "is_running_in_wsl", return_value=in_wsl),
+        mock.patch.object(cli, "_host_command_path", return_value=None),
+        mock.patch.object(cli.release_install, "STATE_DIR", tmp_path / "releases"),
+    ):
+        cli.print_status(RecordingRunner(reporter=CapturingReporter()), platform_info, FAKE)
+
+    capsys.readouterr()
+    planned = {line.split()[-1] for line in plan.read_text(encoding="utf-8").splitlines()}
+    assert ({"bwrap", "socat"} <= planned) is listed
+    assert planned.isdisjoint({"bwrap", "socat"}) is not listed
+
+
+def test_status_reads_the_distro_version_of_bwrap_from_its_package(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    policy = (
+        "bubblewrap:\n  Installed: 0.9.0-1build1\n  Candidate: 0.9.0-1ubuntu0.1\n"
+        "socat:\n  Installed: 1.8.0.0-4build3\n  Candidate: 1.8.0.1-1\n"
+    )
+    asked: list[str] = []
+
+    def answer(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        asked.append(command[-1])
+        english = command[-1].startswith("LC_ALL=C apt-cache policy ")
+        return subprocess.CompletedProcess(command, 0, policy if english else "", "")
+
+    runner = mock.Mock()
+    runner.run.side_effect = answer
+    path, version = _host_items({
+        "bwrap": "bubblewrap 0.9.0",
+        "socat": "socat version 1.8.0.0 on 08 Apr 2024",
+    })
+
+    with (
+        mock.patch.object(cli, "is_running_in_wsl", return_value=False),
+        mock.patch.object(cli, "_host_command_path", side_effect=path),
+        mock.patch.object(cli, "_host_version", side_effect=version),
+        mock.patch.object(cli.release_install, "STATE_DIR", tmp_path / "releases"),
+    ):
+        platform_info = replace(_windows_platform(), os=OperatingSystem.LINUX, home=tmp_path)
+        cli.print_status(runner, platform_info, FAKE)
+
+    rows = {line.split()[0]: line.split() for line in capsys.readouterr().out.splitlines()[4:]}
+    assert rows["bwrap"] == ["bwrap", "0.9.0", "0.9.0", "ok"]
+    assert rows["socat"] == ["socat", "1.8.0.0", "1.8.0.1", "update"]
+    assert any("bubblewrap" in script.split() for script in asked)
+    assert status.plan_lines("Linux", [status.Row("socat", "1.8.0.0", "1.8.0.1", "update")]) == [
+        "checked Linux 1",
+        "apt Linux socat",
+    ]
+
+
 def test_status_reads_the_release_that_setup_recorded(tmp_path: Path) -> None:
     (tmp_path / "sd").write_text("1.1.0 1.0.0\n", encoding="utf-8")
 

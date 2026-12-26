@@ -10,7 +10,7 @@ import pytest
 
 from terminal_setup import cli
 from terminal_setup.agents import present_query
-from terminal_setup.platform import setup_command, wsl_exec_command
+from terminal_setup.platform import OperatingSystem, setup_command, wsl_exec_command
 
 from .test_runner import CapturingReporter
 from .test_unattended import RecordingRunner, _windows_platform
@@ -84,6 +84,27 @@ def test_host_report_lists_the_cli_tools_skill(tmp_path: Path, present: bool) ->
     assert (level, f"host:~/.claude/skills/cli-tools/SKILL.md ({skill})") in (
         runner.reporter.messages  # type: ignore[attr-defined]
     )
+
+
+@pytest.mark.parametrize(
+    ("system", "listed"),
+    [(OperatingSystem.LINUX, True), (OperatingSystem.MACOS, False)],
+)
+def test_host_report_lists_the_agent_sandbox_tools_only_on_linux(
+    tmp_path: Path, system: OperatingSystem, listed: bool
+) -> None:
+    runner = WhichRunner(reporter=CapturingReporter())
+    runner.found = {}
+
+    cli._print_host_report(
+        runner,
+        replace(_windows_platform(), home=tmp_path, os=system),
+        include_starship=False,
+    )
+
+    text = "\n".join(message for _, message in runner.reporter.messages)  # type: ignore[attr-defined]
+    assert ("host:bwrap" in text, "host:socat" in text) == (listed, listed)
+    assert "host:zsh" in text
 
 
 def test_windows_report_shows_a_missing_agent_as_optional() -> None:

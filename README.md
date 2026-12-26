@@ -61,11 +61,13 @@ All options are in the [User guide](docs/user-guide.md#cli-options). To update l
 | uv, Python 3.14 | Python and Python tools | ✓ | ✓ | ✓ |
 | Node.js 26 | JavaScript runtime and npm | ✓ | ✓ | ✓ |
 | img-zoom | Lets an agent read small text in an image | ✓ | ✓ | ✓ |
-| podman, bubblewrap, socat | Containers, and the sandbox of Claude Code and Codex | ✗ | ✓ | ✗ |
+| podman | Containers | ✗ | ✓ | ✗ |
+| bubblewrap, socat | The sandbox of Claude Code and Codex | ✗ | ✓ | (2) |
 | Claude Code, Copilot CLI, Codex | Coding agents, only with `--agents` | ✓ | ✓ | ✓ |
 | herdr | Keeps coding agents running and shows their state, only with `--herdr` | ✗ | ✓ | ✓ |
 
 1. Run from Windows, setup does not install WezTerm in WSL: the WezTerm on Windows opens WSL. Run inside WSL, setup installs WezTerm there when it is missing.
+2. On Linux only. macOS has its own sandbox and needs neither.
 
 Where setup puts the tools:
 
@@ -80,9 +82,7 @@ On Windows, setup adds each of these folders to your user PATH. It installs no s
 
 `git`, `curl` and `wget` must be present before you run setup. Setup also writes the config files for these tools. When the `~/.claude` folder exists, it adds a status line and two skills for Claude Code.
 
-To see the path of each installed tool, run setup with `--only report`.
-
-[What gets installed](docs/what-gets-installed.md) gives each tool's version, its source on each platform, and how a coding agent benefits from it.
+To see the path of each installed tool, run setup with `--only report`. [What gets installed](docs/what-gets-installed.md) gives each tool's version, its source on each platform, and how a coding agent benefits from it.
 
 ## Documentation
 

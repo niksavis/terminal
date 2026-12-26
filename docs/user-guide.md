@@ -387,7 +387,7 @@ Setup prints one line per phase (prerequisites, tools, agents and commands, conf
 | `--skip-starship` | skip the starship prompt |
 | `--skip-claude` | skip the Claude Code status line and skills |
 | `--no-nerd-font` | install the universal (no Nerd Font) status line |
-| `--no-sudo` | never use sudo; print the command for the packages that need it, in WSL and on a Linux host |
+| `--no-sudo` | never use sudo; print the command for the packages that need it, in WSL and on a Linux host. `terminal update` does not pass this option on, so without `sudo` rights run the printed command first |
 | `--system-install` | install system-wide through apt or brew (needs sudo or admin) |
 | `--winget-versions replace` | Windows: replace each tool that winget installed in your user profile with the setup copy |
 | `--winget-versions keep` | Windows: keep each winget copy; only report it |
