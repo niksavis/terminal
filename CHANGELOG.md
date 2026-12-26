@@ -2,6 +2,55 @@
 
 All notable user-facing changes are documented in this file by release tag.
 
+## v0.35.0 - 2026-12-26
+
+Delta: v0.34.0..v0.35.0
+
+### Highlights
+
+- **Setup no longer installs `xh`, `sd`, `typos` and `tree`.** No option brings them back: install one yourself when you need it. The guide for coding agents gives `curl`, `sed` and `fd` for the same work. An update leaves a copy that is there as it is: it does not remove it, does not update it and does not list it (term-rv9ucy.11849).
+- **Setup no longer installs `just`, `direnv` and `git-lfs` by default.** To get them, add an option: `--just` for just, `--direnv` for direnv and `--git-lfs` for git-lfs. On Windows, `--just` installs just on Windows and in WSL. `--direnv` and `--git-lfs` install in WSL only. When one of them is already there, a later run updates it, also without the option. The page [What gets installed](docs/what-gets-installed.md) names the copies that setup updates on each platform (term-rv9ucy.11849).
+- **Setup installs bubblewrap and socat on a Linux host too.** The sandbox of Claude Code needs both, and Codex asks for bubblewrap. Before, setup installed them only in WSL. It takes them from apt, dnf or pacman, checks that both run, and lists them in `--only report` and `terminal status`. With `--no-sudo`, the printed command names them. macOS has its own sandbox and gets neither. Tested in Ubuntu 24.04 and Debian 12 containers; not tested on Fedora and Arch (term-rv9ucy.37650).
+- **Setup installs `actionlint`.** It finds mistakes in GitHub Actions workflow files. It comes from its GitHub release, checked against the sha256 digest that GitHub records, and from Homebrew on macOS. Not tested on macOS, Windows, Fedora and Arch (term-rv9ucy.11849).
+- **`terminal status` and the status checks of `terminal update` start setup only from a checked wheel (WSL, Linux and macOS).** The first run after an install or an update downloads the wheel of the installed release and compares it with the published sha256. The command keeps the wheel in `~/.local/share/terminal-setup/release` and compares it again on each run, without a new download. When the wheel is missing or does not match, setup does not start and the command says so. Before, both commands ran a source archive for which GitHub publishes no sha256. The Windows side, and an install from a branch, are still not checked (term-mh3ibc).
+- **Setup names the backup of each config file that it replaces.** When `~/.zshrc`, `~/.tmux.conf`, `~/.config/starship.toml` or `~/.config/micro/settings.json` differs from its template, setup keeps your file as `<file>.terminal-setup.bak`. The screen now names that file, and for `~/.zshrc` also `~/.zshrc.local` as the place for your own lines. Before, the name was only in the log, and the screen said "nothing to do" (term-bi2god).
+- **Setup no longer tells you to restart WSL.** Inside WSL the end of a run now names a new shell, and only when setup wrote a new `~/.zshrc`. Before, each install and update ended with the advice to restart the WSL session, which ends every program that runs in it. On Windows the line about an updated PATH appears only when the user PATH or the machine PATH changed (term-bi2god).
+- **A package from the package manager counts as a change on Linux and macOS.** When setup installed only such a package, it reported that nothing changed and skipped the check that each tool runs. Now the summary names the package and the check runs (term-rv9ucy.37650).
+- **A new WezTerm counts as a change on macOS and as an AppImage.** When setup installed only WezTerm, it reported that nothing changed and skipped the check that each tool runs (term-rv9ucy.63295).
+- **Setup reads the version of a pacman package, and of an apt package on a system that is not in English.** Before, it could not read that version, so each run installed every such package again (term-rv9ucy.37650).
+- **Setup no longer asks to update a Homebrew formula that is current.** Homebrew adds a revision to some versions, such as `1.25.0_2` for wget. Setup compared it with `1.25.0`, so it asked in each run (term-rv9ucy.63295).
+- **The `cli-tools` guide for coding agents comes from basicly v0.81.6.** It now names `gh`, `gitleaks`, `hyperfine`, `duckdb`, `podman` and `actionlint`, each with the task it is for. It no longer names `sd`, `xh` and `typos`: it gives `sed` for a replacement and `curl` for an HTTP call. A test now fails when setup installs a command-line tool that neither the guide nor a short list with reasons names (term-rv9ucy.83356).
+- **The README is shorter.** It holds what the setup is, the install, the quick setup, the tool list, the build badges and the license. The install folders and the notes about downloads that setup does not check are in [What gets installed](docs/what-gets-installed.md), and all options are in the [User guide](docs/user-guide.md) (term-rv9ucy.39326).
+- **Not in this release:** a test of `--just`, `--direnv` and `--git-lfs` with a real install. Only unit tests cover these options. Setup was not tested on Fedora and Arch (term-rv9ucy.80761).
+- **For contributors: the repository uses basicly v0.81.6** (term-rv9ucy.83356).
+
+### Commit delta (auto-generated)
+
+- chore(release): bump package version for v0-35-0 (term-rv9ucy.80761) (01e9365)
+- docs(readme): correct the first steps after setup (term-rv9ucy.39326) (61f08ca)
+- docs(readme): keep only what a new user needs (term-rv9ucy.39326) (bf5e318)
+- docs(setup): name the copies that a later run updates (term-rv9ucy.11849) (b96f8c3)
+- test(setup): prove that setup passes each requested tool on (term-rv9ucy.11849) (ac78659)
+- feat(setup): drop four tools and make three optional (term-rv9ucy.11849) (5c368cc)
+- test(guide): read each package list that setup installs from (term-rv9ucy.83356) (0be3c4c)
+- chore(basicly): install the released basicly v0-81-6 (term-rv9ucy.83356) (43eaf90)
+- test(guide): compare the tools that setup installs with the guide (term-rv9ucy.83356) (af0e210)
+- docs(guide): say what a run without sudo installs and updates (term-rv9ucy.63295) (27b78bd)
+- fix(setup): compare the homebrew revision and count a wezterm install as a change (term-rv9ucy.63295) (30e30c1)
+- test(setup): ask homebrew only for a real update and count a wezterm install (term-rv9ucy.63295) (0029d35)
+- docs(readme): join two short paragraphs to stay within the line limit (term-rv9ucy.37650) (2e2ee89)
+- fix(setup): report only a package that changed and read each version in english (term-rv9ucy.37650) (684592d)
+- fix(setup): check the tools after a package install and show both in status (term-rv9ucy.37650) (abd2aac)
+- feat(setup): install bubblewrap and socat on a plain linux host (term-rv9ucy.37650) (c9084bb)
+- docs(readme): name the linux host packages and the tools for a person (term-xmmt44) (7b0d375)
+- docs(readme): correct the sandbox and fzf and lazygit and ci lines (term-xmmt44) (8a247b8)
+- fix(setup): name the new shell at each end of a run (term-bi2god) (55640f0)
+- fix(setup): name the new shell also after a failed step and a config run (term-bi2god) (20c3e40)
+- fix(setup): name a new shell only after a new zshrc and never a wsl restart (term-bi2god) (b99a8ea)
+- fix(setup): name each kept config file and only a changed path (term-bi2god) (a9b90e0)
+- fix(terminal): name a failed check after setup and do not claim an update (term-mh3ibc) (01d889b)
+- feat(terminal): start the status check only from a checked wheel (term-mh3ibc) (e939963)
+
 ## v0.34.0 - 2026-12-24
 
 Delta: v0.33.0..v0.34.0
