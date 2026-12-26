@@ -82,9 +82,7 @@ On Windows, setup adds each of these folders to your user PATH. It installs no s
 
 `git`, `curl` and `wget` must be present before you run setup. Setup also writes the config files for these tools. When the `~/.claude` folder exists, it adds a status line and two skills for Claude Code.
 
-To see the path of each installed tool, run setup with `--only report`.
-
-[What gets installed](docs/what-gets-installed.md) gives each tool's version, its source on each platform, and how a coding agent benefits from it.
+To see the path of each installed tool, run setup with `--only report`. [What gets installed](docs/what-gets-installed.md) gives each tool's version, its source on each platform, and how a coding agent benefits from it.
 
 ## Documentation
 
