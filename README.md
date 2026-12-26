@@ -1,10 +1,16 @@
 # terminal
 
-One command sets up the same terminal for coding agents on Windows, WSL, Linux and macOS: WezTerm, zsh, tmux, starship, the command-line tools that agents use, Python 3.14 and Node.js 26. It needs no admin rights, and you can run it again at any time.
+One command sets up the same terminal for coding agents on Windows, WSL, Linux and macOS: WezTerm, zsh, tmux, starship, the command-line tools that agents use, Python 3.14 and Node.js 26. You can run it again at any time. On Windows, setup itself needs no admin rights.
+
+[![quality gates](https://github.com/niksavis/terminal/actions/workflows/quality-gates.yml/badge.svg?branch=main)](https://github.com/niksavis/terminal/actions/workflows/quality-gates.yml?query=branch%3Amain)
+[![repository gates](https://github.com/niksavis/terminal/actions/workflows/basicly-gates.yml/badge.svg?branch=main)](https://github.com/niksavis/terminal/actions/workflows/basicly-gates.yml?query=branch%3Amain)
+[![install test](https://github.com/niksavis/terminal/actions/workflows/e2e-install.yml/badge.svg?branch=main)](https://github.com/niksavis/terminal/actions/workflows/e2e-install.yml?query=branch%3Amain)
+
+## Install
 
 > **Windows needs WSL.** On Windows, setup installs the Linux tools into WSL 2 with an Ubuntu or Debian distro. Without WSL, setup stops and installs nothing. Installing WSL needs administrator rights once: follow [Windows and WSL setup](docs/windows-wsl-setup.md) first.
 
-## Install
+`git`, `curl` and `wget` must be present before you run setup. On macOS, Homebrew too.
 
 Windows (PowerShell or pwsh):
 
@@ -18,29 +24,30 @@ WSL, Linux or macOS:
 curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install.sh | sh
 ```
 
-These commands install the latest release. CI tests setup on Linux before each release and every week. It tests setup on Windows and macOS only when a maintainer starts that test by hand. Run from Windows, setup sets up the Windows host and the default WSL distro together. Run inside WSL, it sets up only that distro. For cmd and Git Bash, see [Start commands](docs/what-gets-installed.md#start-commands).
+These commands install the latest release. Run from Windows, setup sets up the Windows host and the default WSL distro together. Run inside WSL, it sets up only that distro. For cmd and Git Bash, see [Start commands](docs/what-gets-installed.md#start-commands).
 
-To add options, put them at the end of the command. This example asks no questions and installs all coding agents (Claude Code, Copilot CLI, Codex):
+## Quick setup and use
 
-```powershell
-& ([scriptblock]::Create((irm https://github.com/niksavis/terminal/releases/latest/download/install.ps1))) --unattended --agents all
-```
+1. To install the coding agents too (Claude Code, Copilot CLI and Codex), add `--agents all`:
 
-```bash
-curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install.sh | sh -s -- --unattended --agents all
-```
+   ```powershell
+   & ([scriptblock]::Create((irm https://github.com/niksavis/terminal/releases/latest/download/install.ps1))) --agents all
+   ```
 
-| Option | What it does |
+   ```bash
+   curl -LsSf https://github.com/niksavis/terminal/releases/latest/download/install.sh | sh -s -- --agents all
+   ```
+
+2. Close your terminal and open WezTerm. On Windows it opens your WSL distro.
+3. Keep the setup current with these commands:
+
+| Command | What it does |
 | --- | --- |
-| `--update` | also upgrade the WSL distro packages; every run already updates the tools that setup installed |
-| `--unattended` | never ask a question and take the safe answer |
-| `--agents all` | also install Claude Code, Copilot CLI and Codex, or name some: `--agents claude,codex`. Setup also installs the `agents` command, on macOS too |
-| `--herdr` | also install herdr in WSL, on Linux and on macOS. With `--agents`, also link herdr to each named agent |
-| `--just`, `--direnv`, `--git-lfs` | also install that tool. A later run updates a copy that setup installed, also without the option |
-| `--only report` | show what is installed, with versions, then stop |
-| `--dry-run` | show each step and change nothing |
+| `terminal status` | shows each tool with its version, and what is out of date |
+| `terminal update` | updates the tools and the coding agents |
+| `agents status` | shows the version of each coding agent, only with `--agents` |
 
-All options are in the [User guide](docs/user-guide.md#cli-options). To update later, run `terminal update` (from v0.24.0 on); `terminal status` shows what is out of date, and `agents status` and `agents update` cover the coding agents ([details](docs/user-guide.md#the-agents-command)). In WSL, on Linux and on macOS, `install.sh` of a release checks the sha256 of setup before setup starts, and setup checks the sha256 of the agent installers ([details](docs/what-gets-installed.md#checked-downloads)). These parts are not checked, among others: the first download of `install.sh` itself, a run from a branch, a run from Windows, and the update that the Codex daemon does in the background. These PyPI packages have no fixed version: PyYAML, the packages that Rich needs, setuptools for a run from the source archive, and for img-zoom Pillow, opencv-python-headless, NumPy, hatchling and the packages that hatchling needs. Rich has a fixed version, but no checksum. To free disk space from old tool caches, see [the cache cleanup command](docs/user-guide.md#the-cache-cleanup-command).
+All options are in the [User guide](docs/user-guide.md#cli-options), also `--dry-run`, which shows each step and changes nothing.
 
 ## What you get
 
@@ -69,31 +76,9 @@ All options are in the [User guide](docs/user-guide.md#cli-options). To update l
 1. Run from Windows, setup does not install WezTerm in WSL: the WezTerm on Windows opens WSL. Run inside WSL, setup installs WezTerm there when it is missing.
 2. On Linux only. macOS has its own sandbox and needs neither.
 
-Where setup puts the tools:
-
-| Platform | Folder |
-| --- | --- |
-| Windows host | command-line tools and starship: `%LOCALAPPDATA%\Programs\terminal-tools\bin`. WezTerm: `%LOCALAPPDATA%\Programs\WezTerm`, with a WezTerm entry in the Start menu. Node.js: `%LOCALAPPDATA%\Programs\nodejs`. uv, Python and Claude Code: `%USERPROFILE%\.local\bin`. Codex: `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`. Copilot CLI: the Node.js folder |
-| WSL | `~/.local/bin`, also for the coding agents. zsh, tmux, bubblewrap, socat and the container packages come from apt |
-| Linux | the package manager. uv, Python, yq and the tools that the package manager does not have: `~/.local/bin`. Node.js: `~/.local`. lazygit: `/usr/local/bin` |
-| macOS | Homebrew. uv and Python: `~/.local/bin`. Node.js: `~/.local`. lazygit: `/usr/local/bin` |
-
-On Windows, setup adds each of these folders to your user PATH. It installs no second WezTerm when one is already on PATH or in `C:\Program Files`. At the end, setup prints where WezTerm is installed. A copy that winget installed stays as it is. To replace it with the setup copy, add `--winget-versions replace`. Setup never changes a copy that needs administrator rights.
-
-`git`, `curl` and `wget` must be present before you run setup. Setup also writes the config files for these tools. When the `~/.claude` folder exists, it adds a status line and two skills for Claude Code.
-
-To see the path of each installed tool, run setup with `--only report`. [What gets installed](docs/what-gets-installed.md) gives each tool's version, its source on each platform, and how a coding agent benefits from it.
-
 ## Documentation
 
-| Document | For |
-| --- | --- |
-| [What gets installed](docs/what-gets-installed.md) | Every tool and config file, versions, sources, and what each shell sets up |
-| [Windows and WSL setup](docs/windows-wsl-setup.md) | Prerequisites, and how to install WSL and Ubuntu |
-| [User guide](docs/user-guide.md) | Update and check, all options, shortcuts, the prompt, the Claude status line, troubleshooting |
-| [Cheat sheet](https://niksavis.github.io/terminal/) | Linux commands, and shell, tmux and WezTerm shortcuts on one page |
-| [Contributing](docs/contributing.md) | Change this repository: setup, tests, layout |
-| [Releases](docs/releases.md) | Cut a release, and test unreleased `main` |
+[What gets installed](docs/what-gets-installed.md) · [Windows and WSL setup](docs/windows-wsl-setup.md) · [User guide](docs/user-guide.md) · [Cheat sheet](https://niksavis.github.io/terminal/) · [Contributing](docs/contributing.md) · [Releases](docs/releases.md)
 
 ## License
 
