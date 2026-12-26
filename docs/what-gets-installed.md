@@ -141,7 +141,11 @@ A rerun installs a missing tool and skips a current tool. A tool that setup inst
 | hyperfine | `hyperfine` | Times commands over many runs and compares them, with `--export-json` for the numbers. | The agent measures a speed claim before it reports it. |
 | duckdb | `duckdb` | Runs SQL over JSON, CSV and Parquet files. | The agent answers a question about a log or data file with one query. |
 
-Setup no longer installs `xh`, `sd`, `typos` and `tree`. A new setup installs none of them. An update leaves a copy that is there as it is: setup does not remove it, does not update it and does not list it. Setup installs just, direnv and git-lfs only with `--just`, `--direnv` and `--git-lfs`. When setup installed one of these three before, a later run updates it, also without the option. A copy from another source stays as it is. On Linux and macOS, setup updates the copy of the package manager, and on Linux also the one in `~/.local/bin`.
+Setup no longer installs `xh`, `sd`, `typos` and `tree`. A new setup installs none of them. An update leaves a copy that is there as it is: setup does not remove it, does not update it and does not list it. Setup installs just, direnv and git-lfs only with `--just`, `--direnv` and `--git-lfs`. When one of these three is already there, a later run updates it, also without the option:
+
+- In WSL, setup by default puts the latest release into `~/.local/bin`, also when the copy that is there came from apt.
+- On a Linux host, setup updates the copy of the package manager or the copy in `~/.local/bin`. On macOS, it updates the Homebrew copy. A copy from another source stays as it is.
+- On the Windows host, setup updates the just that it installed. It replaces a winget copy only when you agree or add `--winget-versions replace`. A copy from another source stays as it is.
 
 ### Structured data and HTTP
 
