@@ -37,10 +37,10 @@ def bare_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return local
 
 
-def _linux() -> PlatformInfo:
+def _host(os: OperatingSystem, manager: PackageManager) -> PlatformInfo:
     return PlatformInfo(
-        os=OperatingSystem.LINUX,
-        package_manager=PackageManager.APT,
+        os=os,
+        package_manager=manager,
         is_wsl_available=False,
         is_wsl_default_debian_family=False,
         wsl_distribution=None,
@@ -51,12 +51,18 @@ def _linux() -> PlatformInfo:
     )
 
 
-def _verify(*, no_sudo: bool) -> Runner:
+def _linux() -> PlatformInfo:
+    return _host(OperatingSystem.LINUX, PackageManager.APT)
+
+
+def _verify(
+    *, no_sudo: bool, platform_info: PlatformInfo | None = None, in_wsl: bool = False
+) -> Runner:
     runner = Runner(reporter=CapturingReporter())
-    with mock.patch.object(cli, "is_running_in_wsl", return_value=False):
+    with mock.patch.object(cli, "is_running_in_wsl", return_value=in_wsl):
         cli.verify_tools_run(
             runner,
-            _linux(),
+            platform_info or _linux(),
             include_starship=False,
             selected_agents=[],
             herdr=False,
@@ -98,3 +104,38 @@ def test_a_tool_that_runs_is_reported_with_its_version(bare_home: Path) -> None:
 
     assert runner.failures == []
     assert ("success", "host:node runs (v26.13.1)") in runner.reporter.messages  # type: ignore[attr-defined]
+
+
+def test_a_linux_host_checks_that_the_agent_sandbox_tools_run(bare_home: Path) -> None:
+    _tool(bare_home, "bwrap", 'test "$1" = --version && echo "bubblewrap 0.9.0"')
+    _tool(bare_home, "socat", 'test "$1" = -V && echo "socat by Gerhard Rieger"')
+
+    runner = _verify(no_sudo=False)
+
+    messages = runner.reporter.messages  # type: ignore[attr-defined]
+    assert ("success", "host:bwrap runs (bubblewrap 0.9.0)") in messages
+    assert ("success", "host:socat runs (socat by Gerhard Rieger)") in messages
+
+
+@pytest.mark.usefixtures("bare_home")
+def test_a_missing_agent_sandbox_tool_is_a_failed_step_on_a_linux_host() -> None:
+    runner = _verify(no_sudo=False)
+
+    assert {"run host:bwrap", "run host:socat"} <= set(runner.failures)
+
+
+@pytest.mark.usefixtures("bare_home")
+@pytest.mark.parametrize(
+    ("platform_info", "in_wsl"),
+    [
+        (_host(OperatingSystem.MACOS, PackageManager.HOMEBREW), False),
+        (_host(OperatingSystem.LINUX, PackageManager.APT), True),
+    ],
+)
+def test_macos_and_wsl_do_not_ask_for_the_agent_sandbox_tools(
+    platform_info: PlatformInfo, in_wsl: bool
+) -> None:
+    runner = _verify(no_sudo=False, platform_info=platform_info, in_wsl=in_wsl)
+
+    assert not [name for name in runner.failures if "bwrap" in name or "socat" in name]
+    assert [name for name in runner.failures if name.endswith(":node")]

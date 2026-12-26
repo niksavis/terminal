@@ -61,11 +61,13 @@ All options are in the [User guide](docs/user-guide.md#cli-options). To update l
 | uv, Python 3.14 | Python and Python tools | ✓ | ✓ | ✓ |
 | Node.js 26 | JavaScript runtime and npm | ✓ | ✓ | ✓ |
 | img-zoom | Lets an agent read small text in an image | ✓ | ✓ | ✓ |
-| podman, bubblewrap, socat | Containers, and the sandbox of Claude Code and Codex | ✗ | ✓ | ✗ |
+| podman | Containers | ✗ | ✓ | ✗ |
+| bubblewrap, socat | The sandbox of Claude Code and Codex | ✗ | ✓ | (2) |
 | Claude Code, Copilot CLI, Codex | Coding agents, only with `--agents` | ✓ | ✓ | ✓ |
 | herdr | Keeps coding agents running and shows their state, only with `--herdr` | ✗ | ✓ | ✓ |
 
 1. Run from Windows, setup does not install WezTerm in WSL: the WezTerm on Windows opens WSL. Run inside WSL, setup installs WezTerm there when it is missing.
+2. On Linux only. macOS has its own sandbox and needs neither.
 
 Where setup puts the tools:
 

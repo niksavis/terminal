@@ -733,6 +733,8 @@ def test_a_failed_shell_tool_costs_that_tool_and_the_rest_still_install() -> Non
         "gnupg",
         "xz-utils",
         "libatomic1",
+        "bubblewrap",
+        "socat",
     ]
     assert runner.failures == ["install tmux"]
 
@@ -740,12 +742,12 @@ def test_a_failed_shell_tool_costs_that_tool_and_the_rest_still_install() -> Non
 @pytest.mark.parametrize(
     ("manager", "expected"),
     [
-        (PackageManager.APT, ["gnupg", "xz-utils", "libatomic1"]),
-        (PackageManager.DNF, ["gnupg2", "xz", "libatomic"]),
-        (PackageManager.PACMAN, ["gnupg", "xz"]),
+        (PackageManager.APT, ["gnupg", "xz-utils", "libatomic1", "bubblewrap", "socat"]),
+        (PackageManager.DNF, ["gnupg2", "xz", "libatomic", "bubblewrap", "socat"]),
+        (PackageManager.PACMAN, ["gnupg", "xz", "bubblewrap", "socat"]),
     ],
 )
-def test_a_bare_linux_gets_what_wezterm_and_node_need(
+def test_a_bare_linux_gets_what_wezterm_node_and_the_agent_sandbox_need(
     manager: PackageManager, expected: list[str]
 ) -> None:
     runner = FailingPackageRunner([])
@@ -2167,9 +2169,19 @@ def test_wezterm_location_names_the_user_install(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("manager", "command"),
     [
-        (PackageManager.APT, "sudo apt-get install -y zsh tmux git curl wget"),
-        (PackageManager.PACMAN, "sudo pacman -S --noconfirm zsh tmux git curl wget"),
-        (PackageManager.DNF, "sudo dnf install -y zsh tmux git curl wget"),
+        (
+            PackageManager.APT,
+            "sudo apt-get install -y zsh tmux git curl wget gnupg xz-utils libatomic1 "
+            "bubblewrap socat",
+        ),
+        (
+            PackageManager.PACMAN,
+            "sudo pacman -S --noconfirm zsh tmux git curl wget gnupg xz bubblewrap socat",
+        ),
+        (
+            PackageManager.DNF,
+            "sudo dnf install -y zsh tmux git curl wget gnupg2 xz libatomic bubblewrap socat",
+        ),
     ],
 )
 def test_no_sudo_skips_the_shell_tools_and_prints_their_install_command(

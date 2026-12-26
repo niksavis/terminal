@@ -1673,13 +1673,13 @@ def _require_interactive_stdin_for_sudo(runner: Runner) -> None:
     )
 
 
+AGENT_SANDBOX_PACKAGES = ("bubblewrap", "socat")
 WSL_SYSTEM_PACKAGES = (
     "zsh",
     "tmux",
     "tree",
     "podman",
-    "bubblewrap",
-    "socat",
+    *AGENT_SANDBOX_PACKAGES,
     "libatomic1",
     "xz-utils",
 )
@@ -1998,10 +1998,30 @@ def ensure_shell_tools(runner: Runner, platform: PlatformInfo, *, no_sudo: bool 
             "gnupg",
             "xz-utils",
             "libatomic1",
+            *AGENT_SANDBOX_PACKAGES,
         ],
         PackageManager.HOMEBREW: ["zsh", "tmux", "git", "curl", "wget"],
-        PackageManager.PACMAN: ["zsh", "tmux", "git", "curl", "wget", "gnupg", "xz"],
-        PackageManager.DNF: ["zsh", "tmux", "git", "curl", "wget", "gnupg2", "xz", "libatomic"],
+        PackageManager.PACMAN: [
+            "zsh",
+            "tmux",
+            "git",
+            "curl",
+            "wget",
+            "gnupg",
+            "xz",
+            *AGENT_SANDBOX_PACKAGES,
+        ],
+        PackageManager.DNF: [
+            "zsh",
+            "tmux",
+            "git",
+            "curl",
+            "wget",
+            "gnupg2",
+            "xz",
+            "libatomic",
+            *AGENT_SANDBOX_PACKAGES,
+        ],
     }
     if no_sudo and platform.package_manager in SUDO_PACKAGE_MANAGERS:
         names = packages[platform.package_manager]

@@ -233,7 +233,7 @@ def _report_status(runner: Runner, label: str, ok: bool, detail: str = "") -> No
 
 
 WINDOWS_RUNTIMES = ("uv", "python", "node")
-VERSION_FLAGS = {"tmux": "-V"}
+VERSION_FLAGS = {"tmux": "-V", "socat": "-V"}
 NO_VERSION = frozenset({"img-zoom", "trun"})
 CLI_TOOLS_SKILL_FILE = ".claude/skills/cli-tools/SKILL.md"
 SHELL_TOOLS = (
@@ -267,6 +267,7 @@ SHELL_TOOLS = (
     "python3",
     "node",
 )
+AGENT_SANDBOX_TOOLS = ("bwrap", "socat")
 WINDOWS_REPORT_COMMANDS = ("trun",)
 WINDOWS_STATUS_UNVERSIONED = {"img-zoom": "img-zoom.exe", "trun": "trun.cmd"}
 WSL_REPORT_FILES = (
@@ -377,6 +378,12 @@ def _report_herdr_integrations(
             )
 
 
+def _host_tools(platform_info: platform.PlatformInfo) -> tuple[str, ...]:
+    if platform_info.os == platform.OperatingSystem.LINUX:
+        return ("wezterm", *SHELL_TOOLS, *AGENT_SANDBOX_TOOLS)
+    return ("wezterm", *SHELL_TOOLS)
+
+
 def _shell_agent_path(runner: Runner, agent: str, *, wsl_distro: str | None) -> str | None:
     script = agents.present_query(agent) + '; echo "$found"'
     command = ["sh", "-c", script]
@@ -467,7 +474,7 @@ def verify_tools_run(  # noqa: PLR0913
     in_wsl = is_running_in_wsl()
     windows_host = platform_info.os == platform.OperatingSystem.WINDOWS and not in_wsl
     shell_side = in_wsl or windows_host
-    commands: list[str] = list(SHELL_TOOLS) if shell_side else ["wezterm", *SHELL_TOOLS]
+    commands: list[str] = list(SHELL_TOOLS if shell_side else _host_tools(platform_info))
     if include_starship:
         commands.append("starship")
     if herdr:
@@ -700,7 +707,7 @@ def _print_host_report(
     *,
     include_starship: bool,
 ) -> None:
-    for command in ("wezterm", *SHELL_TOOLS):
+    for command in _host_tools(platform_info):
         path = _host_command_path(runner, command)
         version = _host_version(runner, command, path) if path else ""
         _report_tool(runner, f"host:{command}", command, path or "", version)
