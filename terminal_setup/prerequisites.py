@@ -335,6 +335,9 @@ def _brew_package_versions(runner: Runner, package: str) -> tuple[str | None, st
             formulae = payload.get("formulae", [])
             if formulae:
                 latest = formulae[0].get("versions", {}).get("stable")
+                revision = formulae[0].get("revision")
+                if latest and revision:
+                    latest = f"{latest}_{revision}"
             casks = payload.get("casks", [])
             if latest is None and casks:
                 cask_version = casks[0].get("version")
@@ -2565,6 +2568,8 @@ def ensure_wezterm(
         return
     if platform.os == OperatingSystem.MACOS and platform.package_manager == PackageManager.HOMEBREW:
         runner.run(["brew", "install", "--cask", "wezterm"])
+        if not runner.dry_run:
+            runner.reporter.info("installed wezterm")
         return
     if platform.os != OperatingSystem.LINUX:
         return
@@ -2633,3 +2638,5 @@ def _ensure_wezterm_appimage(runner: Runner) -> None:
         'rm -rf "$tmp"'
     )
     runner.run(["sh", "-c", script], interactive=True)
+    if not runner.dry_run:
+        runner.reporter.info("installed wezterm")

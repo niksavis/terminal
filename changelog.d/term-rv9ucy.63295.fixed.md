@@ -1,0 +1,2 @@
+- **Setup no longer asks to update a Homebrew formula that is current.** Homebrew adds a revision to some versions, such as `1.25.0_2` for wget. Setup compared it with `1.25.0`, so it asked in each run (term-rv9ucy.63295).
+- **A new WezTerm counts as a change on macOS and as an AppImage.** When setup installed only WezTerm, it reported that nothing changed and skipped the check that each tool runs (term-rv9ucy.63295).

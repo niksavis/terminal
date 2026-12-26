@@ -355,7 +355,7 @@ When a config file differs from the template, setup keeps the old file as `<file
 
 ### Common baseline (all supported platforms)
 
-- Core shell tools: `zsh`, `tmux`, `git`, `curl`, `wget`, and on apt, dnf and pacman the gpg and xz packages (`gnupg` and `xz-utils` on apt, `gnupg2` and `xz` on dnf, `gnupg` and `xz` on pacman). The WezTerm apt key needs gpg, and the Node.js archive needs xz. Node.js 26 also needs libatomic: `libatomic1` on apt, `libatomic` on dnf; on pacman, `gcc-libs` ships it.
+- Core shell tools: `zsh`, `tmux`, `git`, `curl`, `wget`, and on apt, dnf and pacman the gpg and xz packages (`gnupg` and `xz-utils` on apt, `gnupg2` and `xz` on dnf, `gnupg` and `xz` on pacman). The same three package managers also install `bubblewrap` and `socat`, for the sandbox of Claude Code and Codex. The WezTerm apt key needs gpg, and the Node.js archive needs xz. Node.js 26 also needs libatomic: `libatomic1` on apt, `libatomic` on dnf; on pacman, `gcc-libs` ships it.
 - After the installs, setup runs the version command of each tool it installed. A tool that is missing or does not start counts as a failed step, so `Setup complete.` means every tool runs. With `--no-sudo`, a tool that setup skipped is reported as not installed.
 - Command-line tools for agents and people: `git-lfs`, `direnv`, `just`, `fd`/`fd-find`, `bat`, `ripgrep`, `jq`, `yq`, `shellcheck`, `tree`, `xh`, `ast-grep`, `sd`, `git-delta`, `typos`, `gitleaks`, `hyperfine`, `duckdb`, `gh`, `uv`
 - Command-line tools for a person: `lazygit` and `fzf`. Without options, each opens a screen and waits for a key. An agent uses `fzf --filter`, which prints the matches and stops
