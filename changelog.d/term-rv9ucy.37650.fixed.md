@@ -1,0 +1,1 @@
+- **A package from the package manager counts as a change on Linux and macOS.** When setup installed only such a package, it reported that nothing changed and skipped the check that each tool runs. Now the summary names the package and the check runs (term-rv9ucy.37650).

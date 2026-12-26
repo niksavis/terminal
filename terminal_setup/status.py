@@ -11,7 +11,14 @@ _VERSION = re.compile(r"\d+(?:\.\d+)+")
 _DATED = re.compile(r"\b(\d{8})-(\d{6})-[0-9a-f]+\b")
 _WEZTERM_REPO = "wezterm/wezterm"
 _UV_REPO = "astral-sh/uv"
-APT_TOOLS = ("zsh", "tmux", "git", "tree")
+APT_TOOLS = {
+    "zsh": "zsh",
+    "tmux": "tmux",
+    "git": "git",
+    "tree": "tree",
+    "bwrap": "bubblewrap",
+    "socat": "socat",
+}
 RUNTIMES = ("python", "python3")
 NODE = "node"
 

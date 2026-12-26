@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import subprocess
 import sys
@@ -12,7 +13,7 @@ from unittest import mock
 import pytest
 
 from terminal_setup import prerequisites as prerequisites_module
-from terminal_setup import release_install
+from terminal_setup import progress, release_install
 from terminal_setup.platform import (
     OperatingSystem,
     PackageManager,
@@ -896,6 +897,21 @@ def test_install_package_apt_skips_when_up_to_date() -> None:
     install_package(cast(Runner, runner), PackageManager.APT, "ripgrep")
 
     assert ["sudo", "apt-get", "install", "-y", "ripgrep"] not in runner.commands
+
+
+@pytest.mark.parametrize(("dry_run", "changed"), [(False, True), (True, False)])
+def test_an_installed_package_counts_as_a_change_of_the_run(
+    tmp_path: Path, dry_run: bool, changed: bool
+) -> None:
+    runner = FakeRunner(outputs={("apt-cache", "show", "bubblewrap"): (0, "")})
+    runner.dry_run = dry_run
+    reporter = progress.PhasedReporter(progress.PlainDisplay(io.StringIO()), tmp_path / "log", 1)
+    reporter.phase("Tools", "Linux")
+
+    with mock.patch.object(runner, "reporter", reporter):
+        install_package(cast(Runner, runner), PackageManager.APT, "bubblewrap")
+
+    assert reporter.changed() is changed
 
 
 def test_install_package_apt_prompts_on_update_and_installs_when_yes() -> None:

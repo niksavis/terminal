@@ -777,9 +777,12 @@ def _release_state_version(
     return tag if printed and printed in version else version
 
 
-def _status_host(runner: Runner) -> list[tool_status.Installed | None]:
+def _status_host(
+    runner: Runner, platform_info: platform.PlatformInfo
+) -> list[tool_status.Installed | None]:
+    tools = ("wezterm", *SHELL_TOOLS) if is_running_in_wsl() else _host_tools(platform_info)
     items: list[tool_status.Installed | None] = []
-    for command in ("wezterm", *SHELL_TOOLS, "starship", "herdr"):
+    for command in (*tools, "starship", "herdr"):
         path = _host_command_path(runner, command)
         version = _host_version(runner, command, path) if path else ""
         version = _release_state_version(command, version, release_install.STATE_DIR)
@@ -829,11 +832,20 @@ def _status_windows(
 def _apt_latest(runner: Runner, platform_info: platform.PlatformInfo, side: str) -> dict[str, str]:
     if side not in {"WSL", "Linux"}:
         return {}
-    script = ["sh", "-c", f"apt-cache policy {' '.join(tool_status.APT_TOOLS)} 2>/dev/null"]
+    script = [
+        "sh",
+        "-c",
+        f"apt-cache policy {' '.join(tool_status.APT_TOOLS.values())} 2>/dev/null",
+    ]
     if side == "WSL" and not is_running_in_wsl():
         script = wsl_exec_command(platform_info.wsl_distribution or "Ubuntu", script)
     result = runner.run(script, check=False, dry_run_safe=True)
-    return tool_status.apt_candidates(result.stdout or "")
+    candidates = tool_status.apt_candidates(result.stdout or "")
+    return {
+        command: candidates[package]
+        for command, package in tool_status.APT_TOOLS.items()
+        if package in candidates
+    }
 
 
 def _print_status_side(
@@ -885,7 +897,7 @@ def print_status(
     if platform_info.os == platform.OperatingSystem.MACOS:
         side = "macOS"
     _status_say(f"{side}: reading the installed tool versions...")
-    _print_status_side(runner, platform_info, side, _status_host(runner), lookups)
+    _print_status_side(runner, platform_info, side, _status_host(runner, platform_info), lookups)
     return 0
 
 

@@ -228,6 +228,8 @@ def install_package(
         command = wsl_exec_command(wsl_distro, command)
 
     runner.run(command, interactive=package_manager in SUDO_PACKAGE_MANAGERS)
+    if not runner.dry_run:
+        runner.reporter.info(f"installed {package}")
 
 
 def _package_install_command(package_manager: PackageManager, package: str) -> list[str]:
