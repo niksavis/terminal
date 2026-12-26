@@ -1,6 +1,6 @@
 # User guide
 
-This guide is for a person who uses the terminal setup every day. To install, see the [README](../README.md). For the list of tools, see [What gets installed](what-gets-installed.md).
+This guide is for a person who uses the terminal setup every day. To install, see the [README](../README.md). For the list of tools, see [What gets installed](what-gets-installed.md). The [Cheat sheet](https://niksavis.github.io/terminal/) has the Linux commands and the shell, tmux and WezTerm shortcuts on one page.
 
 ## Install options
 
@@ -196,7 +196,7 @@ WezTerm and tmux shortcuts in this guide are project-defined keybindings from [`
 
 ### The terminal command
 
-Setup installs the `terminal` command on every run. `terminal status` prints one table for each side: each tool that setup installs, its installed version, its latest release and a state: `ok`, `update`, `missing` or `unknown` (the latest version could not be read). After the tools, it prints the `agents status` table when the `agents` command is installed.
+Setup installs the `terminal` command on every run, from v0.24.0 on. With an older release, run the install command once to get it. `terminal status` prints one table for each side: each tool that setup installs, its installed version, its latest release and a state: `ok`, `update`, `missing` or `unknown` (the latest version could not be read). After the tools, it prints the `agents status` table when the `agents` command is installed.
 
 ```bash
 terminal status

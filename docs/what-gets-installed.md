@@ -13,6 +13,7 @@ Read these limits before you plan a roll-out:
 - **Setup needs `git`, `curl` and `wget` before it starts.** It does not install them. When one is missing, setup stops and names it.
 - **Setup needs a package manager outside Windows.** On macOS it needs Homebrew, and on Linux `apt`, `pacman` or `dnf`. On Windows, `winget` is optional. Setup uses `winget` only to find tools that are already installed.
 - **lazygit needs `sudo` on macOS and on Linux outside WSL.** Setup installs lazygit into `/usr/local/bin` there. Add `--no-sudo` to install it into `~/.local/bin`.
+- **Automatic tests of setup run on Linux only.** CI runs them before each release and every week. It tests setup on Windows and macOS only when a maintainer starts that test by hand.
 - **Setup does not pin versions.** Most tools come from their latest release on the day that you run setup. Two runs on two days can install two versions. See [Versions](#versions).
 
 ## What each run sets up
@@ -260,6 +261,17 @@ On WSL and on Debian or Ubuntu, setup links `fd` to `fdfind` and `bat` to `batca
 On Linux outside WSL, `--no-sudo` makes setup run no sudo command. It skips the package-manager tools and prints the command that installs zsh, tmux, git, curl, wget, gpg, xz, bubblewrap and socat, and with apt or dnf also libatomic. It puts lazygit into `~/.local/bin`, installs WezTerm as the nightly AppImage into `~/.local/bin`, and skips the default shell change.
 
 To see where each tool and agent is, run setup with `--only report`. It prints the path of each one.
+
+### Folders on each platform
+
+| Platform | Folder |
+| --- | --- |
+| Windows host | command-line tools and starship: `%LOCALAPPDATA%\Programs\terminal-tools\bin`. WezTerm: `%LOCALAPPDATA%\Programs\WezTerm`, with a WezTerm entry in the Start menu. Node.js: `%LOCALAPPDATA%\Programs\nodejs`. uv, Python and Claude Code: `%USERPROFILE%\.local\bin`. Codex: `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`. Copilot CLI: the Node.js folder |
+| WSL | `~/.local/bin`, also for the coding agents. zsh, tmux, bubblewrap, socat and the container packages come from apt |
+| Linux | the package manager. uv, Python, yq and the tools that the package manager does not have: `~/.local/bin`. Node.js: `~/.local`. lazygit: `/usr/local/bin` |
+| macOS | Homebrew. uv and Python: `~/.local/bin`. Node.js: `~/.local`. lazygit: `/usr/local/bin` |
+
+On Windows, setup adds each of these folders to your user PATH. It installs no second WezTerm when one is already on PATH or in `C:\Program Files`. A copy that winget installed stays as it is. To replace it with the setup copy, add `--winget-versions replace`. Setup never changes a copy that needs administrator rights.
 
 ### Checked downloads
 
