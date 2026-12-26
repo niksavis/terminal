@@ -1683,6 +1683,7 @@ WSL_SYSTEM_PACKAGES = (
     "xz-utils",
 )
 _DOCKER_PACKAGES = ("docker.io", "docker-ce-cli")
+PODMAN_DOCKER_PACKAGE = "podman-docker"
 
 
 def _dpkg_installed(runner: Runner, packages: list[str], *, wsl_distro: str | None) -> set[str]:
@@ -1697,13 +1698,15 @@ def _dpkg_installed(runner: Runner, packages: list[str], *, wsl_distro: str | No
 
 def missing_wsl_system_packages(runner: Runner, *, wsl_distro: str | None) -> list[str]:
     installed = _dpkg_installed(
-        runner, [*WSL_SYSTEM_PACKAGES, *_DOCKER_PACKAGES, "podman-docker"], wsl_distro=wsl_distro
+        runner,
+        [*WSL_SYSTEM_PACKAGES, *_DOCKER_PACKAGES, PODMAN_DOCKER_PACKAGE],
+        wsl_distro=wsl_distro,
     )
     missing = [package for package in WSL_SYSTEM_PACKAGES if package not in installed]
-    if installed.isdisjoint({*_DOCKER_PACKAGES, "podman-docker"}) and not _command_available(
+    if installed.isdisjoint({*_DOCKER_PACKAGES, PODMAN_DOCKER_PACKAGE}) and not _command_available(
         runner, "docker", wsl_distro=wsl_distro
     ):
-        missing.append("podman-docker")
+        missing.append(PODMAN_DOCKER_PACKAGE)
     return missing
 
 
@@ -1808,6 +1811,39 @@ def ensure_wsl_system_packages(
     )
 
 
+WSL_TOOL_PACKAGES: tuple[str, ...] = (
+    "zsh",
+    "tmux",
+    "git",
+    "lazygit",
+    "git-lfs",
+    "direnv",
+    "curl",
+    "wget",
+    "gnupg",
+    "xz-utils",
+    "fzf",
+    "fd-find",
+    "bat",
+    "ripgrep",
+    "jq",
+    "yq",
+    "shellcheck",
+    "tree",
+    "xh",
+    "ast-grep",
+    "sd",
+    "just",
+    "git-delta",
+    "typos",
+    "gitleaks",
+    "hyperfine",
+    "duckdb",
+    "gh",
+    "uv",
+)
+
+
 def ensure_wsl_tools(  # noqa: PLR0913
     runner: Runner,
     platform: PlatformInfo,
@@ -1823,37 +1859,7 @@ def ensure_wsl_tools(  # noqa: PLR0913
         uninstall_system_versions=uninstall_system_versions,
         keep_system_versions=keep_system_versions,
     )
-    packages = [
-        "zsh",
-        "tmux",
-        "git",
-        "lazygit",
-        "git-lfs",
-        "direnv",
-        "curl",
-        "wget",
-        "gnupg",
-        "xz-utils",
-        "fzf",
-        "fd-find",
-        "bat",
-        "ripgrep",
-        "jq",
-        "yq",
-        "shellcheck",
-        "tree",
-        "xh",
-        "ast-grep",
-        "sd",
-        "just",
-        "git-delta",
-        "typos",
-        "gitleaks",
-        "hyperfine",
-        "duckdb",
-        "gh",
-        "uv",
-    ]
+    packages = list(WSL_TOOL_PACKAGES)
 
     if no_sudo:
         runner.reporter.info("Installing WSL tools into ~/.local without sudo.")
@@ -1984,46 +1990,48 @@ def _ensure_windows_command_in_path(
     return False
 
 
+SHELL_PACKAGES: dict[PackageManager, list[str]] = {
+    PackageManager.APT: [
+        "zsh",
+        "tmux",
+        "git",
+        "curl",
+        "wget",
+        "gnupg",
+        "xz-utils",
+        "libatomic1",
+        *AGENT_SANDBOX_PACKAGES,
+    ],
+    PackageManager.HOMEBREW: ["zsh", "tmux", "git", "curl", "wget"],
+    PackageManager.PACMAN: [
+        "zsh",
+        "tmux",
+        "git",
+        "curl",
+        "wget",
+        "gnupg",
+        "xz",
+        *AGENT_SANDBOX_PACKAGES,
+    ],
+    PackageManager.DNF: [
+        "zsh",
+        "tmux",
+        "git",
+        "curl",
+        "wget",
+        "gnupg2",
+        "xz",
+        "libatomic",
+        *AGENT_SANDBOX_PACKAGES,
+    ],
+}
+
+
 def ensure_shell_tools(runner: Runner, platform: PlatformInfo, *, no_sudo: bool = False) -> None:
     if platform.os == OperatingSystem.WINDOWS:
         return
-    packages = {
-        PackageManager.APT: [
-            "zsh",
-            "tmux",
-            "git",
-            "curl",
-            "wget",
-            "gnupg",
-            "xz-utils",
-            "libatomic1",
-            *AGENT_SANDBOX_PACKAGES,
-        ],
-        PackageManager.HOMEBREW: ["zsh", "tmux", "git", "curl", "wget"],
-        PackageManager.PACMAN: [
-            "zsh",
-            "tmux",
-            "git",
-            "curl",
-            "wget",
-            "gnupg",
-            "xz",
-            *AGENT_SANDBOX_PACKAGES,
-        ],
-        PackageManager.DNF: [
-            "zsh",
-            "tmux",
-            "git",
-            "curl",
-            "wget",
-            "gnupg2",
-            "xz",
-            "libatomic",
-            *AGENT_SANDBOX_PACKAGES,
-        ],
-    }
     if no_sudo and platform.package_manager in SUDO_PACKAGE_MANAGERS:
-        names = packages[platform.package_manager]
+        names = SHELL_PACKAGES[platform.package_manager]
         command = [*_package_install_command(platform.package_manager, names[0])[:-1], *names]
         runner.reporter.warn(
             "--no-sudo requested: skipping the shell tools. To install them, run: "
@@ -2032,7 +2040,7 @@ def ensure_shell_tools(runner: Runner, platform: PlatformInfo, *, no_sudo: bool 
         return
     if platform.package_manager == PackageManager.APT:
         update_packages(runner, PackageManager.APT)
-    for package in packages.get(platform.package_manager, []):
+    for package in SHELL_PACKAGES.get(platform.package_manager, []):
         attempt(
             runner,
             f"install {package}",
@@ -2040,122 +2048,115 @@ def ensure_shell_tools(runner: Runner, platform: PlatformInfo, *, no_sudo: bool 
         )
 
 
+HOST_EXTRA_PACKAGES: dict[PackageManager, list[str]] = {
+    PackageManager.APT: [
+        "git-lfs",
+        "direnv",
+        "fzf",
+        "fd-find",
+        "bat",
+        "ripgrep",
+        "jq",
+        "shellcheck",
+        "tree",
+        "xh",
+        "ast-grep",
+        "sd",
+        "just",
+        "git-delta",
+        "typos",
+        "hyperfine",
+        "uv",
+    ],
+    PackageManager.HOMEBREW: [
+        "git-lfs",
+        "direnv",
+        "fzf",
+        "fd",
+        "bat",
+        "ripgrep",
+        "jq",
+        "yq",
+        "shellcheck",
+        "tree",
+        "xh",
+        "ast-grep",
+        "sd",
+        "just",
+        "git-delta",
+        "typos-cli",
+        "gitleaks",
+        "hyperfine",
+        "duckdb",
+        "gh",
+        "uv",
+    ],
+    PackageManager.PACMAN: [
+        "git-lfs",
+        "direnv",
+        "fzf",
+        "fd",
+        "bat",
+        "ripgrep",
+        "jq",
+        "shellcheck",
+        "tree",
+        "xh",
+        "ast-grep",
+        "sd",
+        "just",
+        "git-delta",
+        "typos",
+        "hyperfine",
+        "uv",
+    ],
+    PackageManager.DNF: [
+        "git-lfs",
+        "direnv",
+        "fzf",
+        "fd-find",
+        "bat",
+        "ripgrep",
+        "jq",
+        "shellcheck",
+        "tree",
+        "xh",
+        "ast-grep",
+        "sd",
+        "just",
+        "git-delta",
+        "typos",
+        "hyperfine",
+        "uv",
+    ],
+}
+HOST_RELEASE_TOOLS = ("yq", "gitleaks", "duckdb", "gh")
+
+
 def ensure_host_cli_extras(
     runner: Runner, platform: PlatformInfo, *, no_sudo: bool = False
 ) -> None:
     if platform.os == OperatingSystem.WINDOWS:
         return
-    extras = {
-        PackageManager.APT: [
-            "git-lfs",
-            "direnv",
-            "fzf",
-            "fd-find",
-            "bat",
-            "ripgrep",
-            "jq",
-            "shellcheck",
-            "tree",
-            "xh",
-            "ast-grep",
-            "sd",
-            "just",
-            "git-delta",
-            "typos",
-            "hyperfine",
-            "uv",
-        ],
-        PackageManager.HOMEBREW: [
-            "git-lfs",
-            "direnv",
-            "fzf",
-            "fd",
-            "bat",
-            "ripgrep",
-            "jq",
-            "yq",
-            "shellcheck",
-            "tree",
-            "xh",
-            "ast-grep",
-            "sd",
-            "just",
-            "git-delta",
-            "typos-cli",
-            "gitleaks",
-            "hyperfine",
-            "duckdb",
-            "gh",
-            "uv",
-        ],
-        PackageManager.PACMAN: [
-            "git-lfs",
-            "direnv",
-            "fzf",
-            "fd",
-            "bat",
-            "ripgrep",
-            "jq",
-            "shellcheck",
-            "tree",
-            "xh",
-            "ast-grep",
-            "sd",
-            "just",
-            "git-delta",
-            "typos",
-            "hyperfine",
-            "uv",
-        ],
-        PackageManager.DNF: [
-            "git-lfs",
-            "direnv",
-            "fzf",
-            "fd-find",
-            "bat",
-            "ripgrep",
-            "jq",
-            "shellcheck",
-            "tree",
-            "xh",
-            "ast-grep",
-            "sd",
-            "just",
-            "git-delta",
-            "typos",
-            "hyperfine",
-            "uv",
-        ],
-    }
     if no_sudo:
         runner.reporter.warn(
             "--no-sudo requested: skipping package-manager CLI extras on the host; "
             "only tools with user-local installers are handled."
         )
     else:
-        for package in extras.get(platform.package_manager, []):
+        for package in HOST_EXTRA_PACKAGES.get(platform.package_manager, []):
             attempt(
                 runner,
                 f"install {package}",
                 partial(install_package, runner, platform.package_manager, package),
             )
     if platform.os == OperatingSystem.LINUX:
-        attempt(runner, "install yq", partial(_install_release_tool, runner, "yq", update=False))
-        attempt(
-            runner,
-            "install gitleaks",
-            partial(_install_release_tool, runner, "gitleaks", update=False),
-        )
-        attempt(
-            runner,
-            "install duckdb",
-            partial(_install_release_tool, runner, "duckdb", update=False),
-        )
-        attempt(
-            runner,
-            "install gh",
-            partial(_install_release_tool, runner, "gh", update=False),
-        )
+        for package in HOST_RELEASE_TOOLS:
+            attempt(
+                runner,
+                f"install {package}",
+                partial(_install_release_tool, runner, package, update=False),
+            )
     if platform.package_manager == PackageManager.APT:
         _link_debian_renamed_tools(runner, None)
     attempt(runner, "install lazygit", partial(_install_lazygit_release, runner, no_sudo=no_sudo))

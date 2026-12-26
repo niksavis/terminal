@@ -37,10 +37,10 @@ def name_of(word: str) -> str:
 
 
 def after_flags(words: list[str], with_value: frozenset[str]) -> list[str]:
-    rest = words[1:]
-    while rest and rest[0].startswith("-"):
-        rest = rest[2:] if rest[0] in with_value else rest[1:]
-    return rest
+    at = 1
+    while at < len(words) and words[at].startswith("-"):
+        at += 2 if words[at] in with_value else 1
+    return words[at:]
 
 
 REPEATING = frozenset({"xargs", *REPEATERS, *FINDERS})
@@ -91,10 +91,12 @@ def launched(words: list[str]) -> list[str]:
     elif verbs and rest[1:2] != [verb for verb in rest[1:2] if verb in verbs]:
         return []
     rest = rest[1:] if verbs else rest
-    while len(rest) > 1 and rest[1].startswith("-"):
-        if rest[1] in {"-m", "--module"}:
-            return ["python", "-m", *rest[2:]]
-        rest = rest[2:] if rest[1] in RUN_VALUE_FLAGS else rest[1:]
+    at = 1
+    while at < len(rest) and rest[at].startswith("-"):
+        if rest[at] in {"-m", "--module"}:
+            return ["python", "-m", *rest[at + 1 :]]
+        at += 2 if rest[at] in RUN_VALUE_FLAGS else 1
+    rest = rest[at - 1 :]
     script = rest[1:2] and rest[1].endswith(".py")
     return ["python", *rest[1:]] if script else rest[1:]
 

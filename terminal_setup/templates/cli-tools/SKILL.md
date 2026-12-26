@@ -6,7 +6,7 @@ description: 'Picks the shell tool: rg, fd, jq, yq, uv. Use to find files that m
 
 # Command-line tools
 
-Pick the tool for the task, then read its reference for the flags, the rules and the output. When a tool is missing, say so and use its fallback. When the fallback is `none`, tell the user which tool to install and do not improvise one.
+Pick the tool for the task, then read its reference for the flags, the rules and the output. When the Reference cell is `--help`, run the tool with that flag. When a tool is missing, say so and use its fallback. When the fallback is `none`, tell the user which tool to install and do not improvise one.
 
 | Task | Tool | Reference | Fallback |
 | --- | --- | --- | --- |
@@ -14,17 +14,22 @@ Pick the tool for the task, then read its reference for the flags, the rules and
 | Find files by name or type | `fd` | [fd](references/fd.md) | `find` |
 | Read or reshape JSON | `jq` | [jq](references/jq.md) | a script |
 | Read or reshape YAML or TOML | `yq` | [yq](references/yq.md) | a script |
-| Replace text in files | `sd` | [sd](references/sd.md) | `sed` |
+| Query CSV, JSON or Parquet files with SQL | `duckdb -c` | `--help` | a script |
+| Replace text in files | `sed` | [sed](references/sed.md) | a script |
 | Search or rewrite code structure | `ast-grep` | [ast-grep](references/ast-grep.md) | `rg` |
-| Call an HTTP API | `xh`, `curl` | [xh](references/xh.md), [curl](references/curl.md) | `curl` |
+| Call an HTTP API | `curl` | [curl](references/curl.md) | a script |
 | Download a file | `curl -O` | [curl](references/curl.md) | none |
 | Read a diff | `delta` | [git-delta](references/git-delta.md) | `git diff` |
 | Run a project recipe | `just` | [just](references/just.md) | the README command |
 | Run with the project variables | `direnv exec .` | [direnv](references/direnv.md) | set them by hand |
 | Large binary files in git | `git lfs` | [git-lfs](references/git-lfs.md) | none |
 | Check a shell script | `shellcheck` | [shellcheck](references/shellcheck.md) | none |
-| Find spelling mistakes | `typos` | [typos](references/typos.md) | none |
+| Check GitHub workflow files | `actionlint` | `--help` | none |
+| Find secrets before a commit | `gitleaks` | [gitleaks](references/gitleaks.md) | none |
+| Compare the run time of commands | `hyperfine` | `--help` | `time`, several runs |
+| Run a container | `podman run --rm` | `--help` | `docker run --rm` |
 | Git commands | `git` | [git](references/git.md) | none |
+| GitHub pull requests, runs and releases | `gh` | `--help` | `curl` for public data |
 | Review and stage by hand | `lazygit` | [lazygit](references/lazygit.md) | `git` |
 | Pick a line from a list | `fzf` | [fzf](references/fzf.md) | `rg` |
 | Python projects and scripts | `uv` | [uv](references/uv.md) | `pip` |
@@ -45,5 +50,7 @@ To give every repo on this machine this skill and its references, run `basicly s
 ## Rules
 
 - **Use arrays or inline lists, not `for x in $LIST`.** zsh does not split an unquoted variable; check the processed count. A hook refuses the unsplit form.
+- **Cut long lines in a search.** In a file with very long lines (JSON Lines, minified, generated), use `rg -n -M 300 --max-columns-preview WORD FILE`. When only the match matters, use `rg -no '.{0,80}WORD.{0,80}' FILE`.
+- **Read the structure of a large code file first.** `ast-grep outline FILE` lists its symbols with line numbers, but not for shell. Then read only the lines you need.
 - **Count a scripted replacement.** Before a replacement at several sites, state the expected count. Compare it afterwards, and stop on a mismatch.
 - **Never start an interactive tool.** `fzf`, `lazygit`, `tmux` and `wezterm` wait for a person; use only the forms their references mark as safe.

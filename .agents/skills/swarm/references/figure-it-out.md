@@ -16,7 +16,7 @@ Show the framing and the tradeoffs before a long run. Reversible work goes on, b
 
 - Split the work into units that can each land alone. Put the riskiest unknown first. Build the scaffold and the checks before the features.
 - Build the verification harness before the work, with a baseline from the state before the change, so each check reads "old value against new value".
-- For a design decision that is hard to undo, ask the `architect` agent for the shape. Skip it for mechanical work whose shape is already clear.
+- For a design decision that is hard to undo, ask the `architect` agent for the shape, or a general-purpose agent when it does not exist. Skip it for mechanical work whose shape is already clear.
 - Fan out only across clean seams, and give each worker its own worktree or branch.
 - Write the phase list down. It is what the person reviews.
 
