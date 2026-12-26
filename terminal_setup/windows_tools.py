@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import time
+from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -12,6 +13,7 @@ from pathlib import Path, PureWindowsPath
 from . import release_install
 from .platform import PlatformInfo, setup_command
 from .prerequisites import (
+    OPTIONAL_TOOLS,
     _add_to_user_path,
     _ensure_wezterm_user_install,
     attempt,
@@ -40,15 +42,13 @@ WINDOWS_TOOLS = (
     WindowsTool("jq", "jqlang/jq", (r"jq-windows-{arch}\.exe",)),
     WindowsTool("yq", "mikefarah/yq", (r"yq_windows_{arch}\.exe",)),
     WindowsTool("ast-grep", "ast-grep/ast-grep", (MSVC,)),
-    WindowsTool("sd", "chmln/sd", (MSVC,)),
     WindowsTool("delta", "dandavison/delta", (MSVC,)),
-    WindowsTool("typos", "crate-ci/typos", (MSVC,)),
     WindowsTool("hyperfine", "sharkdp/hyperfine", (MSVC,)),
+    WindowsTool("actionlint", "rhysd/actionlint", (r"actionlint_[0-9.]+_windows_{arch}\.zip",)),
     WindowsTool("gitleaks", "gitleaks/gitleaks", (r"gitleaks_[0-9.]+_windows_{arch}\.zip",)),
     WindowsTool("duckdb", "duckdb/duckdb", (r"duckdb-cli-windows-{arch}\.zip",)),
     WindowsTool("gh", "cli/cli", (r"gh_[0-9.]+_windows_{arch}\.zip",)),
     WindowsTool("just", "casey/just", (MSVC,)),
-    WindowsTool("xh", "ducaale/xh", (MSVC,)),
     WindowsTool("shellcheck", "koalaman/shellcheck", (r"shellcheck-v[0-9.]+\.zip",)),
     WindowsTool("fzf", "junegunn/fzf", (r"fzf-[0-9.]+-windows_{arch}\.zip",)),
     WindowsTool("lazygit", "jesseduffield/lazygit", (r"lazygit_[0-9.]+_windows_{arch}\.zip",)),
@@ -329,15 +329,27 @@ def replace_winget_wezterm(runner: Runner, platform: PlatformInfo, *, policy: st
     _uninstall_winget(runner, platform, package_dir)
 
 
-def ensure_windows_tools(
+def _is_wanted(platform: PlatformInfo, tool: WindowsTool, optional_tools: Sequence[str]) -> bool:
+    return (
+        tool.command not in OPTIONAL_TOOLS
+        or tool.command in optional_tools
+        or (platform.terminal_tools_dir / f"{tool.command}.exe").exists()
+        or bool(all_copies(tool.command, platform))
+    )
+
+
+def ensure_windows_tools(  # noqa: PLR0913
     runner: Runner,
     platform: PlatformInfo,
     *,
     update: bool,
     policy: str | None,
     include_starship: bool,
+    optional_tools: Sequence[str] = (),
 ) -> None:
-    tools = (*WINDOWS_TOOLS, STARSHIP) if include_starship else WINDOWS_TOOLS
+    tools = tuple(tool for tool in WINDOWS_TOOLS if _is_wanted(platform, tool, optional_tools))
+    if include_starship:
+        tools = (*tools, STARSHIP)
     target = platform.terminal_tools_dir
     runner.ensure_dir(target)
     repos = [] if runner.dry_run else [tool.repo for tool in tools]

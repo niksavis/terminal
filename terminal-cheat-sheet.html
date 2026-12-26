@@ -654,7 +654,7 @@ agents update</code></pre>
       <span class="toggle" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-right" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6 a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/></svg></span>
     </div>
 <div class="section-body">
-<p>Faster, friendlier replacements for classic commands. All are installed by <code>terminal-setup</code>.</p>
+<p>Faster, friendlier replacements for classic commands. <code>terminal-setup</code> installs all of them, but <code>just</code>, <code>direnv</code> and <code>herdr</code> only with their option.</p>
 <table>
 <thead><tr>
 <th>Tool</th>
@@ -702,16 +702,6 @@ agents update</code></pre>
 <td><code>yq .jobs ci.yml</code> - query/edit YAML</td>
 </tr>
 <tr>
-<td><code>xh</code></td>
-<td><code>curl</code> for APIs</td>
-<td><code>xh get api.example.com/users</code> - clean HTTP</td>
-</tr>
-<tr>
-<td><code>sd</code></td>
-<td><code>sed</code> replace</td>
-<td><code>sd 'old' 'new' file</code> - simple find/replace</td>
-</tr>
-<tr>
 <td><code>ast-grep</code></td>
 <td>structural search</td>
 <td><code>ast-grep -p 'if ($X) $S'</code> - code-aware matching</td>
@@ -719,22 +709,12 @@ agents update</code></pre>
 <tr>
 <td><code>just</code></td>
 <td>task runner</td>
-<td><code>just test</code> - run project recipes</td>
-</tr>
-<tr>
-<td><code>typos</code></td>
-<td>spell checker</td>
-<td><code>typos src/</code> - find typos in code and docs</td>
-</tr>
-<tr>
-<td><code>tree</code></td>
-<td>directory tree</td>
-<td><code>tree -L 2</code> - visualize folder structure</td>
+<td><code>just test</code> - run project recipes; only with <code>--just</code></td>
 </tr>
 <tr>
 <td><code>direnv</code></td>
 <td>per-dir env vars</td>
-<td>auto-loads <code>.envrc</code> when entering a directory</td>
+<td>loads <code>.envrc</code> in a directory; only with <code>--direnv</code></td>
 </tr>
 <tr>
 <td><code>uv</code></td>
@@ -750,6 +730,11 @@ agents update</code></pre>
 <td><code>shellcheck</code></td>
 <td>shell linter</td>
 <td><code>shellcheck deploy.sh</code> - catch script bugs</td>
+</tr>
+<tr>
+<td><code>actionlint</code></td>
+<td>workflow linter</td>
+<td><code>actionlint</code> - find mistakes in GitHub workflows</td>
 </tr>
 <tr>
 <td><code>img-zoom</code></td>

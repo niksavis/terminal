@@ -9,7 +9,7 @@ This page lists each tool and each config file that the terminal setup installs.
 Read these limits before you plan a roll-out:
 
 - **Windows with no WSL gets no tools.** Setup checks its prerequisites first. When WSL is missing, setup stops and installs nothing. See [Windows without WSL](#windows-without-wsl).
-- **Some tools are not on the Windows host.** Setup installs no Windows build of zsh, tmux, tree, git-lfs, direnv, podman, bubblewrap and socat. Of these, it installs podman only in WSL. It installs bubblewrap and socat in WSL and on a Linux host, but not on macOS. An agent in PowerShell or Git Bash gets the other command-line tools from `%LOCALAPPDATA%\Programs\terminal-tools\bin`.
+- **Some tools are not on the Windows host.** Setup installs no Windows build of zsh, tmux, git-lfs, direnv, podman, bubblewrap and socat. Of these, it installs podman only in WSL. It installs bubblewrap and socat in WSL and on a Linux host, but not on macOS. An agent in PowerShell or Git Bash gets the other command-line tools from `%LOCALAPPDATA%\Programs\terminal-tools\bin`.
 - **Setup needs `git`, `curl` and `wget` before it starts.** It does not install them. When one is missing, setup stops and names it.
 - **Setup needs a package manager outside Windows.** On macOS it needs Homebrew, and on Linux `apt`, `pacman` or `dnf`. On Windows, `winget` is optional. Setup uses `winget` only to find tools that are already installed.
 - **lazygit needs `sudo` on macOS and on Linux outside WSL.** Setup installs lazygit into `/usr/local/bin` there. Add `--no-sudo` to install it into `~/.local/bin`.
@@ -50,10 +50,10 @@ Setup changes the Windows host and the default WSL distro in one run.
 
 | Where | What setup installs | What setup writes |
 | --- | --- | --- |
-| Windows host | uv, Python 3.14, Node.js 26, WezTerm, img-zoom, and into `%LOCALAPPDATA%\Programs\terminal-tools\bin`: starship, rg, fd, bat, fzf, jq, yq, xh, ast-grep, sd, typos, gitleaks, hyperfine, duckdb, gh, shellcheck, lazygit, delta, just. Also the agents named with `--agents`, the VS Code Remote - WSL extension when `code` is on PATH | `wezterm.lua`, `starship.toml`, the starship lines in the PowerShell 7 profile and in the Git Bash `.bashrc`, VS Code `settings.json`, and the Claude Code add-ons when `%USERPROFILE%\.claude` exists |
-| Default WSL distro | zsh, tmux, tree, podman, bubblewrap, socat, libatomic1, xz-utils, podman-docker, all the command-line tools, uv, Python 3.14, Node.js 26, starship, img-zoom, the agents named with `--agents` | `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, the Claude Code add-ons when `~/.claude` exists, and a copy of the Windows `wezterm.lua` in `~/.config/wezterm/` when WSL already has WezTerm or that file |
+| Windows host | uv, Python 3.14, Node.js 26, WezTerm, img-zoom, and into `%LOCALAPPDATA%\Programs\terminal-tools\bin`: starship, rg, fd, bat, fzf, jq, yq, ast-grep, actionlint, gitleaks, hyperfine, duckdb, gh, shellcheck, lazygit, delta, and just with `--just`. Also the agents named with `--agents`, the VS Code Remote - WSL extension when `code` is on PATH | `wezterm.lua`, `starship.toml`, the starship lines in the PowerShell 7 profile and in the Git Bash `.bashrc`, VS Code `settings.json`, and the Claude Code add-ons when `%USERPROFILE%\.claude` exists |
+| Default WSL distro | zsh, tmux, podman, bubblewrap, socat, libatomic1, xz-utils, podman-docker, all the command-line tools (just, direnv and git-lfs only with their option), uv, Python 3.14, Node.js 26, starship, img-zoom, the agents named with `--agents` | `.zshrc`, `.tmux.conf`, `starship.toml`, micro `settings.json`, the default shell, the Claude Code add-ons when `~/.claude` exists, and a copy of the Windows `wezterm.lua` in `~/.config/wezterm/` when WSL already has WezTerm or that file |
 
-The Windows host does not get zsh, tmux, tree, git-lfs or direnv. Setup does not install WezTerm in WSL on a Windows run. The WezTerm on Windows opens the WSL distro.
+The Windows host does not get zsh, tmux, git-lfs or direnv. On a Windows run, `--direnv` and `--git-lfs` install the tool in WSL, and `--just` installs just on both sides. Setup does not install WezTerm in WSL on a Windows run. The WezTerm on Windows opens the WSL distro.
 
 Setup adds these folders to your Windows user PATH:
 
@@ -104,12 +104,12 @@ Setup does not change VS Code settings on Linux or macOS.
 
 | Rule | Tools |
 | --- | --- |
-| Latest GitHub release on the day of the install, checked against its sha256 digest | WezTerm (Windows), herdr (WSL, Linux), GitHub Copilot CLI (WSL, Linux, macOS), starship, lazygit, fd, bat, ripgrep, fzf, jq, yq, shellcheck, git-lfs, direnv, xh, ast-grep, sd, just, delta, typos, gitleaks, hyperfine, duckdb, gh |
+| Latest GitHub release on the day of the install, checked against its sha256 digest | WezTerm (Windows), herdr (WSL, Linux), GitHub Copilot CLI (WSL, Linux, macOS), starship, lazygit, fd, bat, ripgrep, fzf, jq, yq, shellcheck, git-lfs, direnv, ast-grep, just, delta, actionlint, gitleaks, hyperfine, duckdb, gh |
 | Latest release from the vendor installer | uv, Claude Code, OpenAI Codex |
 | Latest release from the npm registry | GitHub Copilot CLI on Windows |
 | Python 3.14, the newest 3.14 patch that uv knows | Python |
 | Node.js 26, the newest 26.x release on nodejs.org, checked against `SHASUMS256.txt` | Node.js |
-| The version that the distro or Homebrew publishes | zsh, tmux and tree, podman (WSL), bubblewrap, socat, libatomic1 and xz-utils (WSL and Linux), and the CLI tools on Linux outside WSL |
+| The version that the distro or Homebrew publishes | zsh, tmux, podman (WSL), bubblewrap, socat, libatomic1 and xz-utils (WSL and Linux), and the CLI tools on Linux outside WSL |
 | Fixed in this repository | img-zoom 0.1.0, the basicly `cli-tools` skill of basicly v0.81.6, bundled in the setup package |
 
 A rerun installs a missing tool and skips a current tool. A tool that setup installed in your user profile and that is older than its latest release is updated. A copy that setup did not install is left as it is. To see what is installed, run `--only report`. For a fixed version, pin the setup itself with a release tag, for example with the commands on its [release page](https://github.com/niksavis/terminal/releases). A pinned setup still installs the latest release of each tool.
@@ -134,14 +134,18 @@ A rerun installs a missing tool and skips a current tool. A tool that setup inst
 | fd | `fd` | A fast search of file names. It obeys `.gitignore`. | The agent lists the files that matter with a short command. |
 | bat | `bat` | `cat` with line numbers and syntax colour. | The agent and the person read a file with line numbers to quote. |
 | fzf | `fzf` | An interactive fuzzy finder for files and shell history. | The person finds a file or a command fast. Agents use it less. |
-| tree | `tree` | Prints a directory as a tree. | The agent sees the layout of a repository in one command. |
 | ast-grep | `ast-grep` | Searches and rewrites code by its syntax tree. | The agent changes many call sites safely. A text search cannot tell code from a comment or a string. |
-| sd | `sd` | Find and replace with plain regular expressions. | The agent makes a replacement without the escape rules of `sed`, which differ between GNU and macOS. |
-| typos | `typos` | Finds spelling mistakes in code and text. | The agent finds a misspelt name before review. |
 | shellcheck | `shellcheck` | Finds bugs in shell scripts. | The agent checks a shell script before it runs it. |
+| actionlint | `actionlint` | Finds mistakes in GitHub Actions workflow files. | The agent checks a workflow before it pushes it. |
 | gitleaks | `gitleaks` | Finds secrets, such as tokens and keys, in files and git history. | The agent finds a secret before it is committed. |
 | hyperfine | `hyperfine` | Times commands over many runs and compares them, with `--export-json` for the numbers. | The agent measures a speed claim before it reports it. |
 | duckdb | `duckdb` | Runs SQL over JSON, CSV and Parquet files. | The agent answers a question about a log or data file with one query. |
+
+Setup no longer installs `xh`, `sd`, `typos` and `tree`. A new setup installs none of them. An update leaves a copy that is there as it is: setup does not remove it, does not update it and does not list it. Setup installs just, direnv and git-lfs only with `--just`, `--direnv` and `--git-lfs`. When one of these three is already there, a later run updates it, also without the option:
+
+- In WSL, setup by default puts the latest release into `~/.local/bin`, also when the copy that is there came from apt.
+- On a Linux host, setup updates the copy of the package manager or the copy in `~/.local/bin`. On macOS, it updates the Homebrew copy. A copy from another source stays as it is.
+- On the Windows host, setup updates the just that it installed. It replaces a winget copy only when you agree or add `--winget-versions replace`. A copy from another source stays as it is.
 
 ### Structured data and HTTP
 
@@ -149,7 +153,6 @@ A rerun installs a missing tool and skips a current tool. A tool that setup inst
 | --- | --- | --- | --- |
 | jq | `jq` | Reads and changes JSON. | The agent extracts one field from a large JSON output and reads fewer tokens. |
 | yq | `yq` | Reads and changes YAML. This is the mikefarah `yq`. | The agent edits a YAML config without a mistake in the indentation. |
-| xh | `xh` | Sends HTTP requests. It is a short form of `curl` for APIs. | The agent calls an API and reads a clean response. |
 | curl | `curl` | Downloads files and calls HTTP endpoints. A prerequisite. | Setup and many installers need it. |
 | wget | `wget` | Downloads files. A prerequisite. | Some scripts need it. |
 
@@ -160,7 +163,7 @@ A rerun installs a missing tool and skips a current tool. A tool that setup inst
 | git | `git` | Version control. A prerequisite. | The agent reads the history and commits its work. |
 | lazygit | `lazygit` | A text user interface for git. | The person reviews and stages an agent change hunk by hunk. |
 | delta | `delta` | Shows a git diff with syntax colour, side by side. | The person reads an agent diff fast. |
-| git-lfs | `git-lfs` | Git Large File Storage, for large binary files. | The agent clones a repository that stores large files in LFS. |
+| git-lfs | `git-lfs` | Git Large File Storage, for large binary files. Only with `--git-lfs`. | The agent clones a repository that stores large files in LFS. |
 | gh | `gh` | The GitHub CLI: pull requests, issues, releases and workflow runs. | The agent opens a pull request and reads its CI result. |
 
 ### Runtimes, tasks and environment
@@ -170,8 +173,8 @@ A rerun installs a missing tool and skips a current tool. A tool that setup inst
 | uv | `uv`, `uvx` | Installs Python, Python packages and Python tools. | The agent runs a Python tool with `uvx` and changes no global state. |
 | Python 3.14 | `python`, `python3` | The Python interpreter, installed by uv. | The agent runs Python scripts and tests. |
 | Node.js 26 | `node`, `npm` | The JavaScript runtime and its package manager. | The agent runs JavaScript tools. On Windows, setup installs Copilot CLI with npm. |
-| just | `just` | Runs project commands from a `justfile`. | The agent runs a named project command and does not guess a command line. |
-| direnv | `direnv` | Loads environment variables when you enter a directory. | The agent gets the correct environment for each project. |
+| just | `just` | Runs project commands from a `justfile`. Only with `--just`. | The agent runs a named project command and does not guess a command line. |
+| direnv | `direnv` | Loads environment variables when you enter a directory. Only with `--direnv`. | The agent gets the correct environment for each project. |
 
 ### Containers and sandbox
 
@@ -234,14 +237,14 @@ Run from Windows, setup writes the key in the WSL home and in `%USERPROFILE%\.cl
 | --- | --- | --- | --- | --- |
 | WezTerm | ✗ from Windows. Inside WSL, when it is missing: the nightly AppImage into `~/.local/bin`. With `--system-install`: the WezTerm apt repository | release zip into `%LOCALAPPDATA%\Programs\WezTerm`, with a WezTerm entry in the Start menu. Skipped when `wezterm` is on PATH, in `C:\Program Files\WezTerm`, or installed by winget | apt (the WezTerm apt repository), pacman or dnf. With `--no-sudo`, or when the apt repository fails: the nightly AppImage into `~/.local/bin` | Homebrew cask |
 | starship | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `~/.local/bin` | Homebrew |
-| zsh, tmux, tree | apt, as root | ✗ | package manager | Homebrew |
+| zsh, tmux | apt, as root | ✗ | package manager | Homebrew |
 | git, curl, wget | must be present | ✗ | must be present | must be present |
 | podman, podman-docker | apt, as root | ✗ | ✗ | ✗ |
 | bubblewrap, socat, libatomic1, xz-utils | apt, as root | ✗ | package manager | ✗ |
 | lazygit | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `/usr/local/bin`, with sudo | release into `/usr/local/bin`, with sudo |
-| yq, gitleaks, duckdb, gh | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `~/.local/bin` | Homebrew |
-| fd, bat, ripgrep, fzf, jq, shellcheck, xh, ast-grep, sd, just, delta, typos, hyperfine | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | package manager. When apt has no package: release for ast-grep, just, typos, xh and hyperfine | Homebrew |
-| git-lfs, direnv | release into `~/.local/bin` | ✗ | package manager | Homebrew |
+| yq, actionlint, gitleaks, duckdb, gh | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | release into `~/.local/bin` | Homebrew |
+| fd, bat, ripgrep, fzf, jq, shellcheck, ast-grep, delta, hyperfine, and just with `--just` | release into `~/.local/bin` | release into `%LOCALAPPDATA%\Programs\terminal-tools\bin` | package manager. When apt has no package: release for ast-grep, just, delta and hyperfine | Homebrew |
+| git-lfs with `--git-lfs`, direnv with `--direnv` | release into `~/.local/bin` | ✗ | package manager. When apt has no package: release | Homebrew |
 | uv | vendor installer into `~/.local/bin` | vendor installer (`install.ps1`) into `%USERPROFILE%\.local\bin` | package manager, else vendor installer | Homebrew |
 | Python 3.14 | `uv python install` into `~/.local/bin` | `uv python install` into `%USERPROFILE%\.local\bin` | `uv python install` | `uv python install` |
 | Node.js 26 | nodejs.org archive into `~/.local` | nodejs.org zip into `%LOCALAPPDATA%\Programs\nodejs` | nodejs.org archive into `~/.local` | nodejs.org archive into `~/.local` |
@@ -342,7 +345,7 @@ When a config file differs from the template, setup keeps the old file as `<file
 | File | Where | What it does |
 | --- | --- | --- |
 | `wezterm.lua` | Windows: `%USERPROFILE%\.config\wezterm\`. Linux, macOS, WSL: `~/.config/wezterm/` | Key bindings, colours, and the WSL distro as the default tab on Windows |
-| `.zshrc` | WSL, Linux, macOS home | History, key bindings, prompt marks, and hooks for starship, direnv and fzf |
+| `.zshrc` | WSL, Linux, macOS home | History, key bindings, prompt marks, and hooks for starship, direnv and fzf. The direnv hook runs only when direnv is installed |
 | `.tmux.conf` | WSL, Linux, macOS home | The tmux prefix `Ctrl + Space` and pane key bindings |
 | `starship.toml` | `~/.config/` in WSL, Linux and macOS. Also `%USERPROFILE%\.config\` on Windows | The prompt layout |
 | `micro/settings.json` | `~/.config/micro/` in WSL, Linux and macOS | micro editor settings |
@@ -357,7 +360,7 @@ When a config file differs from the template, setup keeps the old file as `<file
 
 - Core shell tools: `zsh`, `tmux`, `git`, `curl`, `wget`, and on apt, dnf and pacman the gpg and xz packages (`gnupg` and `xz-utils` on apt, `gnupg2` and `xz` on dnf, `gnupg` and `xz` on pacman). The same three package managers also install `bubblewrap` and `socat`, for the sandbox of Claude Code and Codex. The WezTerm apt key needs gpg, and the Node.js archive needs xz. Node.js 26 also needs libatomic: `libatomic1` on apt, `libatomic` on dnf; on pacman, `gcc-libs` ships it.
 - After the installs, setup runs the version command of each tool it installed. A tool that is missing or does not start counts as a failed step, so `Setup complete.` means every tool runs. With `--no-sudo`, a tool that setup skipped is reported as not installed.
-- Command-line tools for agents and people: `git-lfs`, `direnv`, `just`, `fd`/`fd-find`, `bat`, `ripgrep`, `jq`, `yq`, `shellcheck`, `tree`, `xh`, `ast-grep`, `sd`, `git-delta`, `typos`, `gitleaks`, `hyperfine`, `duckdb`, `gh`, `uv`
+- Command-line tools for agents and people: `fd`/`fd-find`, `bat`, `ripgrep`, `jq`, `yq`, `shellcheck`, `ast-grep`, `git-delta`, `actionlint`, `gitleaks`, `hyperfine`, `duckdb`, `gh`, `uv`. Only with their option: `just`, `direnv` and `git-lfs`
 - Command-line tools for a person: `lazygit` and `fzf`. Without options, each opens a screen and waits for a key. An agent uses `fzf --filter`, which prints the matches and stops
 - Agent image tool: `img-zoom`, installed with `uv tool install`. It crops a pixel box from an image file and magnifies it so an agent can read fine detail. Run from Windows, setup installs it both in WSL and natively on Windows (its folder goes on the user PATH); run inside WSL or on Linux/macOS, it installs it there. uv installs it from a copy setup keeps in `~/.local/share/terminal-setup/img_zoom_tool` (Windows: `%LOCALAPPDATA%\terminal-setup\img_zoom_tool`), so `uv tool upgrade` keeps working after `uv cache clean`. After an install, setup writes a stamp file `.terminal-setup-stamp` in that copy. The stamp holds a digest of the img-zoom source. A rerun skips the install while the stamp matches, the stamp is less than 30 days old and `img-zoom` exists. So setup refreshes img-zoom and its dependencies (Pillow, OpenCV) when the img-zoom source changes and at least every 30 days. `img-zoom --python` prints its Python, which has Pillow and OpenCV for measuring scripts (Pillow only on Windows on ARM, where OpenCV publishes no build)
 - Runtimes: Python 3.14 from `uv python install 3.14 --default`, which puts `python` and `python3` in `~/.local/bin`; every run upgrades a uv-managed 3.14 to the latest patch. `node` (latest v26): user-local in `~/.local` on WSL, Linux and macOS, and on Windows from the official zip into `%LOCALAPPDATA%\Programs\nodejs`, checked against `SHASUMS256.txt` and added to the user PATH. npm installs global packages into that folder, so they stay when Node.js is updated. Setup warns when an older Node.js elsewhere may come first on PATH
@@ -384,9 +387,9 @@ When a config file differs from the template, setup keeps the old file as `<file
 - Starship install path: latest release into `~/.local/bin`, or Homebrew on macOS
 - Config destinations: all files under `~` on the host
 
-By default the setup installs user-locally. Inside WSL, every managed tool goes into `~/.local` without sudo, so re-running updates everything from one place. The exceptions are the apt system packages, and starship when a system copy exists. On Windows, the tools go into `%LOCALAPPDATA%\Programs\` and `%USERPROFILE%\.local\bin`, and setup keeps a machine-wide copy. Tools published on GitHub (fd, bat, ripgrep, xh, ast-grep, sd, just, delta, typos, gitleaks, hyperfine, duckdb, gh, fzf, jq, yq, shellcheck, git-lfs, direnv, and lazygit in WSL, and starship in WSL and on Linux) come from the project's latest release binary, checked against the sha256 digest GitHub records for the file; nothing is compiled, so a fresh WSL needs no compiler. A re-run skips a tool that is at the latest release, and updates one that is older. The latest release is read without the GitHub API, which is used only to download; if the API rate limit is reached, set `GITHUB_TOKEN`. `--system-install` opts into the system-wide package-manager path (apt/brew, needs sudo/admin). On a native Linux host the default stays on apt (a user-local host install is not yet implemented there), except `yq`, `gitleaks`, `duckdb` and `gh`, which always come from their GitHub releases, so that every Linux host has the same version, and except starship, which setup installs from its GitHub release only when no copy is on the PATH; macOS uses Homebrew, which needs no admin, except lazygit, which goes into `/usr/local/bin` with sudo unless you add `--no-sudo`.
+By default the setup installs user-locally. Inside WSL, every managed tool goes into `~/.local` without sudo, so re-running updates everything from one place. The exceptions are the apt system packages, and starship when a system copy exists. On Windows, the tools go into `%LOCALAPPDATA%\Programs\` and `%USERPROFILE%\.local\bin`, and setup keeps a machine-wide copy. Tools published on GitHub (fd, bat, ripgrep, ast-grep, just, delta, actionlint, gitleaks, hyperfine, duckdb, gh, fzf, jq, yq, shellcheck, git-lfs, direnv, and lazygit in WSL, and starship in WSL and on Linux) come from the project's latest release binary, checked against the sha256 digest GitHub records for the file; nothing is compiled, so a fresh WSL needs no compiler. A re-run skips a tool that is at the latest release, and updates one that is older. The latest release is read without the GitHub API, which is used only to download; if the API rate limit is reached, set `GITHUB_TOKEN`. `--system-install` opts into the system-wide package-manager path (apt/brew, needs sudo/admin). On a native Linux host the default stays on apt (a user-local host install is not yet implemented there), except `yq`, `actionlint`, `gitleaks`, `duckdb` and `gh`, which always come from their GitHub releases, so that every Linux host has the same version, and except starship, which setup installs from its GitHub release only when no copy is on the PATH; macOS uses Homebrew, which needs no admin, except lazygit, which goes into `/usr/local/bin` with sudo unless you add `--no-sudo`.
 
-A fresh Ubuntu WSL lacks some system packages that only apt can install: `zsh`, `tmux` and `tree`, `podman` for containers, and `bubblewrap` and `socat`, which the Claude Code sandbox (`/sandbox`) needs on Linux and WSL2, and `libatomic1`, which Node.js 26 needs, and `xz-utils`, which setup needs to unpack the Node.js archive. Ubuntu has `xz-utils`, but a fresh Debian WSL does not. When any are missing, setup asks once to run `sudo apt-get update && sudo apt-get install -y <missing packages>`. With `--update`, the command also upgrades the whole distro: `sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get install -y <missing packages>`; when you decline, when the run cannot prompt, or with `--no-sudo`, it prints that command for you to run. It adds `podman-docker`, which provides a `docker` command backed by podman, only when no Docker is installed, because that package would replace `docker.io` or `docker-ce-cli`. `--system-install` runs the command without asking.
+A fresh Ubuntu WSL lacks some system packages that only apt can install: `zsh` and `tmux`, `podman` for containers, and `bubblewrap` and `socat`, which the Claude Code sandbox (`/sandbox`) needs on Linux and WSL2, and `libatomic1`, which Node.js 26 needs, and `xz-utils`, which setup needs to unpack the Node.js archive. Ubuntu has `xz-utils`, but a fresh Debian WSL does not. When any are missing, setup asks once to run `sudo apt-get update && sudo apt-get install -y <missing packages>`. With `--update`, the command also upgrades the whole distro: `sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get install -y <missing packages>`; when you decline, when the run cannot prompt, or with `--no-sudo`, it prints that command for you to run. It adds `podman-docker`, which provides a `docker` command backed by podman, only when no Docker is installed, because that package would replace `docker.io` or `docker-ce-cli`. `--system-install` runs the command without asking.
 
 After installing, the setup reconciles duplicates: it reports every tool present both in `~/.local/bin` and system-wide, with both versions (for example `lazygit: user-local 0.63.0 vs system 0.60.0`), then asks per tool whether to remove the system copy. `--system-versions uninstall` removes them all without prompting (requires sudo); `--system-versions keep` only reports. Headless runs never prompt or hang; they report and explain instead.
 
@@ -407,7 +410,7 @@ irm https://github.com/niksavis/terminal/releases/latest/download/install.ps1 | 
 1. `install.ps1` installs uv into `%USERPROFILE%\.local\bin` when uv is missing.
 2. uv downloads Python 3.14 and runs the setup.
 3. Setup checks WSL, the default distro, and `git`, `curl` and `wget` in that distro. When one is missing, setup stops.
-4. Setup installs the WSL system packages as root: zsh, tmux, tree, podman, bubblewrap, socat, libatomic1, xz-utils, and podman-docker when no Docker is present. In an interactive run, setup asks first. With `--unattended`, it uses `wsl -u root` and asks for no password.
+4. Setup installs the WSL system packages as root: zsh, tmux, podman, bubblewrap, socat, libatomic1, xz-utils, and podman-docker when no Docker is present. In an interactive run, setup asks first. With `--unattended`, it uses `wsl -u root` and asks for no password.
 5. Setup installs the command-line tools, uv, Python, Node.js, starship and img-zoom into the WSL home.
 6. Setup installs WezTerm, Python, Node.js and img-zoom on the Windows host, in the user profile. It installs starship and the command-line tools into `%LOCALAPPDATA%\Programs\terminal-tools\bin`, and handles winget copies as described in [Tools that are already on Windows](#tools-that-are-already-on-windows).
 7. Setup installs the agents that you name with `--agents`, on both sides.

@@ -19,7 +19,7 @@ import pytest
 from terminal_setup import release_install, windows_tools
 from terminal_setup.cli import build_parser
 from terminal_setup.platform import OperatingSystem, PackageManager, PlatformInfo
-from terminal_setup.prerequisites import remove_from_user_path
+from terminal_setup.prerequisites import OPTIONAL_TOOLS, remove_from_user_path
 from terminal_setup.runner import Runner
 from terminal_setup.windows_tools import (
     STARSHIP,
@@ -391,7 +391,12 @@ def test_ensure_windows_tools_skips_every_tool_with_one_warning_when_github_is_u
     runner = FakeRunner()
 
     ensure_windows_tools(
-        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+        cast(Runner, runner),
+        make_platform(),
+        update=False,
+        policy=None,
+        include_starship=False,
+        optional_tools=OPTIONAL_TOOLS,
     )
 
     assert seen == []
@@ -438,7 +443,12 @@ def test_ensure_windows_tools_installs_every_tool_when_only_the_second_try_answe
     runner = FakeRunner()
 
     ensure_windows_tools(
-        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+        cast(Runner, runner),
+        make_platform(),
+        update=False,
+        policy=None,
+        include_starship=False,
+        optional_tools=OPTIONAL_TOOLS,
     )
 
     assert sorted(seen) == sorted(tool.command for tool in WINDOWS_TOOLS)
@@ -468,6 +478,7 @@ def test_ensure_windows_tools_covers_every_tool_and_starship_on_request(
         update=False,
         policy=None,
         include_starship=include_starship,
+        optional_tools=OPTIONAL_TOOLS,
     )
 
     expected = [tool.command for tool in WINDOWS_TOOLS] + (["starship"] if include_starship else [])
@@ -483,15 +494,13 @@ MEASURED_ASSETS = {
     "jq": "jq-windows-{w}.exe",
     "yq": "yq_windows_{w}.exe",
     "ast-grep": "app-{a}-pc-windows-msvc.zip",
-    "sd": "sd-v1.1.0-x86_64-pc-windows-msvc.zip",
     "delta": "delta-0.20.1-x86_64-pc-windows-msvc.zip",
-    "typos": "typos-v1.51.1-{a}-pc-windows-msvc.zip",
+    "actionlint": "actionlint_1.7.12_windows_{w}.zip",
     "hyperfine": "hyperfine-v2.0.0-{a}-pc-windows-msvc.zip",
     "gitleaks": "gitleaks_8.30.1_windows_{x}.zip",
     "duckdb": "duckdb-cli-windows-{w}.zip",
     "gh": "gh_2.106.1_windows_{w}.zip",
     "just": "just-1.58.0-{a}-pc-windows-msvc.zip",
-    "xh": "xh-v0.26.2-x86_64-pc-windows-msvc.zip",
     "shellcheck": "shellcheck-v0.11.0.zip",
     "fzf": "fzf-0.74.5-windows_{w}.zip",
     "lazygit": "lazygit_0.66.1_windows_{l}.zip",
@@ -610,7 +619,12 @@ def test_windows_batch_downloads_a_missing_tool_and_keeps_a_machine_wide_tool(
     runner = _batch_setup(monkeypatch, copies, download)
 
     ensure_windows_tools(
-        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+        cast(Runner, runner),
+        make_platform(),
+        update=False,
+        policy=None,
+        include_starship=False,
+        optional_tools=OPTIONAL_TOOLS,
     )
 
     assert downloaded == ["rg"]
@@ -637,7 +651,12 @@ def test_windows_batch_downloads_missing_tools_at_the_same_time(
     runner = _batch_setup(monkeypatch, {}, download)
 
     ensure_windows_tools(
-        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+        cast(Runner, runner),
+        make_platform(),
+        update=False,
+        policy=None,
+        include_starship=False,
+        optional_tools=OPTIONAL_TOOLS,
     )
 
     assert runner.failures == []
@@ -681,7 +700,12 @@ def test_windows_batch_reports_a_failed_download_and_goes_on(
     runner = _batch_setup(monkeypatch, {}, download)
 
     ensure_windows_tools(
-        cast(Runner, runner), make_platform(), update=False, policy=None, include_starship=False
+        cast(Runner, runner),
+        make_platform(),
+        update=False,
+        policy=None,
+        include_starship=False,
+        optional_tools=OPTIONAL_TOOLS,
     )
 
     assert runner.failures == ["install fd on Windows"]

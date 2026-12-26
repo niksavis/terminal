@@ -138,7 +138,7 @@ Sessions survive terminal restarts via tmux-resurrect/continuum: reattach with `
 
 ## Modern CLI Tools (installed by this setup)
 
-Faster, friendlier replacements for classic commands. All are installed by `terminal-setup`.
+Faster, friendlier replacements for classic commands. `terminal-setup` installs all of them, but `just`, `direnv` and `herdr` only with their option.
 
 | Tool         | Replaces / Purpose | Example                                               |
 | ------------ | ------------------ | ----------------------------------------------------- |
@@ -150,16 +150,13 @@ Faster, friendlier replacements for classic commands. All are installed by `term
 | `delta`      | `diff` pager       | used by git automatically for readable diffs          |
 | `jq`         | JSON processor     | `curl api \| jq .items[0]` - query JSON               |
 | `yq`         | YAML processor     | `yq .jobs ci.yml` - query/edit YAML                   |
-| `xh`         | `curl` for APIs    | `xh get api.example.com/users` - clean HTTP           |
-| `sd`         | `sed` replace      | `sd 'old' 'new' file` - simple find/replace           |
 | `ast-grep`   | structural search  | `ast-grep -p 'if ($X) $S'` - code-aware matching      |
-| `just`       | task runner        | `just test` - run project recipes                     |
-| `typos`      | spell checker      | `typos src/` - find typos in code and docs            |
-| `tree`       | directory tree     | `tree -L 2` - visualize folder structure              |
-| `direnv`     | per-dir env vars   | auto-loads `.envrc` when entering a directory         |
+| `just`       | task runner        | `just test` - run project recipes; only with `--just` |
+| `direnv`     | per-dir env vars   | loads `.envrc` in a directory; only with `--direnv`   |
 | `uv`         | Python tooling     | `uv run script.py` - fast installs and runs           |
 | `node`       | JavaScript runtime | `node script.js` - run JS; `npm install` for packages |
 | `shellcheck` | shell linter       | `shellcheck deploy.sh` - catch script bugs            |
+| `actionlint` | workflow linter    | `actionlint` - find mistakes in GitHub workflows      |
 | `img-zoom`   | image zoom         | `img-zoom shot.png 0 0 400 300 -o z.png` - zoom a box |
 | `herdr`      | agent sessions     | `herdr` - agents keep running; only with `--herdr`    |
 

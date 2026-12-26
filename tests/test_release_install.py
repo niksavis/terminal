@@ -40,16 +40,7 @@ ASSETS_SEEN_2026_09_25 = {
         "ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz.sha256",
         "ripgrep-15.2.0-aarch64-unknown-linux-gnu.tar.gz",
     ),
-    "xh": (
-        "xh-v0.26.2-x86_64-unknown-linux-musl.tar.gz",
-        "xh-v0.26.2-aarch64-unknown-linux-musl.tar.gz",
-    ),
     "ast-grep": ("app-x86_64-unknown-linux-gnu.zip", "app-aarch64-unknown-linux-gnu.zip"),
-    "sd": (
-        "sd-v1.1.0-x86_64-unknown-linux-gnu.tar.gz",
-        "sd-v1.1.0-x86_64-unknown-linux-musl.tar.gz",
-        "sd-v1.1.0-aarch64-unknown-linux-musl.tar.gz",
-    ),
     "just": (
         "just-1.58.0-x86_64-unknown-linux-musl.tar.gz",
         "SHA256SUMS",
@@ -60,9 +51,13 @@ ASSETS_SEEN_2026_09_25 = {
         "delta-0.19.2-x86_64-unknown-linux-musl.tar.gz",
         "delta-0.19.2-aarch64-unknown-linux-gnu.tar.gz",
     ),
-    "typos": (
-        "typos-v1.50.2-x86_64-unknown-linux-musl.tar.gz",
-        "typos-v1.50.2-aarch64-unknown-linux-musl.tar.gz",
+    "actionlint": (
+        "actionlint_1.7.12_checksums.txt",
+        "actionlint_1.7.12_darwin_amd64.tar.gz",
+        "actionlint_1.7.12_linux_386.tar.gz",
+        "actionlint_1.7.12_linux_amd64.tar.gz",
+        "actionlint_1.7.12_linux_arm64.tar.gz",
+        "actionlint_1.7.12_linux_armv6.tar.gz",
     ),
     "hyperfine": (
         "hyperfine-v2.0.0-x86_64-unknown-linux-gnu.tar.gz",
@@ -115,12 +110,10 @@ EXPECTED_X86_64 = {
     "fd-find": "fd-v10.5.0-x86_64-unknown-linux-musl.tar.gz",
     "bat": "bat-v0.26.1-x86_64-unknown-linux-musl.tar.gz",
     "ripgrep": "ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz",
-    "xh": "xh-v0.26.2-x86_64-unknown-linux-musl.tar.gz",
     "ast-grep": "app-x86_64-unknown-linux-gnu.zip",
-    "sd": "sd-v1.1.0-x86_64-unknown-linux-musl.tar.gz",
     "just": "just-1.58.0-x86_64-unknown-linux-musl.tar.gz",
     "git-delta": "delta-0.19.2-x86_64-unknown-linux-musl.tar.gz",
-    "typos": "typos-v1.50.2-x86_64-unknown-linux-musl.tar.gz",
+    "actionlint": "actionlint_1.7.12_linux_amd64.tar.gz",
     "gitleaks": "gitleaks_8.30.1_linux_x64.tar.gz",
     "duckdb": "duckdb-cli-linux-amd64-musl.tar.gz",
     "gh": "gh_2.106.1_linux_amd64.tar.gz",

@@ -1225,9 +1225,9 @@ def test_windows_status_reads_the_recorded_release_and_the_scope(
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     releases = tmp_path / "terminal-setup" / "releases"
     releases.mkdir(parents=True)
-    (releases / "sd.exe").write_text("1.1.0 1.0.0\n", encoding="utf-8")
+    (releases / "delta.exe").write_text("1.1.0 1.0.0\n", encoding="utf-8")
     info = {
-        "sd": ("C:/Users/u/.local/bin/sd.exe", "sd 1.0.0", "user profile"),
+        "delta": ("C:/Users/u/.local/bin/delta.exe", "delta 1.0.0", "user profile"),
         "starship": (
             "C:/Program Files/starship/bin/starship.exe",
             "starship 1.26.0",
@@ -1244,10 +1244,10 @@ def test_windows_status_reads_the_recorded_release_and_the_scope(
         found = cli._status_windows(runner, _windows_platform())
     items = {item.command: item for item in found if item}
 
-    assert items["sd"].version == "1.1.0"
-    assert not items["sd"].managed
+    assert items["delta"].version == "1.1.0"
+    assert not items["delta"].managed
     assert items["starship"].managed
-    assert status.rows([items["sd"]], ["sd"], {"sd": "v1.1.0"})[0].state == "ok"
+    assert status.rows([items["delta"]], ["delta"], {"delta": "v1.1.0"})[0].state == "ok"
 
 
 def test_a_tool_printing_another_version_than_its_tag_stays_ok_in_wsl(tmp_path: Path) -> None:
