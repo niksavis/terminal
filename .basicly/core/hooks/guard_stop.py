@@ -66,8 +66,10 @@ def _reviewer_step(root: Path | None) -> str:
     )
     return (
         f"start the reviewer agent (Agent tool, {named_call}) on your change and give it the "
-        "acceptance criteria of the task; when a finding asks for behavior that the criteria "
-        "exclude, report the conflict and keep the accepted behavior"
+        "acceptance criteria of the task; if the guard of your role forbids agents, ask the "
+        "session that directs you to have a worker review it, and report that no reviewer ran "
+        "until it has; when a finding asks for behavior that the criteria exclude, "
+        "report the conflict and keep the accepted behavior"
     )
 
 

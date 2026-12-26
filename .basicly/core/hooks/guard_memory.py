@@ -45,6 +45,11 @@ BLOCK_WORDS = frozenset({
     *("begin", "process", "end"),
 })
 
+ARITHMETIC = re.compile(
+    r"\$?\(\("
+    r"(?:(?![^\WA-Za-z_]*+[A-Za-z_]\w*+[ \t]+-?[A-Za-z_./])\w++|[\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?"
+    r"\)\)"
+)
 BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
 STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")

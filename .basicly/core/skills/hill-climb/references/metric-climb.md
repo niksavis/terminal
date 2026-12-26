@@ -18,7 +18,7 @@ The core rule: one change, one measurement, then keep or revert. Do not stack ch
    6. Run it in parallel.
    7. Make each run of it cheaper.
 5. **Run one attempt per iteration.**
-   - Give the change to a subagent with a tight scope. Choose its model with the `tier-injection` skill. Review the diff. Do not type it yourself. When several independent hypotheses are open, give each to its own subagent in its own worktree (the `worktree-isolation` skill).
+   - Give the change to a subagent with a tight scope. Choose a model that fits the task. Review the diff. Do not type it yourself. When several independent hypotheses are open, give each to its own subagent in its own git worktree.
    - Take the before and after numbers with the frozen harness. The regression gate runs on every attempt too.
    - An attempt does not change the harness, the baseline, the regression tests or any gate. A climb that needs such a change stops and asks the user. A change to a gate is an ask-first change that needs a council decision.
    - Keep the change only when its delta is larger than the recorded noise and the gate stays green. Otherwise drop the attempt worktree, or undo the change with a new edit. A change that "might help" is dropped.

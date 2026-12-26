@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
+import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TextIO
 
 BLOCK_EXIT_CODE = 2
 RULES = json.loads(Path(__file__).with_name("guard_rules.json").read_text(encoding="utf-8"))
@@ -18,6 +20,23 @@ class Outcome(NamedTuple):
 
 def refuse(message: str, out: str = "") -> Outcome:
     return Outcome(BLOCK_EXIT_CODE, out, message + "\n")
+
+
+def write_refusal(out: str, err: str) -> int:
+    for stream, text in ((sys.stderr, err), (sys.stdout, out)):
+        try:
+            stream.write(text)
+            stream.flush()
+        except AttributeError, OSError, ValueError:
+            silence(stream)
+    return BLOCK_EXIT_CODE
+
+
+def silence(stream: TextIO) -> None:
+    try:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+    except AttributeError, OSError, ValueError:
+        return
 
 
 def combine_output(outputs: list[str]) -> str:

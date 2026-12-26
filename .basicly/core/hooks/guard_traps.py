@@ -87,14 +87,13 @@ PS_CONDITION_HEAD = re.compile(r"^\s*(?:if|while|until)\b")
 PS_OPERATORS = ("||", "&&")
 PS_ADVICE = (
     "the pipeline's exit status is the FILTER's, not the command's, so a failing gate "
-    "reports success — head is this repo's most-used tool at 16394 calls and tail is "
-    "third at 13960, which is why this is a hook and not a note.\n"
-    "Use one of:\n"
+    "reports success.\n"
+    "In a Code Mode REPL script, cut the output in JavaScript so .exitCode stays the command's:\n"
+    "  const r = await $`<cmd>`.nothrow(); [r.exitCode, r.stdout.split('\\n').slice(-5)]\n"
+    "In a shell, use one of:\n"
     "  <cmd> > out.txt 2>&1; echo $?; tail -5 out.txt   # no pipe to mis-read\n"
     "  set -o pipefail; <cmd> | tail -5                 # leftmost failure wins\n"
     "  <cmd> | tail -5; <next>                          # status not needed: ; not &&\n"
-    "In a Code Mode REPL script, cut the output in JavaScript so .exitCode stays the command's:\n"
-    "  const r = await $`<cmd>`.nothrow(); [r.exitCode, r.stdout.split('\\n').slice(-5)]\n"
     "A plain list, such as git ls-files | head, may stand before && only when each command "
     "after it also only lists. Else split the commands or use set -o pipefail.\n"
     "Then confirm the result from the explicit pass/fail summary line, not from the "

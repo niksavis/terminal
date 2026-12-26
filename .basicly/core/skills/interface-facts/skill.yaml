@@ -33,7 +33,7 @@ instructions: |
 
   ## Record the fact
 
-  Comment on the tracker record, as `work-tracker` shows, with `verified DATE against URL (TOOL VERSION): ...`. Never cache or commit the fetched page; its licence is not ours to give.
+  Write `verified DATE against URL (TOOL VERSION): ...` where the project keeps its decisions, such as a comment on the tracker record. Never cache or commit the fetched page; its licence is not ours to give.
 
   When a repo document and the vendor disagree, the vendor decides what the interface does. The repo decides what we chose to do. Correct the document in place and name what refuted it.
 

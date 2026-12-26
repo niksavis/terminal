@@ -41,7 +41,7 @@ The numbers in this example are invented.
 **One command sets up Claude Code or Codex for this user, in every repository:**
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.81.2#subdirectory=packages/basicly-pace'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.81.5#subdirectory=packages/basicly-pace'
 basicly-pace init --host claude
 basicly-pace init --host codex
 ```
@@ -78,7 +78,7 @@ commands are not tested on a real Windows host.
 ## Install into a repository
 
 ```sh
-uvx --from git+https://github.com/niksavis/basicly@v0.81.2#subdirectory=packages/basicly-pace basicly-pace init
+uvx --from git+https://github.com/niksavis/basicly@v0.81.5#subdirectory=packages/basicly-pace basicly-pace init
 ```
 
 `init` without `--host` copies the kit into `.basicly/kit/pace` and writes the skill into

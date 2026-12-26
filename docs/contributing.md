@@ -7,7 +7,7 @@ This page is for a person who changes this repository. To install the terminal s
 - **Terminal setup** — Python package in [`terminal_setup/`](../terminal_setup/) that detects the platform, checks prerequisites, installs tools, and deploys configs.
 - **Config templates** — [`wezterm.lua`](../terminal_setup/templates/wezterm.lua), [`.tmux.conf`](../terminal_setup/templates/tmux.conf), [`.zshrc`](../terminal_setup/templates/zshrc), [`starship.toml`](../terminal_setup/templates/starship.toml), [`micro-settings.json`](../terminal_setup/templates/micro-settings.json), and [`statusline.sh`](../terminal_setup/templates/statusline.sh) (Claude Code status line).
 - **Cheat sheet** — [Live HTML](https://niksavis.github.io/terminal/) and [`terminal-cheat-sheet.md`](../terminal-cheat-sheet.md) source with Linux commands, shell shortcuts, tmux controls, and WezTerm shortcuts.
-- **Agent skills** — when Claude Code is installed, setup writes the basicly `cli-tools` skill into `~/.claude/skills`. It carries one reference file for each of 22 tools, so an agent picks `rg`, `fd`, `jq` and the rest in any repository and names a fallback when a tool is missing. The same skill lives in [`.claude/skills/`](../.claude/skills/) for this repository.
+- **Agent skills** — when Claude Code is installed, setup writes the basicly `cli-tools` skill into `~/.claude/skills`. It carries one reference file for each of 21 tools, so an agent picks `rg`, `fd`, `jq` and the rest in any repository and names a fallback when a tool is missing. The same skill lives in [`.claude/skills/`](../.claude/skills/) for this repository.
 
 ## Contributor setup
 
@@ -18,8 +18,8 @@ git clone https://github.com/niksavis/terminal.git
 cd terminal
 uv sync
 npm install
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.3/basicly-0.81.3-py3-none-any.whl basicly install
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.3/basicly-0.81.3-py3-none-any.whl basicly verify --mode full
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.6/basicly-0.81.6-py3-none-any.whl basicly install
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.6/basicly-0.81.6-py3-none-any.whl basicly verify --mode full
 uv run pytest tests/
 ```
 
