@@ -5,6 +5,7 @@ import io
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -939,12 +940,16 @@ class PackageHost(FakeRunner):
         return subprocess.CompletedProcess(args=command, returncode=code, stdout=text)
 
 
-def _package_run_changed(runner: FakeRunner, manager: PackageManager, log: Path) -> bool:
+def _run_changed(runner: FakeRunner, log: Path, step: Callable[[Runner], None]) -> bool:
     reporter = progress.PhasedReporter(progress.PlainDisplay(io.StringIO()), log, 1)
     reporter.phase("Tools", "Linux")
     with mock.patch.object(runner, "reporter", reporter):
-        install_package(cast(Runner, runner), manager, "socat")
+        step(cast(Runner, runner))
     return reporter.changed()
+
+
+def _package_run_changed(runner: FakeRunner, manager: PackageManager, log: Path) -> bool:
+    return _run_changed(runner, log, lambda started: install_package(started, manager, "socat"))
 
 
 LINUX_MANAGERS = (PackageManager.APT, PackageManager.PACMAN, PackageManager.DNF)
@@ -976,6 +981,49 @@ def test_a_package_that_another_package_provides_is_no_change(tmp_path: Path) ->
     runner = PackageHost(own_name=False)
 
     assert _package_run_changed(runner, PackageManager.DNF, tmp_path / "log") is False
+
+
+@pytest.mark.parametrize(
+    ("os", "manager", "no_sudo"),
+    [
+        (OperatingSystem.MACOS, PackageManager.HOMEBREW, False),
+        (OperatingSystem.LINUX, PackageManager.APT, True),
+    ],
+)
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_a_wezterm_install_alone_counts_as_a_change(
+    tmp_path: Path, os: OperatingSystem, manager: PackageManager, *, no_sudo: bool, dry_run: bool
+) -> None:
+    runner = FakeRunner()
+    runner.dry_run = dry_run
+
+    changed = _run_changed(
+        runner,
+        tmp_path / "log",
+        lambda started: ensure_wezterm(started, make_platform(os, manager), no_sudo=no_sudo),
+    )
+
+    assert changed is not dry_run
+
+
+@pytest.mark.parametrize(
+    ("installed", "revision", "asks"),
+    [("1.25.0_2", 2, False), ("1.25.0", 0, False), ("1.25.0_1", 2, True), ("1.25.0", 2, True)],
+)
+def test_homebrew_asks_for_an_update_only_when_the_version_or_revision_differs(
+    installed: str, revision: int, *, asks: bool
+) -> None:
+    formula = {"versions": {"stable": "1.25.0"}, "revision": revision}
+    runner = FakeRunner(
+        outputs={
+            ("brew", "list", "--versions", "wget"): (0, f"wget {installed}\n"),
+            ("brew", "info", "--json=v2", "wget"): (0, json.dumps({"formulae": [formula]})),
+        }
+    )
+
+    install_package(cast(Runner, runner), PackageManager.HOMEBREW, "wget")
+
+    assert bool(runner.confirm_prompts) is asks
 
 
 def test_install_package_apt_prompts_on_update_and_installs_when_yes() -> None:
