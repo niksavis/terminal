@@ -1,1 +1,0 @@
-- **The README is shorter.** It holds what the setup is, the install, the quick setup, the tool list, the build badges and the license. The install folders and the notes about downloads that setup does not check are in [What gets installed](docs/what-gets-installed.md), and all options are in the [User guide](docs/user-guide.md) (term-rv9ucy.39326).
