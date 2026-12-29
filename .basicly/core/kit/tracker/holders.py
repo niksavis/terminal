@@ -26,9 +26,10 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 events = _load("events.py", "basicly_tracker_kit_events")
 fields = _load("fields.py", "basicly_tracker_kit_fields")
-locate = _load("locate.py", "basicly_tracker_kit_locate")
+locate = later("locate")
 
 HOLDER_FIELD = events.HOLDER_FIELD
 READY_FIELD = "ready_for_delivery"

@@ -5,7 +5,8 @@ import json
 import os
 import sys
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 events = _load("events.py", "basicly_tracker_kit_events")
 templates = _load("templates.py", "basicly_tracker_kit_templates")
 parent_progress = _load("parent_progress.py", "basicly_tracker_kit_parent_progress")
@@ -41,7 +43,7 @@ vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
 vault_hooks = _load("vault_hooks.py", "basicly_tracker_kit_vault_hooks")
-vault_claim = _load("vault_claim.py", "basicly_tracker_kit_vault_claim")
+vault_claim = later("vault_claim")
 vault_view = _load("vault_view.py", "basicly_tracker_kit_vault_view")
 vault_pending = _load("vault_pending.py", "basicly_tracker_kit_vault_pending")
 
@@ -167,25 +169,39 @@ def _refused(ledger: Path, drafts: Sequence[Any], actor: str, source: Path | Non
     try:
         review.refuse(states, review_drafts, actor, template, found=found)
     except review.UnreviewedError as error:
-        raise error.at(ledger) from None
+        raise error.at(source or ledger) from None
     return drafts
 
 
-def view_of(target: Target, ledger: Path) -> Path:
+@contextmanager
+def unread() -> Iterator[None]:
+    try:
+        yield
+    except vault_view.ViewError as exc:
+        raise VaultUnreadError(
+            f"{exc}; the write needs the vault view to mint its seq and id, so nothing is queued"
+        ) from None
 
+
+def want_of(target: Target, ledger: Path) -> Any:
     if not target.prefix:
         raise VaultUnreadError(
             "the vault write names no project prefix, so it cannot read its records from the "
             "vault view; build the target with target_of, which reads .basicly-tracker.toml"
         )
-    template = ledger if ledger.is_dir() else None
-    want = vault_view.Want(target.prefix, False, template)
-    try:
+    return vault_view.Want(target.prefix, False, ledger if ledger.is_dir() else None)
+
+
+def view_of(target: Target, ledger: Path) -> Path:
+    want = want_of(target, ledger)
+    with unread():
         return vault_pending.present(target.clone, want, clock=target.clock)
-    except vault_view.ViewError as exc:
-        raise VaultUnreadError(
-            f"{exc}; the write needs the vault view to mint its seq and id, so nothing is queued"
-        ) from None
+
+
+def renew(target: Target, ledger: Path, view: Path) -> None:
+    want = want_of(target, ledger)
+    with unread():
+        vault_pending.renew(view, target.clone, want)
 
 
 def born_records(target: Target) -> set[str]:
@@ -195,9 +211,9 @@ def born_records(target: Target) -> set[str]:
     return {event.record for event in carried if event.kind == events.KIND_CREATED}
 
 
-def admission(
+def addressed(
     directory: Path | str, given: WriteContext | Redactor | None, environ: Mapping[str, str]
-) -> tuple[Path, WriteContext | Redactor | None]:
+) -> tuple[Path, WriteContext | Redactor | None, Target | None]:
     ledger = Path(directory)
     config = vault_config.load(ledger)
     if config is not None:
@@ -205,13 +221,20 @@ def admission(
         frozen.check(config.path.parent / frozen.LEDGER)
     _redactor, clock = parts(given)
     if isinstance(given, WriteContext) and given.target is not None:
-        return view_of(given.target, given.source or ledger), given
+        return given.source or ledger, given, given.target
     target = target_of(ledger, environ, clock)
     if target is None:
-        return ledger, given
+        return ledger, given, None
     if not isinstance(given, WriteContext):
         raise NoClockError("vault admission needs the CLI write context")
-    return view_of(target, ledger), replace(given, target=target, source=ledger)
+    return ledger, replace(given, target=target, source=ledger), target
+
+
+def admission(
+    directory: Path | str, given: WriteContext | Redactor | None, environ: Mapping[str, str]
+) -> tuple[Path, WriteContext | Redactor | None]:
+    ledger, given, target = addressed(directory, given, environ)
+    return (ledger if target is None else view_of(target, ledger)), given
 
 
 def _vault_refused(target: Target, ledger: Path, drafts: Sequence[Any]) -> None:
@@ -360,6 +383,7 @@ def land(write: Write, drafts: Sequence[Any], *, repeat: bool = False) -> list:
         queued = vault_queue.write(target.clone, lines, state=target.state, origin=target.origin())
         shared = vault_hooks.due_share(target.clone, target.state, clock, now=target.immediate)
         if isinstance(given, WriteContext) and given.queued is not None:
+            shared = vault_hooks.both(given.queued.get("shared"), shared)
             given.queued.update({**queued, "shared": shared})
     return minted
 

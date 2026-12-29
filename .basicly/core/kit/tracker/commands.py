@@ -3,7 +3,8 @@ from __future__ import annotations
 import importlib.util
 import os
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 parent_progress = _load("parent_progress.py", "basicly_tracker_kit_parent_progress")
 queries = _load("queries.py", "basicly_tracker_kit_queries")
 label_shape = _load("label_shape.py", "basicly_tracker_kit_label_shape")
@@ -32,14 +34,15 @@ recurrence = _load("recurrence.py", "basicly_tracker_kit_recurrence")
 values = _load("values.py", "basicly_tracker_kit_values")
 holders = _load("holders.py", "basicly_tracker_kit_holders")
 pin = _load("pin.py", "basicly_tracker_kit_pin")
-forks = _load("forks.py", "basicly_tracker_kit_forks")
-edges = _load("edges.py", "basicly_tracker_kit_edges")
+forks = later("forks")
+edges = later("edges")
 review = _load("review.py", "basicly_tracker_kit_review")
 claims = _load("claims.py", "basicly_tracker_kit_claims")
 git_layout = _load("git_layout.py", "basicly_tracker_kit_git_layout")
 vault_write = _load("vault_write.py", "basicly_tracker_kit_vault_write")
+vault_hold = _load("vault_hold.py", "basicly_tracker_kit_vault_hold")
 holder_writes = _load("holder_writes.py", "basicly_tracker_kit_holder_writes")
-closing = _load("closing.py", "basicly_tracker_kit_closing")
+closing = later("closing")
 process_write = _load("process_write.py", "basicly_tracker_kit_process_write")
 fork_repair = _load("fork_repair.py", "basicly_tracker_kit_fork_repair")
 differential = queries.differential
@@ -104,6 +107,35 @@ def _ledger(directory: Path | str) -> Path:
     return ledger
 
 
+@contextmanager
+def writing(
+    directory: Path | str, context: Any, needs: Any = None, *, starts: bool = False
+) -> Iterator[Any]:
+    admitted = vault_write.addressed(directory, context, environment())
+    if admitted[2] is None and starts:
+        admitted[0].mkdir(parents=True, exist_ok=True)
+    elif admitted[2] is None:
+        _ledger(admitted[0])
+    with vault_hold.held(admitted, needs) as held:
+        yield held
+
+
+def _landed(held: Any, drafts: Sequence[Any], *, repeat: bool = False) -> list:
+    return _append(held.ledger, drafts, held.context, held.lock, repeat=repeat)
+
+
+def _needs(records: Sequence[str], **options: Any) -> Any:
+    return vault_hold.Needs(tuple(records), **options)
+
+
+WHOLE_FIELDS = frozenset({values.EXTERNAL_REF_FIELD, values.record_types.TYPE_FIELD})
+
+
+def _record_ids(ledger: Path) -> set[str]:
+    held = vault_hold.vault_slice.names(ledger)
+    return set(events.fold(events.read_events(ledger)[0]).records) if held is None else held
+
+
 def _require(ledger: Path, record: str) -> Any:
 
     state = events.fold(events.read_events(ledger)[0]).records.get(record)
@@ -137,12 +169,13 @@ def update(  # noqa: PLR0913 — one argument per thing an update can set
     claimant: str = "",
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
     named = dict(fields or {})
-    if not named and not status and not add_labels and not remove_labels:
-        raise TrackerCommandError("update " + record + " asks for no change")
-    with events.LedgerLock(ledger) as lock:
+    whole = status == holders.IN_PROGRESS or not WHOLE_FIELDS.isdisjoint(named)
+    needs = None if whole else _needs([record], around=bool(status))
+    with writing(directory, context, needs) as held:
+        ledger = held.ledger
+        if not named and not status and not add_labels and not remove_labels:
+            raise TrackerCommandError("update " + record + " asks for no change")
         state = _require(ledger, record)
         if if_seq is not None:
             touched = {*named, *([LABELS_FIELD] if add_labels or remove_labels else [])}
@@ -158,9 +191,9 @@ def update(  # noqa: PLR0913 — one argument per thing an update can set
             )
         if status:
             drafts.append(events.Draft(record, events.KIND_STATUS, {"status": status}))
-        if not isinstance(context, vault_write.WriteContext) or context.target is None:
+        if not isinstance(held.context, vault_write.WriteContext) or held.context.target is None:
             drafts = holders.claimed_by({record: state}, drafts, claimant)
-        return _append(ledger, drafts, context, lock)
+        return _landed(held, drafts)
 
 
 STATUS_NAME = "status"
@@ -201,17 +234,17 @@ def close_with(
     directory: Path | str, records: Sequence[str], *, ending: Any, context: Any = None
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    if not records:
-        raise TrackerCommandError("close names no record")
+    needs = None if ending.superseded_by else _needs(records, around=True)
     resolution = ending.resolution
     extra: dict[str, object] = {}
-    if ending.superseded_by:
-        folded = events.fold(events.read_events(ledger)[0]).records
-        extra[closing.SUPERSEDED_FIELD] = closing.superseded(folded, ending.superseded_by)
-        resolution = "cancelled"
-    with events.LedgerLock(ledger) as lock:
+    with writing(directory, context, needs) as held:
+        ledger = held.ledger
+        if not records:
+            raise TrackerCommandError("close names no record")
+        if ending.superseded_by:
+            folded = events.fold(events.read_events(ledger)[0]).records
+            extra[closing.SUPERSEDED_FIELD] = closing.superseded(folded, ending.superseded_by)
+            resolution = "cancelled"
         drafts = []
         for record in records:
             _require(ledger, record)
@@ -242,7 +275,7 @@ def close_with(
                 )
             )
             drafts.append(events.Draft(record, events.KIND_STATUS, {"status": CLOSED_STATUS}))
-        return _append(ledger, drafts, context, lock)
+        return _landed(held, drafts)
 
 
 def comment(
@@ -253,15 +286,12 @@ def comment(
     context: Any = None,
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    if not text:
-        raise TrackerCommandError("a comment on " + record + " needs a body")
-    with events.LedgerLock(ledger) as lock:
+    with writing(directory, context, _needs([record])) as held:
+        ledger = held.ledger
+        if not text:
+            raise TrackerCommandError("a comment on " + record + " needs a body")
         _require(ledger, record)
-        return _append(
-            ledger, [events.Draft(record, events.KIND_NOTE, {"text": text})], context, lock
-        )
+        return _landed(held, [events.Draft(record, events.KIND_NOTE, {"text": text})])
 
 
 def add_dependency(
@@ -273,11 +303,11 @@ def add_dependency(
     context: Any = None,
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
     if not edge_type:
         edge_type = differential.DEFAULT_VOCABULARY.parent_child_type
-    with events.LedgerLock(ledger) as lock:
+    needs = _needs([record, target], walk=(edge_type, target))
+    with writing(directory, context, needs) as held:
+        ledger = held.ledger
         _require(ledger, record)
         _require(ledger, target)
         edges.refuse_edge(ledger, record, target, edge_type)
@@ -287,7 +317,7 @@ def add_dependency(
             ledger_keys.EDGE_TO: target,
             ledger_keys.EDGE_TYPE: edge_type,
         }
-        return _append(ledger, [events.Draft(record, events.KIND_EDGE, payload)], context, lock)
+        return _landed(held, [events.Draft(record, events.KIND_EDGE, payload)])
 
 
 def remove_dependency(
@@ -299,9 +329,8 @@ def remove_dependency(
     context: Any = None,
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
+    with writing(directory, context) as held:
+        ledger = held.ledger
         _require(ledger, record)
         edges.refuse_retraction(queries.views_and_children(ledger)[0], record, target, edge_type)
         payload = {
@@ -310,7 +339,7 @@ def remove_dependency(
             ledger_keys.EDGE_TYPE: edge_type,
         }
         drafts = [events.Draft(record, events.KIND_EDGE_RETRACTED, payload)]
-        return _append(ledger, drafts, context, lock)
+        return _landed(held, drafts)
 
 
 def reparent(
@@ -321,13 +350,12 @@ def reparent(
     context: Any = None,
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
+    with writing(directory, context) as held:
+        ledger = held.ledger
         _require(ledger, record)
         _require(ledger, parent)
         drafts = edges.move_drafts(ledger, record, parent)
-        return _append(ledger, drafts, context, lock, repeat=True)
+        return _landed(held, drafts, repeat=True)
 
 
 def delete(
@@ -337,11 +365,10 @@ def delete(
     context: Any = None,
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
+    with writing(directory, context) as held:
+        ledger = held.ledger
         _require(ledger, record)
-        return _append(ledger, [events.Draft(record, events.KIND_TOMBSTONE, {})], context, lock)
+        return _landed(held, [events.Draft(record, events.KIND_TOMBSTONE, {})])
 
 
 def create_root(
@@ -354,23 +381,16 @@ def create_root(
 ) -> list:
 
     prefix = vault_write.prefix(directory, prefix)
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = Path(admitted)
-    ledger.mkdir(parents=True, exist_ok=True)
-    with events.LedgerLock(ledger) as lock:
-        folded = events.fold(events.read_events(ledger)[0])
-        record = ids.mint_root_id(
-            prefix,
-            ids.minted_ever(
-                [key for key, state in folded.records.items() if not state.tombstoned],
-                [key for key, state in folded.records.items() if state.tombstoned],
-            ),
-        )
+    whole = status == holders.IN_PROGRESS or values.EXTERNAL_REF_FIELD in fields
+    needs = None if whole else _needs([], names=True)
+    with writing(directory, context, needs, starts=True) as held:
+        ledger = held.ledger
+        record = ids.mint_root_id(prefix, ids.minted_ever(_record_ids(ledger)))
         drafts = [
             events.Draft(record, events.KIND_CREATED, dict(fields)),
             events.Draft(record, events.KIND_STATUS, {"status": status}),
         ]
-        return _append(ledger, drafts, context, lock)
+        return _landed(held, drafts)
 
 
 def create_child(
@@ -382,12 +402,12 @@ def create_child(
     context: Any = None,
 ) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
+    whole = status == holders.IN_PROGRESS or values.EXTERNAL_REF_FIELD in fields
+    needs = None if whole else _needs([parent], names=True)
+    with writing(directory, context, needs) as held:
+        ledger = held.ledger
         _require(ledger, parent)
-        folded = events.fold(events.read_events(ledger)[0])
-        record = ids.next_child_id(parent, set(folded.records))
+        record = ids.next_child_id(parent, _record_ids(ledger))
         edge = {
             ledger_keys.EDGE_FROM: record,
             ledger_keys.EDGE_TO: parent,
@@ -398,15 +418,14 @@ def create_child(
             events.Draft(record, events.KIND_STATUS, {"status": status}),
             events.Draft(record, events.KIND_EDGE, edge),
         ]
-        return _append(ledger, drafts, context, lock)
+        return _landed(held, drafts)
 
 
 def migrate_fields(directory: Path | str, *, context: Any = None) -> list:
 
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
     shaping = values.fields.shaping
-    with events.LedgerLock(ledger) as lock:
+    with writing(directory, context) as held:
+        ledger = held.ledger
         states = events.fold(events.read_events(ledger)[0]).records
         drafts = []
         for record, state in sorted(states.items()):
@@ -415,15 +434,15 @@ def migrate_fields(directory: Path | str, *, context: Any = None) -> list:
             body = state.fields.get(shaping.DESCRIPTION_FIELD)
             text = body if isinstance(body, str) else ""
             for heading, name in shaping.SECTIONS:
-                held = state.fields.get(name)
+                before = state.fields.get(name)
                 entries = shaping.section_entries(text, heading) or tuple(
                     line for line in shaping.section_text(text, heading).splitlines() if line
                 )
-                if entries and not (isinstance(held, str) and held.strip()):
+                if entries and not (isinstance(before, str) and before.strip()):
                     value = "\n".join(f"- {entry}" for entry in entries)
                     payload = {"name": name, "value": value}
                     drafts.append(events.Draft(record, events.KIND_FIELD, payload))
-        return _append(ledger, drafts, context, lock) if drafts else []
+        return _landed(held, drafts) if drafts else []
 
 
 record_process = process_write.record_process

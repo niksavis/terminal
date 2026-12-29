@@ -24,13 +24,16 @@ def _load(name: str) -> Any:
     return module
 
 
+later = _load("lazily").later
 vault_view = _load("vault_view")
 vault_queue = _load("vault_queue")
+vault_seen = _load("vault_seen")
 vault_grow = _load("vault_grow")
-vault_aside = _load("vault_aside")
+vault_aside = later("vault_aside")
 vault_lists = vault_view.vault_lists
 events = vault_view.events
 KEY_NAME = "pending.key"
+DIGEST = "the digest of the shared lines"
 PENDING_NAME = "pending-records.json"
 LEGACY_RECORD = "basicly-pvdo68d"
 SLOW_FROM = 4_000_000
@@ -99,11 +102,24 @@ def _current(clone: Any, shape: str) -> tuple[str, bytes, list[dict[str, object]
     queue = clone.folder / vault_queue.QUEUE_NAME
     queued = _bytes(queue)
     pending = vault_queue.pending(queue)
-    raw = _bytes(clone.folder / vault_view.vault_clone.EVENTS_NAME)
-    digest = hashlib.sha256()
-    for part in (shape.encode(), queued, raw):
-        digest.update(hashlib.sha256(part).digest())
-    return digest.hexdigest(), raw, pending
+    shared = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    raw = _bytes(shared)
+    digest = hashlib.sha256(raw).digest()
+    vault_seen.note(shared, DIGEST, digest)
+    return _key(shape, queued, digest), raw, pending
+
+
+def _key(shape: str, queued: bytes, shared: bytes) -> str:
+    parts = (hashlib.sha256(shape.encode()).digest(), hashlib.sha256(queued).digest(), shared)
+    return hashlib.sha256(b"".join(parts)).hexdigest()
+
+
+def _unchanged(folder: Path, clone: Any, shape: str) -> bool:
+    queued = _bytes(clone.folder / vault_queue.QUEUE_NAME)
+    digest = vault_seen.recall(clone.folder / vault_view.vault_clone.EVENTS_NAME, DIGEST)
+    if digest is None:
+        return False
+    return _bytes(folder / KEY_NAME) == _key(shape, queued, digest[0]).encode()
 
 
 def _whole(source: Any) -> Any:
@@ -135,6 +151,7 @@ def _fill(folder: Path, clone: Any, want: Any) -> None:
 
 
 def _stored(folder: Path, clone: Any, want: Any, *, clock: Callable[[], float], wait: bool) -> Path:
+    vault_seen.begin(clone.folder / vault_view.vault_clone.EVENTS_NAME, clock)
     template = vault_view.template_of(clone, want, clock=clock, wait=wait)
     shape = _shape(template)
     vault_view.vault_clone.private(folder)
@@ -148,20 +165,37 @@ def _stored(folder: Path, clone: Any, want: Any, *, clock: Callable[[], float], 
         vault_lists.use(folder)
         if not ready or _bytes(marker) != key.encode():
             key, raw, pending = _current(clone, shape)
-        before = _bytes(marker).decode("utf-8")
-        if before == key:
-            return folder
         source = vault_grow.Source(want, shape, raw, pending, projection)
-        with vault_view.named_errors(clone):
-            built = vault_grow.grown(folder, before, source) or _whole(source)
-        state = folder / vault_grow.STATE_NAME
-        state.unlink(missing_ok=True)
-        _write(folder, built, template)
-        vault_view.vault_clone.durable(marker, key)
-        if built.plain:
-            vault_view.vault_clone.durable(state, vault_grow.state_of(source, built, key))
-    vault_lists.sweep(folder)
+        built = _brought_up(folder, clone, template, source, key)
+    if built:
+        vault_lists.sweep(folder)
     return folder
+
+
+def _brought_up(folder: Path, clone: Any, template: Any, source: Any, key: str) -> bool:
+    marker, state = folder / KEY_NAME, folder / vault_grow.STATE_NAME
+    before = _bytes(marker).decode("utf-8")
+    if before == key:
+        return False
+    with vault_view.named_errors(clone):
+        built = vault_grow.grown(folder, before, source) or _whole(source)
+    state.unlink(missing_ok=True)
+    _write(folder, built, template)
+    vault_view.vault_clone.durable(marker, key)
+    if built.plain:
+        vault_view.vault_clone.durable(state, vault_grow.state_of(source, built, key))
+    return True
+
+
+def renew(folder: Path, clone: Any, want: Any) -> None:
+    with vault_view.named_errors(clone):
+        template = vault_view.template_in(want, clone, again=True)
+        shape = _shape(template)
+        if _unchanged(folder, clone, shape):
+            return
+        key, raw, pending = _current(clone, shape)
+    source = vault_grow.Source(want, shape, raw, pending, projection)
+    _brought_up(folder, clone, template, source, key)
 
 
 def typed_ledger(directory: Path | str) -> str:

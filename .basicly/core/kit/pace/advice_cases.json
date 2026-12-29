@@ -1,0 +1,468 @@
+{
+  "schema": "basicly.pace.cases.v1",
+  "settings": {
+    "target": 100,
+    "hold": 90,
+    "wrap_up": 95,
+    "weekly_guard": 50,
+    "weekly_stop": 95,
+    "save_s": 900,
+    "max_age_s": 600
+  },
+  "now": 1798550000,
+  "cases": [
+    {
+      "name": "5 sessions, 78 percent, 37 percent per hour, 2 h 42 min to the reset: 1 fits",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 78.0,
+          "resets_at": 1798559720,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 41.0],
+            [1798548200, 59.5],
+            [1798549100, 68.8],
+            [1798550000, 78.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 5,
+      "advice": "fewer",
+      "sessions_fit": 1,
+      "decided_by": 300
+    },
+    {
+      "name": "68 percent at 34 percent per hour, one session works alone",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 68.0,
+          "resets_at": 1798560800,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 34.0],
+            [1798549100, 59.5],
+            [1798550000, 68.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 1,
+      "advice": "fewer",
+      "sessions_fit": 1,
+      "decided_by": 300
+    },
+    {
+      "name": "90 percent is the setting hold",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 90.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 60.0],
+            [1798549100, 82.5],
+            [1798550000, 90.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "hold",
+      "decided_by": 300
+    },
+    {
+      "name": "95 percent is the setting wrap_up",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 95.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 90.0],
+            [1798549100, 94.0],
+            [1798550000, 95.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "finish",
+      "decided_by": 300
+    },
+    {
+      "name": "86 percent and the limit 14 minutes away",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 86.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 26.0],
+            [1798549100, 71.0],
+            [1798550000, 86.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 5,
+      "advice": "finish",
+      "sessions_fit": 1,
+      "decided_by": 300
+    },
+    {
+      "name": "the same speed, but the reset comes before the limit",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 86.0,
+          "resets_at": 1798550600,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 26.0],
+            [1798549100, 71.0],
+            [1798550000, 86.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 5,
+      "advice": "steady",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "two of three workers stopped 15 minutes ago at 86 percent",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 86.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 26.0],
+            [1798549100, 86.0],
+            [1798550000, 86.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 3,
+      "advice": "fewer",
+      "sessions_fit": 1,
+      "decided_by": 300
+    },
+    {
+      "name": "a week above its guard whose projection passes hold",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 20.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 15.0],
+            [1798550000, 20.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 60.0,
+          "resets_at": 1798895600,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "hold",
+      "decided_by": 10080
+    },
+    {
+      "name": "a week above its guard whose projection stays below hold",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 20.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 15.0],
+            [1798550000, 20.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 60.0,
+          "resets_at": 1798636400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "start",
+      "decided_by": 300
+    },
+    {
+      "name": "a week below its guard does not count",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 20.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798546400, 15.0],
+            [1798550000, 20.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 40.0,
+          "resets_at": 1799068400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "start",
+      "decided_by": 300
+    },
+    {
+      "name": "a reading that is 11 minutes old",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 60.0,
+          "resets_at": 1798557200,
+          "read_at": 1798549340,
+          "readings": [
+            [1798545800, 40.0],
+            [1798549340, 60.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 12.0,
+          "resets_at": 1798982000,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "unknown",
+      "decided_by": null
+    },
+    {
+      "name": "40 percent at 27 percent per hour, 2 h to the reset: 94 percent",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 26.5],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "start",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "the same with 27.5 percent per hour: 95 percent",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 26.25],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "steady",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "the same with 32.5 percent per hour: 105 percent",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.75],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "steady",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "the same with 34 percent per hour: 108 percent, 4 of 5 fit",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.0],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "fewer",
+      "sessions_fit": 4,
+      "decided_by": 300
+    },
+    {
+      "name": "too fast and no count of the sessions",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.0],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 0,
+      "advice": "fewer",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "a week that must stop decides also when the 5-hour window fills too fast",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.0],
+            [1798550000, 40.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 80.0,
+          "resets_at": 1798852400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 1,
+      "advice": "hold",
+      "sessions_fit": 1,
+      "decided_by": 10080
+    },
+    {
+      "name": "the same with 5 sessions: the number that fits stays",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 20.0],
+            [1798550000, 40.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 94.0,
+          "resets_at": 1798852400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 5,
+      "advice": "hold",
+      "sessions_fit": 3,
+      "decided_by": 10080
+    },
+    {
+      "name": "both windows are at hold: the longer one decides",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 91.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 90.0],
+            [1798550000, 91.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 93.0,
+          "resets_at": 1798852400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "hold",
+      "decided_by": 10080
+    }
+  ]
+}

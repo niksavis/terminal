@@ -23,11 +23,12 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 queries = _load("queries.py", "basicly_tracker_kit_queries")
-fsck = _load("fsck.py", "basicly_tracker_kit_fsck")
-board = _load("board.py", "basicly_tracker_kit_board")
-flow = _load("flow.py", "basicly_tracker_kit_flow")
+fsck = later("fsck")
+board = later("board")
+flow = later("flow")
 
 
 def _compacted(args: argparse.Namespace) -> dict[str, object]:

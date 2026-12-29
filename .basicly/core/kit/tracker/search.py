@@ -28,9 +28,10 @@ def _load(name: str) -> Any:
     return module
 
 
+later = _load("lazily").later
 events = _load("events")
-search_log = _load("search_log")
-search_match = _load("search_match")
+search_log = later("search_log")
+search_match = later("search_match")
 writers = _load("writers")
 
 SHOWN = 10

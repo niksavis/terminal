@@ -1,18 +1,18 @@
 # Pace kit
 
 **A limit must not stop the work before it is saved. This kit shows how fast each usage window
-fills and gives one advice: `start`, `hold` or `finish`.** The kit needs no basicly: only the
+fills and gives one advice: `start`, `steady`, `fewer`, `hold` or `finish`.** The kit needs no basicly: only the
 Python 3.14 standard library, no network, no subprocess and no credential file.
 
 ```console
 $ python3 .basicly/kit/pace/cli.py
 claude
-  5-hour: 50.0% used, burn 12.4%/h (last 60 min), 74.9% at the reset 13:08 UTC (in 2h00m), read 1m ago
+  5-hour: 50.0% used, burn 12.4%/h (last 30 min), 74.9% at the reset 13:08 UTC (in 2h00m), read 1m ago
   weekly: 30.0% used, burn 0.4%/h (window average), 70.0% at the reset 2026-12-20 11:08 UTC (in 4d00h), read 1m ago
-  advice: start: more work fits (decided by the 5-hour window)
+  advice: start: one more session or helper fits (decided by the 5-hour window)
 codex
   weekly: 70.0% used, burn 0.6%/h (window average), 98.0% at the reset 2026-12-18 11:08 UTC (in 2d00h), read 10m ago
-  advice: hold: do not start more work (decided by the weekly window)
+  advice: hold: complete the running task, start nothing new (decided by the weekly window)
 ```
 
 The numbers in this example are invented.
@@ -31,8 +31,10 @@ The numbers in this example are invented.
 | `pace_setup.py` | `init`, `uninstall` and `status` for a host |
 | `pace_hosts.py` | the entries in the settings file of each host |
 | `pace_json.py` | reads and writes a JSON file in its own style |
+| `pin.py` | the version of the release that this kit came with |
 | `pace_settings.py` | the thresholds and the age limits |
 | `pace_config.py` | finds and reads the settings file |
+| `advice_cases.json` | readings with the advice that they must give; only a copy in a repository holds it |
 | `GUIDANCE.md` | the kit skill `usage-pace`, which `init` writes into each agent skill root |
 | `INSTRUCTION.md` | the always-on block that `--with-instructions` writes |
 
@@ -41,7 +43,7 @@ The numbers in this example are invented.
 **One command sets up Claude Code or Codex for this user, in every repository:**
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.81.5#subdirectory=packages/basicly-pace'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.81.9#subdirectory=packages/basicly-pace'
 basicly-pace init --host claude
 basicly-pace init --host codex
 ```
@@ -70,7 +72,8 @@ you add `--yes`. It writes these things:
 before. When somebody changed the file after `init`, that change stays, and only the layout of the
 file can differ. When a command that you changed or added still calls the kit, `uninstall` changes
 nothing and says so. The usage readings stay, and the output names their folder. Run `init --host` again after an update of the command.
-`status --host claude` tells if it is current.
+`status --host claude` compares the copy with the command that you run. It uses no network, so
+install the newest `basicly-pace` first.
 
 On Windows the status line needs Git Bash, as Claude Code does for a shell command. The Windows
 commands are not tested on a real Windows host.
@@ -78,7 +81,7 @@ commands are not tested on a real Windows host.
 ## Install into a repository
 
 ```sh
-uvx --from git+https://github.com/niksavis/basicly@v0.81.5#subdirectory=packages/basicly-pace basicly-pace init
+uvx --from git+https://github.com/niksavis/basicly@v0.81.9#subdirectory=packages/basicly-pace basicly-pace init
 ```
 
 `init` without `--host` copies the kit into `.basicly/kit/pace` and writes the skill into
@@ -97,7 +100,7 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `resume --host claude --wait EPOCH` | Waits until 10 seconds after this reset, then exits. Exit 0: go on. Exit 3: a window is still at its limit. Without EPOCH it takes the reset of the running window |
 | `init --host claude` | Shows what it writes for this user, then writes it. `--yes` writes without a question. Exit 3 when nothing was written. `codex` is the other value |
 | `uninstall --host claude` | Removes exactly what `init --host` wrote |
-| `status --host claude` | Exit 0 when the host is installed and current, else 1 |
+| `status --host claude` | Exit 0 when the copy of this user is the same as this command, else 1 with both versions and the command that repairs it |
 | `settings` | Prints each setting in use and the path of the settings file, as TOML |
 | `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. `--line` then prints one short status line. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
 
@@ -110,10 +113,13 @@ names the command that works.
 hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It prints a line in these cases:
 
 - The advice is not the one that this session heard last. A first `start` prints nothing.
+- The advice is `hold` as before, but now the weekly window decides it, or no longer decides it.
+  The two give different work.
+- Fewer sessions fit than this session heard last. A larger number prints nothing.
 - A window longer than one day reaches `weekly_guard`. This comes once for each such window.
 
 ```text
-Usage pace of claude: hold (before: start): do not start more work (5-hour: 84.0% used, 100.8% at the reset, resets 13:10 UTC (in 1h02m))
+Usage pace of claude: hold (before: start): go on with small tasks, start nothing beside them: 1 of 3 sessions fits, the others end their item and rest (5-hour: 91.0% used, 107.5% at the reset, resets 13:10 UTC (in 1h02m))
 ```
 
 A third line asks for one resume, see "Go on after the reset".
@@ -132,7 +138,7 @@ settings file gives one line on stderr.
 
 ## Go on after the reset
 
-**An agent that stops for the 5-hour window must plan its own resume.** At `hold` or `finish` the
+**An agent that stops for the 5-hour window must plan its own resume.** At `fewer`, `hold` or `finish` the
 hook line asks for it once per window, with the exact time and command. Without a hook,
 `resume --host claude` prints the same.
 
@@ -209,7 +215,7 @@ unknown length`.
 
 | Window | Burn |
 | --- | --- |
-| at most one day long | the rise over the last 60 minutes, when readings span at least 15 minutes; else the window average. The percent at the start of the hour comes from the readings before and after it |
+| at most one day long | the rise over the last 30 minutes, when readings span at least 15 minutes; else the window average. The percent at the start of the 30 minutes comes from the readings before and after it |
 | longer than one day | the window average |
 
 The window average is the used percent divided by the time since the window started. It is
@@ -220,20 +226,57 @@ used percent plus the burn times the hours to the reset.
 **The average of a weekly window counts nights and breaks.** Early in the week it can be too high
 or too low. For this reason a longer window says `finish` only from its used percent.
 
+**The goal is `target` percent at the reset.** Work that is too slow leaves percent unused. Work
+that is too fast ends at the limit before the reset, and the sessions then wait.
+
+## Turns that keep the cache warm
+
+**A session that rests for more than an hour starts cold, and that costs percent.** On a Claude
+subscription the prompt cache ends 60 minutes after the last turn. To write it again costs about 20
+times as much as one short turn that reads it. When the reset is more than 55 minutes away, the hook
+line and `resume --host claude` name a time for a short turn every 50 minutes. `keep_warm` in the
+JSON holds the same times. From 19 turns on none is named, because a cold start then costs less.
+
+The kit cannot see how long the cache of a session lives. With a cache of 5 minutes, for example on
+extra usage, these turns do not help: plan none. Codex gets no such time.
+
 ## The rule for the advice
 
-For each window:
+| Advice | A window of at most one day | A longer window |
+| --- | --- | --- |
+| `finish` | the used percent is at or above `wrap_up`, or the window reaches `target` before its reset and within `save_s` | the used percent is at or above `weekly_stop` |
+| `hold` | the used percent is at or above `hold` | the used percent or the projection is at or above `hold` |
+| `fewer` | the projection is more than 5 percent above `target` | never |
+| `steady` | the projection is at most 5 percent below or above `target` | never |
+| `start` | else, also without a projection | else |
 
-1. `finish` when the used percent is at or above `wrap_up`, or `weekly_stop` for a long window.
-   A window of at most one day also says `finish` when it reaches `target` before its reset and
-   within `save_s` at the current burn.
-2. Else `hold` when the projection is at or above `hold`, also when it is over `target`. The work
-   that runs can use the rest of the window.
-3. Else `start`.
+The first row that is true decides.
 
-When the projection is unknown, the used percent alone takes its place and the line says so.
+**`fewer` never means that all stop.** The line says how many sessions fit: the sessions at work
+times the allowed burn divided by the burn, rounded down and at least 1. The allowed burn is the
+percent left up to `target` divided by the hours to the reset. A session that works alone goes on
+without helpers. A `hold` with the same projection names this number too.
 
-The host gets one advice, the most careful one of the windows that count:
+A session is at work when the hook checked it in the last 15 minutes. The count does not see
+helpers, other machines and sessions without the hook. Without a count, the line has no number.
+Each session reads the same line, so a person or one leading agent says who goes on.
+
+The time to `target` comes from the burn of the last `save_s` seconds, so it ends soon after all
+workers stop. When the readings of that time span less than a third of it, the burn of the table
+above takes its place. When the projection of a longer window is unknown, its used percent alone
+decides and the line says so.
+
+`finish` means: save the work first, then go on in small steps while percent is left.
+
+**`advice_cases.json` holds readings with the advice that they must give, at the default
+settings.** Another program that computes the advice can test against this file. `readings` holds
+pairs of a time and a used percent, and each time is in seconds since 1970. `sessions` is the number
+of sessions at work and `sessions_fit` the number that fits.
+
+The host gets one advice, the most careful one of the windows that count. The order is `start`,
+`steady`, `fewer`, `hold`, `finish`. When two windows say `hold`, the longer one
+decides. When it decides `hold` and the 5-hour window fills too fast, the line also says how many of
+several sessions fit:
 
 - A window of at most one day always counts.
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it
@@ -272,7 +315,7 @@ of 80, `finish` comes at 80 percent.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `target` | 100 | the percent that the window can reach at the reset |
-| `hold` | 90 | the projection from which no more work starts |
+| `hold` | 90 | the percent from which no more work starts: the used percent, for a longer window also the projection |
 | `wrap_up` | 95 | the used percent of a window of at most one day that means `finish` |
 | `weekly_guard` | 50 | the used percent from which a longer window counts |
 | `weekly_stop` | 95 | the used percent of a longer window that means `finish` |

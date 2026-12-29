@@ -22,7 +22,7 @@
    `basicly worktree merge` no longer lands a lane; it refuses and names this route.
 4. **Clean up.** `cleanup` removes the worktree, prunes the registry, and deletes `harness/<name>` when it is merged.
    It keeps an unmerged branch unless you pass `--force`. It never touches the base branch.
-   It refuses locked checkouts even with `--force`; finish the active session and explicitly unlock the checkout first.
+   It lifts the lock of basicly and, on Linux, the lock of an ended Claude Code session. It refuses every other lock even with `--force`, and names the unlock command. On Linux it also refuses while another process works in the folder, and names that process.
    When the folder holds another branch, `cleanup` proves that branch. It removes a merged and clean lane without `--force`. It refuses any other one with the branch and the reason, also with `--force`. A merged branch whose commits are not all in the base stays.
    An untracked file that git does not ignore, and a tracked change under a dependency path, stop ordinary cleanup.
    A symlink, and a `__pycache__` file that is not bytecode of a source beside it, also stop it.

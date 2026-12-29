@@ -36,9 +36,9 @@ def record_process(
     redact: Any = None,
 ) -> list:
     commands = _load("commands")
-    admitted, redact = commands.vault_write.admission(directory, redact, commands.environment())
-    ledger = commands._ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
+    needs = commands.vault_hold.Needs((record,))
+    with commands.writing(directory, redact, needs) as held:
+        ledger = held.ledger
         commands._require(ledger, record)
         found = events.read_events(ledger)[0]
         builder = process.confirmation_draft if completed else process.review_draft
@@ -52,7 +52,12 @@ def record_process(
             )
         except ProcessEvidenceError as error:
             raise error.at(Path(directory)) from None
-        if isinstance(redact, commands.vault_write.WriteContext) and redact.target is not None:
+        if (
+            isinstance(held.context, commands.vault_write.WriteContext)
+            and held.context.target is not None
+        ):
             saved = json.loads(draft.payload["value"])
-            process._safe_commands(saved["checks"], commands.vault_write.effective_redactor(redact))
-        return commands._append(ledger, [draft], redact, lock)
+            process._safe_commands(
+                saved["checks"], commands.vault_write.effective_redactor(held.context)
+            )
+        return commands._landed(held, [draft])

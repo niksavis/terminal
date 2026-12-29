@@ -33,11 +33,23 @@ _WORD = FIELD.encode()
 _RECORD = b'"record": "'
 _ID = re.compile("[0-9a-f]{32}")
 _NAMED = re.compile(rb'"migration-template-id": ("[0-9a-f]{64}")')
-_ESCAPED = re.compile(rb"\\u00[2-7]")
+_HIDDEN = re.compile(rb"\\u00(?:[2-6]|7[0-9a-eA-E])")
+_SLASH = ord(b"\\")
 
 
 class VaultTemplateError(ValueError):
     pass
+
+
+def _slashes(raw: bytes, end: int) -> int:
+    start = end
+    while start and raw[start - 1] == _SLASH:
+        start -= 1
+    return end - start
+
+
+def hides(raw: bytes) -> bool:
+    return any(_slashes(raw, found.start() + 1) % 2 for found in _HIDDEN.finditer(raw))
 
 
 def _once(raw: bytes, event: object) -> bool:
@@ -49,7 +61,7 @@ def _once(raw: bytes, event: object) -> bool:
 
 def lines_of(raw: bytes, prefix: str) -> list[dict[str, object]] | None:
     lines = [line for line in raw.split(b"\n") if line.strip()]
-    if _ESCAPED.search(raw):
+    if hides(raw):
         return None
     mark, bare = (_RECORD + f"{prefix}{end}".encode() for end in ("-", '"'))
     found: list[dict[str, object]] = []

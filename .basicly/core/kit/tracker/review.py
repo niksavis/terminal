@@ -23,12 +23,13 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 events = _load("events.py", "basicly_tracker_kit_events")
 shaping = _load("shaping.py", "basicly_tracker_kit_shaping")
 label_shape = _load("label_shape.py", "basicly_tracker_kit_label_shape")
 writers = _load("writers.py", "basicly_tracker_kit_writers")
 process = _load("process_evidence.py", "basicly_tracker_kit_process_evidence")
-closing_ = _load("closing.py", "basicly_tracker_kit_closing")
+closing_ = later("closing")
 
 REVIEW_LABEL = shaping.REFINE_LABEL
 IN_PROGRESS = "in_progress"

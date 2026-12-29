@@ -23,12 +23,13 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 events = _load("events.py", "basicly_tracker_kit_events")
 git_runner = _load("git_runner.py", "basicly_tracker_kit_git_runner")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
 vault_hooks = _load("vault_hooks.py", "basicly_tracker_kit_vault_hooks")
-vault_claim = _load("vault_claim.py", "basicly_tracker_kit_vault_claim")
+vault_claim = later("vault_claim")
 
 Clock = Callable[[], float]
 Target = Any

@@ -97,7 +97,8 @@ def gather(name: str, environ: Mapping[str, str], now: int, settings: Settings) 
     decision = pace_plan.decide(paces, now, settings)
     if paces:
         missing = fix = ""
-    return pace_text.Host(name, tuple(paces), decision, limit, missing, fix)
+    working = pace_hook.at_work(pace_state.folder(environ), name, now)
+    return pace_text.Host(name, tuple(paces), decision, limit, missing, fix, working)
 
 
 def show(

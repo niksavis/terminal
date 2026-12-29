@@ -25,13 +25,14 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 queries = _load("queries.py", "basicly_tracker_kit_queries")
 shaping = _load("shaping.py", "basicly_tracker_kit_shaping")
 templates = _load("templates.py", "basicly_tracker_kit_templates")
 label_shape = _load("label_shape.py", "basicly_tracker_kit_label_shape")
-forks = _load("forks.py", "basicly_tracker_kit_forks")
+forks = later("forks")
 process = _load("process_evidence.py", "basicly_tracker_kit_process_evidence")
-graph = _load("record_graph.py", "basicly_tracker_kit_record_graph")
+graph = later("record_graph")
 snapshot = queries.snapshot
 events = snapshot.events
 

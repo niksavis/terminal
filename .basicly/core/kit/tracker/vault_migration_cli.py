@@ -25,7 +25,8 @@ def _load(name: str) -> Any:
     return module
 
 
-migrate = _load("vault_migrate")
+later = _load("lazily").later
+migrate = later("vault_migrate")
 config = _load("vault_config")
 git_runner = _load("git_runner")
 vault_personal = _load("vault_personal")

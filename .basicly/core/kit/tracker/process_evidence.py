@@ -25,12 +25,13 @@ def _load(name: str) -> Any:
     return module
 
 
+later = _load("lazily").later
 events = _load("events")
 shaping = _load("shaping")
 labels = _load("labels")
 evidence_checks = _load("evidence_checks")
 small_task = _load("small_task")
-conversation = _load("conversation")
+conversation = later("conversation")
 small = small_task.small
 _text = evidence_checks.filled_text
 _command = evidence_checks.filled_command
