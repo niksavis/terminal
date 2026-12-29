@@ -36,6 +36,9 @@ GRACE_S = 10
 AGAIN_S = 5
 LATE_S = 300
 STEP_S = 30
+WARM_S = 50 * MINUTE_S
+COLD_S = 55 * MINUTE_S
+MOST_TURNS = 19
 FARTHEST_S = DAY_MIN * 60 + CYCLE_APART_S
 GO_ON, NOT_YET = 0, 3
 
@@ -64,7 +67,7 @@ def find(host: Host, now: int, settings: Settings) -> tuple[Pace | None, str | N
 
 
 def stopped(p: Pace, host: Host) -> bool:
-    return not p.long and p in host.decision.binding and p.advice != plan.START
+    return not p.long and p in host.decision.binding and p.advice not in {plan.START, plan.STEADY}
 
 
 def resume_at(resets_at: int) -> int:
@@ -85,14 +88,35 @@ def command(host: str, resets_at: int, platform: str = sys.platform) -> str:
     return " ".join([*quoted, f"resume --host {host} --wait {resets_at}"])
 
 
-def ask(host: str, resets_at: int) -> str:
+def warm_turns(host: str, resets_at: int, now: int) -> list[int]:
+    if host != "claude":
+        return []
+    until, found = resume_at(resets_at), [now]
+    while until - found[-1] > COLD_S:
+        found.append(found[-1] + WARM_S)
+    turns = found[1:]
+    return turns if len(turns) < MOST_TURNS else []
+
+
+def keep_warm(host: str, resets_at: int, now: int) -> str:
+    turns = warm_turns(host, resets_at, now)
+    if not turns:
+        return ""
+    each = ", ".join(f'"{cron(at)}"' for at in turns)
+    return (
+        ". If you rest until then, the prompt cache ends after 60 minutes: plan also one "
+        f'CronCreate for each of {each}, recurring false, with the prompt "answer only: ok"'
+    )
+
+
+def ask(host: str, resets_at: int, now: int) -> str:
     run = command(host, resets_at)
-    start = "resume: if work is left for after the reset, save its state and "
+    start = "resume: if you stop with work left for after the reset, save its state and "
     if host == "claude":
         return (
             f'{start}plan one resume now: CronCreate with cron "{cron(resume_at(resets_at))}", '
             f"recurring false, and a prompt that first runs `{run}` and, on exit 0, goes on with "
-            "the saved work. Without work left, plan none"
+            f"the saved work{keep_warm(host, resets_at, now)}. Without work left, plan none"
         )
     return (
         f"{start}then run `{run}`. It ends after the reset. On exit 0 go on with the saved work. "
@@ -109,7 +133,7 @@ def note(host: Host, noted: object, now: int, settings: Settings) -> tuple[str, 
     name, resets = str(found.window.minutes), found.window.resets_at
     if name in kept and abs(resets - kept[name]) <= CYCLE_APART_S:
         return "", kept
-    return ask(host.name, resets), {**kept, name: resets}
+    return ask(host.name, resets, now), {**kept, name: resets}
 
 
 def document(host: Host, now: int, settings: Settings) -> dict[str, Any]:
@@ -128,6 +152,9 @@ def document(host: Host, now: int, settings: Settings) -> dict[str, Any]:
         else datetime.fromtimestamp(resets, UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "resume_at": at,
         "cron": None if at is None else cron(at),
+        "keep_warm": []
+        if resets is None
+        else [{"at": turn, "cron": cron(turn)} for turn in warm_turns(host.name, resets, now)],
     }
 
 
@@ -138,7 +165,7 @@ def text(host: Host, now: int, settings: Settings) -> str:
     resets = found.window.resets_at
     return (
         f"{host.name}: the {label(found.window.minutes)} window resets at {when(resets, now)}\n"
-        f"{ask(host.name, resets)}\n"
+        f"{ask(host.name, resets, now)}\n"
     )
 
 
@@ -150,7 +177,7 @@ def runs(host: Host, until: int, now: int) -> bool:
 def not_yet(host: Host, why: str, now: int, settings: Settings) -> tuple[int, str]:
     found, reason = find(host, now, settings)
     if found is not None and found.window.resets_at is not None:
-        then = ask(host.name, found.window.resets_at)
+        then = ask(host.name, found.window.resets_at, now)
     else:
         then = f"plan no other resume: {WHY[reason or NO_SOURCE]}"
     return NOT_YET, f"{host.name}: {why}; do not go on yet\n{then}\n"

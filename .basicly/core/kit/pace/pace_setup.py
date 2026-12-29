@@ -17,6 +17,7 @@ from typing import TextIO
 
 import pace_hosts as hosts
 import pace_json
+import pin
 from pace_hosts import Place
 from pace_json import Value
 
@@ -24,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 SKILL = "usage-pace"
 MARK = "<!-- basicly-pace init --host -->"
 KIT_COMMAND = re.compile(r"python3 \S+/cli\.py")
+KIT_VERSION = re.compile(r'^KIT_VERSION = "([0-9.]+)"$', re.MULTILINE)
 NOT_WRITTEN = 3
 TRUST = {
     "claude": "a running Claude Code session reads the new settings by itself",
@@ -161,6 +163,11 @@ def _stale(where: Place) -> list[Path]:
     if where.kit.resolve() == HERE:
         return []
     return [p for p in sources(HERE) if _bytes(where.kit / p.name) != p.read_bytes()]
+
+
+def _version(kit: Path) -> str:
+    found = KIT_VERSION.search((_bytes(kit / "pin.py") or b"").decode("utf-8", "replace"))
+    return f"version {found[1]}" if found else "a version before 0.81.9"
 
 
 def _has_shell(environ: Mapping[str, str], platform: str = sys.platform) -> bool:
@@ -363,9 +370,15 @@ def status(job: Job, environ: Mapping[str, str]) -> int:
         raise SetupError(f"{where.settings}: {error}") from None
     current = not shown and not _stale(where) and _bytes(_skill(where)) == skill_text(where)
     if note and current:
-        job.out.write(f"{where.host}: installed and current\n")
+        same = f"{where.host}: installed, version {pin.KIT_VERSION}"
+        job.out.write(
+            f"{same}, the same as this command. This command uses no network, so it cannot see a "
+            "newer release: install the newest basicly-pace first, then run status again\n"
+        )
         return 0
-    state = "not current" if note else "not installed"
+    state = "not installed"
+    if note:
+        state = f"not current, installed is {_version(where.kit)}, this is {pin.KIT_VERSION}"
     job.out.write(f"{where.host}: {state}; run 'basicly-pace init --host {where.host}'\n")
     return 1
 

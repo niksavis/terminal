@@ -150,9 +150,9 @@ def mark_ready(
 ) -> list:
 
     commands = _load("commands")
-    admitted, context = vault_write.admission(directory, context, commands.environment())
-    ledger = commands._ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
+    needs = commands.vault_hold.Needs((record,))
+    with commands.writing(directory, context, needs) as held:
+        ledger = held.ledger
         state = commands._require(ledger, record)
         clear = mode == "clear"
         if refused := _ready_refusal(state, record, by, again=mode == "again", clear=clear):
@@ -160,4 +160,4 @@ def mark_ready(
         value = "" if clear else holders.READY_MARK
         payload = {"name": holders.READY_FIELD, "value": value}
         drafts = [events.Draft(record, events.KIND_FIELD, payload)]
-        return commands._append(ledger, drafts, context, lock)
+        return commands._landed(held, drafts)

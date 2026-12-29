@@ -101,6 +101,26 @@ deadline options belong on the native form. `unassign --take` keeps its explicit
 `assign` names `claim`; retired conflict/loss forms name `fsck --repair`; `delete` names
 `close --resolution cancelled --reason ...` so the history remains.
 
+An ordinary write reads only the lines that its checks need: its own record, the linked
+records and the lines that still wait in the queue. It reads the long file before it takes the
+lock of the view. While it holds the lock, it reads the lines that landed later, and it reads
+the whole file again when the file changed. So it sees each write that landed before it, and other
+writes wait only for the short part. The report after `update`, `review` and
+`confirm` reads these lines again after the write, so it shows what landed in between.
+A write that finds its last share 180 s old or older also pushes the waiting lines, and the
+command waits for that push. The answer to a write names it: `push` is `none`, `sent` or `tried`
+(the lines stay in the queue), and `push_s` is the time that the command spent on it. The answer
+to a claim or an unassign has no `push`.
+A start with `--status in_progress`, a change of `issue_type` or `external_ref`, a `create`
+with one of these fields, a close with `--superseded-by`, `undep`, `reparent`, `delete`,
+`migrate-fields`, and each write in a repository with `overseer_check` still read the
+whole store. With 10,000 records such a write takes about 2 s, and
+other writes wait while it holds the lock, about 1.2 s. A claim reads only the lines of its task.
+It takes about 1 s. When 50 sessions claim at once, the last answer takes about 20 s. A write also reads the whole store when
+it finds a line or a state file in a form that the short read does not know. Such a write
+compares its view with the store again while it holds the lock, and builds the view new when a
+write landed in between. Both reads run the same checks and give the same answer.
+
 Own pending events appear immediately in show, list, ready and the board, with
 `sharing: pending` and a visible `pending` label. Another clone sees them after sharing.
 Sharing deduplicates the event ids and clears that label. Reads retain the normal fetch age.

@@ -29,21 +29,23 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 vault_shapes = _load("vault_shapes.py", "basicly_tracker_kit_vault_shapes")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
-vault_orch = _load("vault_orch.py", "basicly_tracker_kit_vault_orch")
+vault_orch = later("vault_orch")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
-vault_repair = _load("vault_repair.py", "basicly_tracker_kit_vault_repair")
+vault_repair = later("vault_repair")
 vault_hooks = _load("vault_hooks.py", "basicly_tracker_kit_vault_hooks")
-vault_claim = _load("vault_claim.py", "basicly_tracker_kit_vault_claim")
-vault_commit_hook = _load("vault_commit_hook.py", "basicly_tracker_kit_vault_commit_hook")
+vault_claim = later("vault_claim")
+vault_commit_hook = later("vault_commit_hook")
 vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
-vault_init = _load("vault_init.py", "basicly_tracker_kit_vault_init")
+vault_init = later("vault_init")
 vault_push_hooks = _load("vault_push_hooks.py", "basicly_tracker_kit_vault_push_hooks")
 vault_view = _load("vault_view.py", "basicly_tracker_kit_vault_view")
 vault_write = _load("vault_write.py", "basicly_tracker_kit_vault_write")
+vault_hold = _load("vault_hold.py", "basicly_tracker_kit_vault_hold")
 ledger_freeze = _load("ledger_freeze.py", "basicly_tracker_kit_ledger_freeze")
 
 
@@ -164,9 +166,8 @@ def _queue_comment(args: argparse.Namespace, context: Any) -> dict[str, object]:
             source = config.path.parent / ".basicly" / "ledger"
     queued: dict[str, object] = {}
     context = replace(context, target=target, source=source, queued=queued)
-    ledger, context = vault_write.admission(source, context, os.environ)
     commands = _load("commands.py", "basicly_tracker_kit_commands")
-    written = commands.comment(ledger, args.record, args.text, context=context)
+    written = commands.comment(source, args.record, args.text, context=context)
     if not written:
         queued.update(vault_queue.write(clone, [], state=state, origin=target.origin()))
         queued.update(merged=True, shared=vault_hooks.due_share(clone, state, clock, now=now))
@@ -175,20 +176,6 @@ def _queue_comment(args: argparse.Namespace, context: Any) -> dict[str, object]:
 
 def _clone(args: argparse.Namespace) -> Any:
     return vault_clone.locate(_state(args), args.vault)
-
-
-def _asked(args: argparse.Namespace) -> str:
-    if args.vault:
-        return str(args.vault)
-    if not sys.stdin.isatty():
-        return ""
-    print(
-        "Git address of an empty repository for the vault "
-        f"(suggested name: {vault_init.SUGGESTED_NAME}): ",
-        end="",
-        file=sys.stderr,
-    )
-    return input().strip()
 
 
 def _repository_root(start: Path) -> Path | None:
@@ -200,7 +187,7 @@ def _joiner() -> Any:
 
 
 def _init_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
-    url = _asked(args)
+    url = str(args.vault or vault_init.asked())
     if not url:
         return {
             "exit": vault_init.FIX,
@@ -343,20 +330,34 @@ def served_view(folder: Path | None) -> Iterator[None]:
         _SERVED.folder = None
 
 
-def presented(
-    ledger: Path, clock: Clock, *, all_projects: bool, asked: str, wait: bool = False
-) -> Any:
+def _address(ledger: Path, asked: str, *, all_projects: bool) -> tuple[Any, Any] | None:
     config = configured(ledger, asked)
     if config is None:
         return None
     ledger_freeze.check(config.path.parent / ledger_freeze.LEDGER)
-    clone = vault_clone.locate(_state_root(), config.vault)
     template = Path(ledger) if Path(ledger).is_dir() else None
     want = vault_view.Want(config.prefix, all_projects, template)
+    return vault_clone.locate(_state_root(), config.vault), want
+
+
+def presented(
+    ledger: Path, clock: Clock, *, all_projects: bool, asked: str, wait: bool = False
+) -> Any:
+    found = _address(ledger, asked, all_projects=all_projects)
+    if found is None:
+        return None
     served = getattr(_SERVED, "folder", None)
     if served is not None and not all_projects:
-        return served, clone
-    return vault_write.vault_pending.present(clone, want, clock=clock, wait=wait), clone
+        return served, found[0]
+    return vault_write.vault_pending.present(*found, clock=clock, wait=wait), found[0]
+
+
+def answered(args: argparse.Namespace, context: Any, record: str, read: Any) -> Any:
+    served = getattr(_SERVED, "folder", None)
+    found = None if served else _address(args.directory, "", all_projects=False)
+    return vault_hooks.told(context.queued) | vault_hold.answered(
+        found, record, read, lambda: view_of(args, context.clock)
+    )
 
 
 def view_of(args: argparse.Namespace, clock: Clock) -> Path:

@@ -11,6 +11,17 @@ from typing import Any
 _HERE = Path(__file__).resolve().parent
 
 
+def asked() -> str:
+    if not sys.stdin.isatty():
+        return ""
+    print(
+        f"Git address of an empty repository for the vault (suggested name: {SUGGESTED_NAME}): ",
+        end="",
+        file=sys.stderr,
+    )
+    return input().strip()
+
+
 def _load(file_name: str, module_name: str) -> Any:
 
     cached = sys.modules.get(module_name)

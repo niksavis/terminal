@@ -39,6 +39,7 @@ vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_template = _load("vault_template.py", "basicly_tracker_kit_vault_template")
 ready_store = _load("ready_store.py", "basicly_tracker_kit_ready_store")
 vault_lists = _load("vault_lists.py", "basicly_tracker_kit_vault_lists")
+vault_seen = _load("vault_seen.py", "basicly_tracker_kit_vault_seen")
 
 LEDGER_KIND = "ledger"
 LEDGER_FIELD = "ledger"
@@ -200,6 +201,7 @@ def _carried_template(clone: Any, prefix: str) -> Any:
         held = None
     held = held if isinstance(held, dict) else {}
     if key in held:
+        vault_seen.note(path, prefix, held[key])
         return held[key]
     lines = vault_template.lines_of(raw, prefix)
     lines = vault_clone.valid_events(clone) if lines is None else lines
@@ -210,10 +212,11 @@ def _carried_template(clone: Any, prefix: str) -> Any:
     return found
 
 
-def template_in(want: Want, clone: Any) -> dict[str, object]:
+def template_in(want: Want, clone: Any, *, again: bool = False) -> dict[str, object]:
 
+    known = vault_seen.recall(clone.folder / vault_clone.EVENTS_NAME, want.prefix)
     try:
-        held = _carried_template(clone, want.prefix)
+        held = known[0] if again and known else _carried_template(clone, want.prefix)
         if held is None:
             held = templates.read(want.template_from) if want.template_from else {}
     except (templates.TemplateError, vault_template.VaultTemplateError) as exc:

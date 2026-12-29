@@ -24,8 +24,9 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 differential = _load("differential.py", "basicly_tracker_kit_differential")
-scheduler = _load("scheduler.py", "basicly_tracker_kit_scheduler")
+scheduler = later("scheduler")
 snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 holders = _load("holders.py", "basicly_tracker_kit_holders")
 templates = _load("templates.py", "basicly_tracker_kit_templates")

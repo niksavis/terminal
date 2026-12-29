@@ -214,7 +214,7 @@ def remote_location(value: str, root: Path) -> str:
     if not candidate.is_absolute():
         candidate = root / candidate
     if candidate.is_dir():
-        return candidate.resolve().as_uri()
+        return git_runner.folder_url(candidate.resolve())
     return git_runner.remote_url(value, allow_file=True)
 
 

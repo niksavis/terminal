@@ -26,8 +26,9 @@ def _load(name: str) -> Any:
     return module
 
 
+later = _load("lazily").later
 commands = _load("commands")
-settings = _load("settings")
+settings = later("settings")
 shaping = _load("shaping")
 evidence_checks = _load("evidence_checks")
 small_task = _load("small_task")

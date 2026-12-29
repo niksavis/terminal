@@ -83,10 +83,12 @@ def _text(lines: Sequence[Mapping[str, object]]) -> str:
 def prune(clone: Any) -> list[dict[str, object]]:
 
     queue = clone.folder / vault_queue.QUEUE_NAME
-    valid = vault_clone.valid_ids(clone)
     with events.LedgerLock(clone.folder):
         vault_queue.end_last_line(queue)
         rows = vault_queue.rows(queue)
+        valid = vault_clone.landed(
+            clone, {str(event.get("id")) for _line, event in rows if event is not None}
+        )
         keep = [
             (line, event)
             for line, event in rows

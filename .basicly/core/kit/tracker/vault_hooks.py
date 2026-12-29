@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -78,10 +79,28 @@ def due_share(clone: Any, state: Path, clock: Clock, *, now: bool = False) -> di
         clock, urgent=not now, deadline_s=HOOK_DEADLINE, lock_wait=WRITE_LOCK_WAIT
     )
     way = vault_share if now else vault_first_push
+    started = time.monotonic()
     try:
-        return way.share(clone, state, plan=plan)
+        shared = way.share(clone, state, plan=plan)
     except _KEPT as exc:
-        return {"skipped": str(exc), "queued": len(_queued(clone))}
+        shared = {"skipped": str(exc), "queued": len(_queued(clone))}
+    return {**shared, "took_s": round(time.monotonic() - started, 3)}
+
+
+def both(before: Any, after: Any) -> Any:
+    if not before or not after:
+        return after or before
+    sent = int(before.get("shared") or 0) + int(after.get("shared") or 0)
+    return {**after, "shared": sent, "took_s": round(before["took_s"] + after["took_s"], 3)}
+
+
+def told(queued: Mapping[str, Any] | None) -> dict[str, object]:
+    if not queued or "shared" not in queued:
+        return {}
+    shared = queued["shared"]
+    if not shared:
+        return {"push": "none", "push_s": 0.0}
+    return {"push": "sent" if shared.get("shared") else "tried", "push_s": shared["took_s"]}
 
 
 def _fetch_if_stale(clone: Any, clock: Clock) -> dict | None:

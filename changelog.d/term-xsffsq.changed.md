@@ -1,0 +1,1 @@
+- **For contributors: the repository uses basicly v0.81.10.** Its task list answers a claim faster when it holds many tasks (term-xsffsq).

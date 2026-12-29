@@ -229,7 +229,7 @@ def reclone(
             copied = [
                 "fetch",
                 "--no-tags",
-                old.resolve().as_uri(),
+                git_runner.folder_url(old.resolve()),
                 "+refs/basicly/*:refs/basicly/*",
             ]
             runner(copied, clone.bare, timeout=TIMEOUT, allow_file=True)
