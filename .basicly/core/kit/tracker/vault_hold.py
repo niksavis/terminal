@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import tempfile
 from collections.abc import Callable, Iterator
@@ -32,6 +33,13 @@ vault_view = _load("vault_view")
 vault_write = _load("vault_write")
 vault_slice = _load("vault_slice")
 Needs = vault_slice.Needs
+_PLAIN_REF = re.compile(r"[A-Za-z][A-Za-z0-9]*[-:/#._][A-Za-z0-9-:/#._?=&%+~]*")
+
+
+def texts_of(ref: object) -> tuple[str, ...] | None:
+    if not ref:
+        return ()
+    return (ref,) if isinstance(ref, str) and _PLAIN_REF.fullmatch(ref) else None
 
 
 @dataclass(frozen=True)
@@ -54,7 +62,7 @@ def held(admitted: tuple[Path, Any, Any], needs: Any) -> Iterator[Held]:
             yield Held(cut[0], given, cut[1])
             return
     view = vault_write.view_of(target, source)
-    with events.LedgerLock(view) as lock:
+    with events.LedgerLock(view, timeout_s=vault_view.VIEW_LOCK_WAIT_S) as lock:
         vault_write.renew(target, source, view)
         yield Held(view, given, lock)
 
@@ -66,6 +74,8 @@ def _sliced(stack: ExitStack, target: Any, source: Path, needs: Any) -> tuple[Pa
         with vault_write.unread():
             shared = vault_slice.ready(target.clone, want, target.clock)
             vault_slice.ahead(target.clone, want, needs, target.clock)
+            if needs.leaf:
+                vault_write.vault_claim.holder(target.clone, needs.records[0], target.clock)
         lock = stack.enter_context(events.LedgerLock(shared, timeout_s=wait))
         vault_slice.vault_lists.use(shared)
         scratch = stack.enter_context(tempfile.TemporaryDirectory(dir=target.clone.folder))

@@ -1,0 +1,1 @@
+- **For contributors: the repository uses basicly v0.81.12.** Its ready list answers faster when many agents ask for it at once (term-7ncj1r).
