@@ -233,6 +233,22 @@ def build(clone: Any, want: Want, key: str, template: Mapping[str, object]) -> P
 
     folder = view_folder(clone, want)
     vault_clone.private(folder)
+    with events.LedgerLock(folder, timeout_s=VIEW_LOCK_WAIT_S):
+        if not _built(folder, key):
+            _build(folder, clone, want, key, template)
+    vault_lists.sweep(folder)
+    return folder
+
+
+def _built(folder: Path, key: str) -> bool:
+    marker = folder / KEY_NAME
+    if not key or not marker.is_file():
+        return False
+    vault_lists.use(folder)
+    return marker.read_text(encoding="utf-8") == key
+
+
+def _build(folder: Path, clone: Any, want: Want, key: str, template: Mapping[str, object]) -> None:
     valid = vault_clone.valid_events(clone)
     held = {
         name: (*state.holder, state.name, state.since)
@@ -240,16 +256,13 @@ def build(clone: Any, want: Want, key: str, template: Mapping[str, object]) -> P
         if state.holder is not None
     }
     shown = renumbered(carried(valid, want), held)
-    with events.LedgerLock(folder, timeout_s=VIEW_LOCK_WAIT_S):
-        snapshot.snapshot_path(folder).unlink(missing_ok=True)
-        lines = "".join(events.to_json(event) + "\n" for event in shown)
-        vault_clone.durable(folder / events.INITIAL_LOG_NAME, lines)
-        text = json.dumps(template, indent=2, sort_keys=True) + "\n"
-        vault_clone.durable(folder / templates.TEMPLATE_FILE, text)
-        vault_clone.durable(folder / KEY_NAME, key)
-        vault_lists.use(folder)
-    vault_lists.sweep(folder)
-    return folder
+    snapshot.snapshot_path(folder).unlink(missing_ok=True)
+    lines = "".join(events.to_json(event) + "\n" for event in shown)
+    vault_clone.durable(folder / events.INITIAL_LOG_NAME, lines)
+    text = json.dumps(template, indent=2, sort_keys=True) + "\n"
+    vault_clone.durable(folder / templates.TEMPLATE_FILE, text)
+    vault_clone.durable(folder / KEY_NAME, key)
+    vault_lists.use(folder)
 
 
 def _stale(clone: Any, clock: Callable[[], float]) -> bool:
@@ -360,11 +373,9 @@ def present(
 
     template = template_of(clone, want, clock=clock, runner=runner, wait=wait)
     key = _key(clone, template)
-    marker = view_folder(clone, want) / KEY_NAME
-    if key and marker.is_file():
-        vault_lists.use(marker.parent)
-        if marker.read_text(encoding="utf-8") == key:
-            return marker.parent
+    folder = view_folder(clone, want)
+    if _built(folder, key):
+        return folder
     ready_clone(clone, runner)
     with named_errors(clone):
         return build(clone, want, key or _key(clone, template), template)

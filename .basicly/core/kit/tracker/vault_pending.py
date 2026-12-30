@@ -158,12 +158,12 @@ def _stored(folder: Path, clone: Any, want: Any, *, clock: Callable[[], float], 
     marker = folder / KEY_NAME
 
     key, raw, pending = _current(clone, shape)
-    ready = bool(vault_view.settled_head(clone)) and _bytes(marker) == key.encode()
-    if not ready:
+    settled = bool(vault_view.settled_head(clone))
+    if not settled or _bytes(marker) != key.encode():
         vault_view.ready_clone(clone)
     with events.LedgerLock(folder, timeout_s=vault_view.VIEW_LOCK_WAIT_S):
         vault_lists.use(folder)
-        if not ready or _bytes(marker) != key.encode():
+        if not settled or _bytes(marker) != key.encode():
             key, raw, pending = _current(clone, shape)
         source = vault_grow.Source(want, shape, raw, pending, projection)
         built = _brought_up(folder, clone, template, source, key)

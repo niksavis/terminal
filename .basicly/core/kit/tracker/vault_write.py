@@ -273,7 +273,7 @@ def _vault_refused(target: Target, ledger: Path, drafts: Sequence[Any]) -> None:
                 replaced=_replaces_its_parent(drafts, draft),
             )
         if draft.kind == events.KIND_STATUS and draft.payload.get("status") == "in_progress":
-            held = vault_claim.holder(target.clone, draft.record)
+            held = vault_claim.holder(target.clone, draft.record, target.clock)
             mine = (vault_queue.writer_of(target.state), target.session)
             if held != mine:
                 raise events.LedgerError(

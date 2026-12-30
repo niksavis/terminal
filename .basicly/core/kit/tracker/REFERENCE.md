@@ -111,15 +111,27 @@ A write that finds its last share 180 s old or older also pushes the waiting lin
 command waits for that push. The answer to a write names it: `push` is `none`, `sent` or `tried`
 (the lines stay in the queue), and `push_s` is the time that the command spent on it. The answer
 to a claim or an unassign has no `push`.
-A start with `--status in_progress`, a change of `issue_type` or `external_ref`, a `create`
-with one of these fields, a close with `--superseded-by`, `undep`, `reparent`, `delete`,
-`migrate-fields`, and each write in a repository with `overseer_check` still read the
-whole store. With 10,000 records such a write takes about 2 s, and
-other writes wait while it holds the lock, about 1.2 s. A claim reads only the lines of its task.
-It takes about 1 s. When 50 sessions claim at once, the last answer takes about 20 s. A write also reads the whole store when
-it finds a line or a state file in a form that the short read does not know. Such a write
-compares its view with the store again while it holds the lock, and builds the view new when a
-write landed in between. Both reads run the same checks and give the same answer.
+These writes still read the whole store:
+
+- a write that must look at more than 200 records, or at 12 or more steps of parents,
+- the start of a record that has children, because its checks read all of them,
+- a `create` or `child` with `--status in_progress`,
+- an `external_ref` in another form than a word, a separator and more, such as `gh-12` or a URL; a
+  space, a quote, a comma or a digit at the start needs the whole store,
+- `migrate-fields`,
+- each write in a repository with `overseer_check`,
+- a write that finds a line or a state file in a form that the short read does not know.
+
+With 10,000 records such a write takes 2 to 3 s, and it holds the lock for about 1 s of them, while
+other writes wait. It compares its view with the store again while it holds the lock, and builds
+the view new when a write landed in between. Both reads run the same checks and give the same
+answer. A write waits up to 30 s for the lock and is refused after that.
+A claim reads only the lines of its task. It takes about 1 s. When 50 sessions claim at once with
+10,000 records, the last answer takes 6 to 9 s.
+
+Two versions of the tool on one computer use different locks when their code for the list differs.
+When both write to one vault at the same moment, each can miss the write of the other in its checks,
+so two records can get the same `external_ref`. No event is lost. Use one version on one computer.
 
 Own pending events appear immediately in show, list, ready and the board, with
 `sharing: pending` and a visible `pending` label. Another clone sees them after sharing.

@@ -128,7 +128,28 @@ def _needs(records: Sequence[str], **options: Any) -> Any:
     return vault_hold.Needs(tuple(records), **options)
 
 
-WHOLE_FIELDS = frozenset({values.EXTERNAL_REF_FIELD, values.record_types.TYPE_FIELD})
+PARENT_CHILD = values.record_types.PARENT_CHILD
+
+
+def _update_needs(record: str, fields: Mapping[str, object], status: str) -> Any:
+    refs = vault_hold.texts_of(fields.get(values.EXTERNAL_REF_FIELD))
+    if refs is None:
+        return None
+    starts = status == holders.IN_PROGRESS
+    return _needs(
+        [record],
+        around=bool(status) or values.record_types.TYPE_FIELD in fields,
+        walk=(PARENT_CHILD, record) if starts else None,
+        leaf=starts,
+        texts=refs,
+    )
+
+
+def _create_needs(parents: Sequence[str], fields: Mapping[str, object], status: str) -> Any:
+    refs = vault_hold.texts_of(fields.get(values.EXTERNAL_REF_FIELD))
+    if refs is None or status == holders.IN_PROGRESS:
+        return None
+    return _needs(parents, names=True, texts=refs)
 
 
 def _record_ids(ledger: Path) -> set[str]:
@@ -170,8 +191,7 @@ def update(  # noqa: PLR0913 — one argument per thing an update can set
 ) -> list:
 
     named = dict(fields or {})
-    whole = status == holders.IN_PROGRESS or not WHOLE_FIELDS.isdisjoint(named)
-    needs = None if whole else _needs([record], around=bool(status))
+    needs = _update_needs(record, named, status)
     with writing(directory, context, needs) as held:
         ledger = held.ledger
         if not named and not status and not add_labels and not remove_labels:
@@ -234,7 +254,8 @@ def close_with(
     directory: Path | str, records: Sequence[str], *, ending: Any, context: Any = None
 ) -> list:
 
-    needs = None if ending.superseded_by else _needs(records, around=True)
+    replacing = [ending.superseded_by] if ids.is_record_id(ending.superseded_by) else []
+    needs = _needs([*records, *replacing], around=True)
     resolution = ending.resolution
     extra: dict[str, object] = {}
     with writing(directory, context, needs) as held:
@@ -329,7 +350,7 @@ def remove_dependency(
     context: Any = None,
 ) -> list:
 
-    with writing(directory, context) as held:
+    with writing(directory, context, _needs([record, target])) as held:
         ledger = held.ledger
         _require(ledger, record)
         edges.refuse_retraction(queries.views_and_children(ledger)[0], record, target, edge_type)
@@ -350,7 +371,8 @@ def reparent(
     context: Any = None,
 ) -> list:
 
-    with writing(directory, context) as held:
+    needs = _needs([record, parent], walk=(PARENT_CHILD, parent))
+    with writing(directory, context, needs) as held:
         ledger = held.ledger
         _require(ledger, record)
         _require(ledger, parent)
@@ -365,7 +387,7 @@ def delete(
     context: Any = None,
 ) -> list:
 
-    with writing(directory, context) as held:
+    with writing(directory, context, _needs([record])) as held:
         ledger = held.ledger
         _require(ledger, record)
         return _landed(held, [events.Draft(record, events.KIND_TOMBSTONE, {})])
@@ -381,8 +403,7 @@ def create_root(
 ) -> list:
 
     prefix = vault_write.prefix(directory, prefix)
-    whole = status == holders.IN_PROGRESS or values.EXTERNAL_REF_FIELD in fields
-    needs = None if whole else _needs([], names=True)
+    needs = _create_needs([], fields, status)
     with writing(directory, context, needs, starts=True) as held:
         ledger = held.ledger
         record = ids.mint_root_id(prefix, ids.minted_ever(_record_ids(ledger)))
@@ -402,8 +423,7 @@ def create_child(
     context: Any = None,
 ) -> list:
 
-    whole = status == holders.IN_PROGRESS or values.EXTERNAL_REF_FIELD in fields
-    needs = None if whole else _needs([parent], names=True)
+    needs = _create_needs([parent], fields, status)
     with writing(directory, context, needs) as held:
         ledger = held.ledger
         _require(ledger, parent)
